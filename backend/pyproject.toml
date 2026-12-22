@@ -26,6 +26,10 @@ Issues = "https://github.com/cloasdata/brewkeller/issues"
 [project.optional-dependencies]
 postgres = ["asyncpg>=0.30.0"]
 mysql = ["aiomysql>=0.2.0"]
+windows-portable = [
+    "pystray>=0.19.5",
+    "pillow>=10.4.0",
+]
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",

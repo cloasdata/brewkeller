@@ -148,7 +148,17 @@ Most modern brewery platforms focus on wholesale B2B portals, excise tax filings
 > **Looking for a complete step-by-step guide to pushing to GitHub and deploying to a Linux VPS or local machine?**  
 > Read the dedicated **[GitHub & Deployment Guide (docs/DEPLOYMENT.md)](docs/DEPLOYMENT.md)**.
 
-### Option 1: Single-Container Docker (Fastest — Local / Home Server)
+### Option 1: Windows Portable ZIP (No Docker, Python, or Node.js Required)
+
+Download the latest **`BrewKeller-vX.Y.Z-windows-x64.zip`** from [GitHub Releases](https://github.com/cloasdata/brewkeller/releases), extract it to any folder, and double-click **`Start-BrewKeller.bat`**:
+
+- Runs out of the box with bundled official **Embedded Python**, **SQLite**, and the prebuilt React UI (no login required locally by default; configurable in `data\brewkeller.env`).
+- Stays neatly in the **Windows System Tray** (left-click to open BrewKeller, right-click for Data Folder / Backup, Configuration, Log, LAN URL, or Quit).
+- Upgrading is as simple as quitting from the tray and extracting a newer ZIP over the folder — your `data/` folder is never overwritten.
+
+*(Developers can also build the ZIP locally on Windows via `.\packaging\windows\build_portable.ps1`.)*
+
+### Option 2: Single-Container Docker (Fastest — Local / Home Server)
 
 ```bash
 git clone https://github.com/cloasdata/brewkeller.git
@@ -158,7 +168,7 @@ cd brewkeller
 
 Open **http://localhost:8000** in your browser. On first visit, create your Master Brewer account (and optionally load sample recipes, equipment, and ingredients).
 
-### Option 2: Production Linux VPS (Docker + PostgreSQL + Automatic HTTPS)
+### Option 3: Production Linux VPS (Docker + PostgreSQL + Automatic HTTPS)
 
 1. Point a DNS `A` record (e.g. `brew.yourdomain.com`) to your VPS IP address.
 2. Clone the repository on your VPS and run the guided installer:
@@ -172,7 +182,7 @@ chmod +x deploy.sh
 
 The script automatically installs Docker if missing, generates strong random secrets in `.env`, optionally configures UFW (`80`/`443`), and launches BrewKeller + PostgreSQL 16 + Caddy (automatic Let's Encrypt HTTPS). Future updates and database backups are one command each (`./deploy.sh update` / `./deploy.sh backup`).
 
-### Option 3: Local Development (Windows / Linux / macOS)
+### Option 4: Local Development (Windows / Linux / macOS)
 
 One-command dev launchers (auto-creates Python `.venv`, installs dependencies, starts backend + frontend, and stops both cleanly on `Ctrl+C`):
 
@@ -218,6 +228,9 @@ All backend settings can be configured via environment variables (or a `.env` fi
 | `BREWKELLER_SEED_DEMO_DATA` | `false` | Auto-seed sample recipes/brews on empty database startup |
 | `BREWKELLER_STATIC_DIR` | *(unset)* | Path to built `frontend/dist` for single-container serving |
 | `BREWKELLER_CORS_ORIGINS` | `["http://localhost:5173", ...]` | JSON array of allowed CORS origins |
+| `BREWKELLER_HOST` / `BREWKELLER_PORT` | `127.0.0.1` / `8000` | Windows Portable launcher bind address & preferred port (`data\brewkeller.env`) |
+| `BREWKELLER_OPEN_BROWSER` | `true` | Automatically open the browser when starting the Windows Portable launcher |
+| `BREWKELLER_TRAY_LANG` | *(auto)* | Override Windows system tray menu language (`de` or `en`) |
 
 ---
 
@@ -235,6 +248,7 @@ brewkeller/
 ├── docs/
 │   ├── DEPLOYMENT.md         # Step-by-step GitHub Push, VPS, Upgrade & Local Deployment Guide
 │   └── screenshots/          # README UI screenshots
+├── packaging/windows/        # Self-contained Windows Portable ZIP builder, launcher & README
 ├── .claude/skills/           # AI contributor skill (brewkeller-dev/SKILL.md)
 ├── AGENTS.md / CLAUDE.md     # Architecture & engineering conventions for contributors & AI agents
 ├── deploy.sh / deploy.ps1    # One-command VPS, local Docker, update, backup & push helpers
@@ -243,7 +257,7 @@ brewkeller/
 ├── docker-compose.prod.yml   # VPS production stack (BrewKeller + PostgreSQL 16 + Caddy)
 ├── Caddyfile                 # Automatic HTTPS reverse proxy config
 ├── start.ps1 / start.sh      # Local dev launcher scripts
-└── .github/workflows/ci.yml  # GitHub Actions CI (Ruff, Pytest, TypeScript + Vite build, Docker SQLite + PostgreSQL 16 smoke tests)
+└── .github/workflows/        # CI (Ruff, Pytest, Vite, Docker) & Windows Portable Release ZIP workflow
 ```
 
 ---

@@ -19,6 +19,10 @@ frontend/dist/
 frontend/.vite/
 *.local
 
+# Build & packaging outputs
+dist/
+.cache/
+
 # IDE & OS
 .vscode/
 .idea/

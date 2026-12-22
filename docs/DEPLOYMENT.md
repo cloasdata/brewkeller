@@ -231,7 +231,28 @@ gunzip -c /opt/brewkeller/backups/brewkeller_pg_2026-11-28_0300.sql.gz | \
 
 If you prefer running BrewKeller on your own PC, NAS, or Raspberry Pi inside your local network (LAN) without renting a VPS:
 
-### Option A: Local Docker (Single Container + SQLite — Recommended)
+### Option A: Windows Portable ZIP (Zero Prerequisites — Easiest for Windows Desktop)
+
+No Docker, Python, or Node.js installation is required:
+
+1. Download **`BrewKeller-vX.Y.Z-windows-x64.zip`** from the repository's **GitHub Releases** page and extract it anywhere (e.g. `C:\BrewKeller`).
+2. Double-click **`Start-BrewKeller.bat`**.
+3. BrewKeller starts with a **Windows System Tray icon** and automatically opens in your default browser at `http://127.0.0.1:8000` (ready to use immediately with `BREWKELLER_AUTH_ENABLED=false`).
+
+- **Backup:** Copy the `data/` folder (`data\brewkeller.sqlite3` and `data\brewkeller.env`).
+- **Update:** Quit BrewKeller from the tray icon and extract the newer ZIP over the same folder — `data/` is untouched and migrated automatically on startup.
+- **LAN / Login:** Right-click the tray icon → **Edit Configuration (`brewkeller.env`)**, set `BREWKELLER_HOST=0.0.0.0` (and optionally `BREWKELLER_AUTH_ENABLED=true` / `BREWKELLER_PUBLIC_BASE_URL=http://<LAN-IP>:8000`), then restart from the tray.
+- **Building & publishing a new Windows release:**
+  ```powershell
+  # Build & smoke-test locally on Windows:
+  .\packaging\windows\build_portable.ps1
+
+  # Or trigger automatic GitHub Release build via Git tag:
+  git tag v0.3.0
+  git push origin v0.3.0
+  ```
+
+### Option B: Local Docker (Single Container + SQLite — Recommended for Home Servers)
 
 ```bash
 git clone https://github.com/cloasdata/brewkeller.git
@@ -261,7 +282,7 @@ Access BrewKeller at **http://localhost:8000** (or **http://192.168.178.50:8000*
 > **Backup local SQLite data:**  
 > `docker cp brewkeller:/data/brewkeller.sqlite3 ./brewkeller_backup_$(date +%F).sqlite3`
 
-### Option B: Native Local Installation (Without Docker)
+### Option C: Native Local Installation (Without Docker)
 
 Requires **Python 3.11+** and **Node.js 20+**.
 
