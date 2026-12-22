@@ -13,14 +13,21 @@ interface I18nContextValue {
   tr: (deText: string, enText: string) => string;
 }
 
-const STORAGE_KEY = "brewforge_lang";
+const STORAGE_KEY = "brewkeller_lang";
+const LEGACY_STORAGE_KEY = "brewforge_lang";
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 function detectInitialLang(): Language {
   if (typeof window === "undefined") return "de";
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved === "de" || saved === "en") return saved;
+  const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+  if (saved === "de" || saved === "en") {
+    if (!localStorage.getItem(STORAGE_KEY)) {
+      localStorage.setItem(STORAGE_KEY, saved);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+    return saved;
+  }
   const nav = (navigator.language || "de").toLowerCase();
   return nav.startsWith("de") ? "de" : "en";
 }

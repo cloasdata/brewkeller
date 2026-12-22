@@ -849,7 +849,7 @@ export function EquipmentPage() {
                       onClick={() => setDipstickStepL(s)}
                       className={`rounded px-2 py-0.5 font-semibold cursor-pointer ${
                         dipstickStepL === s
-                          ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                          ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                           : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300"
                       }`}
                     >

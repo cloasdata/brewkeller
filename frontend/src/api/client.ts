@@ -1,10 +1,19 @@
-const TOKEN_KEY = "brewforge_access_token";
+const TOKEN_KEY = "brewkeller_access_token";
+const LEGACY_TOKEN_KEY = "brewforge_access_token";
 
 export function getAuthToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) return token;
+  const legacy = localStorage.getItem(LEGACY_TOKEN_KEY);
+  if (legacy) {
+    localStorage.setItem(TOKEN_KEY, legacy);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+  }
+  return legacy;
 }
 
 export function setAuthToken(token: string | null): void {
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
   if (token) {
     localStorage.setItem(TOKEN_KEY, token);
   } else {
@@ -42,7 +51,7 @@ export async function apiRequest<T>(
   if (!response.ok) {
     if (response.status === 401 && !init?.skipAuth && !path.startsWith("/api/auth/")) {
       setAuthToken(null);
-      window.dispatchEvent(new Event("brewforge:unauthorized"));
+      window.dispatchEvent(new Event("brewkeller:unauthorized"));
     }
     let detail = `Fehler ${response.status}`;
     try {

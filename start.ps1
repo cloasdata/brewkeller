@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Starts BrewForge (Litestar Backend + React/Vite Frontend) with a single command.
+    Starts BrewKeller (Litestar Backend + React/Vite Frontend) with a single command.
     Cleanly stops both processes when pressing Ctrl+C.
 #>
 param(
@@ -27,7 +27,7 @@ if (-not (Test-Path (Join-Path $FrontendDir "node_modules"))) {
 }
 
 Write-Host ""
-Write-Host "=== Starting BrewForge ===" -ForegroundColor Yellow
+Write-Host "=== Starting BrewKeller ===" -ForegroundColor Yellow
 Write-Host "  Backend API : http://127.0.0.1:$BackendPort"
 Write-Host "  Swagger UI  : http://127.0.0.1:$BackendPort/schema/swagger"
 Write-Host "  Web Client  : http://localhost:$FrontendPort"
@@ -36,7 +36,7 @@ Write-Host ""
 
 $backendProc = Start-Process `
     -FilePath $Uvicorn `
-    -ArgumentList "brewforge.main:app", "--reload", "--host", "127.0.0.1", "--port", "$BackendPort" `
+    -ArgumentList "brewkeller.main:app", "--reload", "--host", "127.0.0.1", "--port", "$BackendPort" `
     -WorkingDirectory $BackendDir `
     -NoNewWindow `
     -PassThru
@@ -60,7 +60,7 @@ try {
     }
 }
 finally {
-    Write-Host "`nStopping BrewForge services..." -ForegroundColor Yellow
+    Write-Host "`nStopping BrewKeller services..." -ForegroundColor Yellow
     if ($backendProc -and -not $backendProc.HasExited) {
         taskkill /PID $backendProc.Id /T /F 2>$null | Out-Null
     }

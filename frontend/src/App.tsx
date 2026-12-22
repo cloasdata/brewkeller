@@ -41,7 +41,7 @@ function ProtectedAppShell() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-stone-50 dark:bg-stone-950 flex items-center justify-center text-sm text-stone-500">
-        {tr("Verbinde mit BrewForge…", "Connecting to BrewForge…")}
+        {tr("Verbinde mit BrewKeller…", "Connecting to BrewKeller…")}
       </div>
     );
   }

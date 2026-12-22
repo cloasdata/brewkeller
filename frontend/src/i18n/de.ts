@@ -1,5 +1,5 @@
 export const de = {
-  appName: "BrewForge",
+  appName: "BrewKeller",
   appSubtitle: "Brau-Workbench",
   navGroups: {
     overview: "Übersicht",

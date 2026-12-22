@@ -54,8 +54,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.clear();
       refreshStatus();
     };
-    window.addEventListener("brewforge:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("brewforge:unauthorized", onUnauthorized);
+    window.addEventListener("brewkeller:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("brewkeller:unauthorized", onUnauthorized);
   }, [queryClient, refreshStatus]);
 
   const login = async (username: string, password: string) => {

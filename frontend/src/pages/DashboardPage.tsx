@@ -29,7 +29,7 @@ export function DashboardPage() {
   if (isError || !data) {
     return (
       <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-        {tr("Backend nicht erreichbar. Starte BrewForge mit", "Backend unreachable. Start BrewForge with")}{" "}
+        {tr("Backend nicht erreichbar. Starte BrewKeller mit", "Backend unreachable. Start BrewKeller with")}{" "}
         <code className="font-mono">.\start.ps1</code>.
       </div>
     );
@@ -59,7 +59,7 @@ export function DashboardPage() {
           </Link>
           <Link
             to="/sude"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bf-primary)] px-4 py-2 text-sm font-medium text-[var(--bf-primary-fg)] shadow-xs hover:bg-[var(--bf-primary-hover)]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bk-primary)] px-4 py-2 text-sm font-medium text-[var(--bk-primary-fg)] shadow-xs hover:bg-[var(--bk-primary-hover)]"
           >
             <Beer className="h-4 w-4" />
             {dict.nav.brews} ({data.total_brews})
@@ -81,7 +81,7 @@ export function DashboardPage() {
           sub={`${data.current_year_brew_count} ${
             data.current_year_brew_count === 1 ? tr("Sud", "brew") : tr("Sude", "brews")
           } ${tr("in", "in")} ${data.current_year}`}
-          accent={<Droplets className="h-4 w-4 text-[var(--bf-accent)]" />}
+          accent={<Droplets className="h-4 w-4 text-[var(--bk-accent)]" />}
         />
         <KpiTile
           label={tr("Gesamtmenge", "Total Volume")}
@@ -99,7 +99,7 @@ export function DashboardPage() {
           label={tr("Ø Stammwürze / Alkohol", "Avg. OG / ABV")}
           value={data.avg_og_plato ? `${formatNum(data.avg_og_plato, 1)} °P` : "–"}
           sub={data.avg_abv_pct ? `Ø ${formatNum(data.avg_abv_pct, 2)} ${tr("% vol", "% ABV")}` : "–"}
-          accent={<Flame className="h-4 w-4 text-[var(--bf-accent)]" />}
+          accent={<Flame className="h-4 w-4 text-[var(--bk-accent)]" />}
         />
       </div>
 
@@ -160,8 +160,8 @@ export function DashboardPage() {
                         : tr("Ziel-SHA", "Target Eff."),
                     ]}
                   />
-                  <Bar dataKey="target_efficiency_pct" fill="var(--bf-chart-target)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="efficiency_pct" fill="var(--bf-chart-bar)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="target_efficiency_pct" fill="var(--bk-chart-target)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="efficiency_pct" fill="var(--bk-chart-bar)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}

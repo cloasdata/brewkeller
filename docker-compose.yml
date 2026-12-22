@@ -6,35 +6,35 @@
 #   docker compose --profile postgres up -d --build
 
 services:
-  brewforge:
+  brewkeller:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: brewforge
+    container_name: brewkeller
     restart: unless-stopped
     ports:
-      - "${BREWFORGE_PORT:-8000}:8000"
+      - "${BREWKELLER_PORT:-8000}:8000"
     environment:
-      BREWFORGE_DATABASE_URL: ${BREWFORGE_DATABASE_URL:-sqlite+aiosqlite:////data/brewforge.sqlite3}
-      BREWFORGE_AUTH_ENABLED: ${BREWFORGE_AUTH_ENABLED:-true}
-      BREWFORGE_SECRET_KEY: ${BREWFORGE_SECRET_KEY:-change-me-in-production-to-a-long-random-secret}
-      BREWFORGE_SEED_DEMO_DATA: ${BREWFORGE_SEED_DEMO_DATA:-false}
-      BREWFORGE_PUBLIC_BASE_URL: ${BREWFORGE_PUBLIC_BASE_URL:-}
+      BREWKELLER_DATABASE_URL: ${BREWKELLER_DATABASE_URL:-sqlite+aiosqlite:////data/brewkeller.sqlite3}
+      BREWKELLER_AUTH_ENABLED: ${BREWKELLER_AUTH_ENABLED:-true}
+      BREWKELLER_SECRET_KEY: ${BREWKELLER_SECRET_KEY:-change-me-in-production-to-a-long-random-secret}
+      BREWKELLER_SEED_DEMO_DATA: ${BREWKELLER_SEED_DEMO_DATA:-false}
+      BREWKELLER_PUBLIC_BASE_URL: ${BREWKELLER_PUBLIC_BASE_URL:-}
     volumes:
-      - brewforge_data:/data
+      - brewkeller_data:/data
 
   postgres:
     image: postgres:16-alpine
-    container_name: brewforge-postgres
+    container_name: brewkeller-postgres
     profiles: ["postgres"]
     restart: unless-stopped
     environment:
-      POSTGRES_DB: brewforge
-      POSTGRES_USER: brewforge
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brewforge_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-brewkeller}
+      POSTGRES_USER: ${POSTGRES_USER:-brewkeller}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brewkeller_secret}
     volumes:
-      - brewforge_pg:/var/lib/postgresql/data
+      - brewkeller_pg:/var/lib/postgresql/data
 
 volumes:
-  brewforge_data:
-  brewforge_pg:
+  brewkeller_data:
+  brewkeller_pg:

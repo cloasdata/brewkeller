@@ -73,7 +73,7 @@ export function Button({
         "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
         size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-3.5 py-2 text-sm",
         variant === "primary" &&
-          "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] hover:bg-[var(--bf-primary-hover)] shadow-xs",
+          "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] hover:bg-[var(--bk-primary-hover)] shadow-xs",
         variant === "secondary" &&
           "bg-white text-stone-800 border border-stone-200 hover:bg-stone-50 dark:bg-stone-800 dark:text-stone-100 dark:border-stone-700 dark:hover:bg-stone-700",
         variant === "ghost" &&

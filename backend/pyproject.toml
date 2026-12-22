@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "brewforge-backend"
+name = "brewkeller-backend"
 version = "0.2.0"
-description = "BrewForge – Modern server/client reimplementation of Kleiner Brauhelfer (Litestar + SQLAlchemy)"
+description = "BrewKeller – Modern server/client reimplementation of Kleiner Brauhelfer (Litestar + SQLAlchemy)"
 requires-python = ">=3.11"
 dependencies = [
     "litestar[standard]>=2.12.0",
@@ -19,9 +19,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/cloasdata/brewforge"
-Repository = "https://github.com/cloasdata/brewforge"
-Issues = "https://github.com/cloasdata/brewforge/issues"
+Homepage = "https://github.com/cloasdata/brewkeller"
+Repository = "https://github.com/cloasdata/brewkeller"
+Issues = "https://github.com/cloasdata/brewkeller/issues"
 
 [project.optional-dependencies]
 postgres = ["asyncpg>=0.30.0"]
@@ -34,7 +34,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/brewforge"]
+packages = ["src/brewkeller"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

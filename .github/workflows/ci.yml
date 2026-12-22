@@ -44,14 +44,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build single-container production image
-        run: docker build -t brewforge:ci .
+        run: docker build -t brewkeller:ci .
 
       - name: Smoke test single-container mode (SQLite + inline SPA)
         run: |
-          docker run -d --name brewforge-sqlite -p 8000:8000 \
-            -e BREWFORGE_AUTH_ENABLED=false \
-            -e BREWFORGE_SEED_DEMO_DATA=true \
-            brewforge:ci
+          docker run -d --name brewkeller-sqlite -p 8000:8000 \
+            -e BREWKELLER_AUTH_ENABLED=false \
+            -e BREWKELLER_SEED_DEMO_DATA=true \
+            brewkeller:ci
 
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
@@ -69,33 +69,33 @@ jobs:
           echo "$HEADERS"
           echo "$HEADERS" | grep -iq 'content-type: text/html'
           echo "$HEADERS" | grep -iq 'content-disposition: inline'
-          curl -fsS http://127.0.0.1:8000/ | grep -q 'BrewForge'
-          curl -fsSI http://127.0.0.1:8000/brewforge-logo.jpg | grep -iq 'content-type: image/jpeg'
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'BrewKeller'
+          curl -fsSI http://127.0.0.1:8000/brewkeller-logo.jpg | grep -iq 'content-type: image/jpeg'
           curl -fsS http://127.0.0.1:8000/api/dashboard | grep -q '"current_year_brewed_liters"'
 
-          docker rm -f brewforge-sqlite
+          docker rm -f brewkeller-sqlite
 
       - name: Smoke test VPS production DB mode (PostgreSQL 16 + asyncpg)
         run: |
-          docker network create brewforge-ci-net
-          docker run -d --name brewforge-pg --network brewforge-ci-net \
-            -e POSTGRES_DB=brewforge \
-            -e POSTGRES_USER=brewforge \
+          docker network create brewkeller-ci-net
+          docker run -d --name brewkeller-pg --network brewkeller-ci-net \
+            -e POSTGRES_DB=brewkeller \
+            -e POSTGRES_USER=brewkeller \
             -e POSTGRES_PASSWORD=ci_secret \
             postgres:16-alpine
 
           for i in $(seq 1 30); do
-            if docker exec brewforge-pg pg_isready -U brewforge -d brewforge >/dev/null 2>&1; then
+            if docker exec brewkeller-pg pg_isready -U brewkeller -d brewkeller >/dev/null 2>&1; then
               break
             fi
             sleep 1
           done
 
-          docker run -d --name brewforge-app-pg --network brewforge-ci-net -p 8001:8000 \
-            -e BREWFORGE_DATABASE_URL=postgresql+asyncpg://brewforge:ci_secret@brewforge-pg:5432/brewforge \
-            -e BREWFORGE_AUTH_ENABLED=false \
-            -e BREWFORGE_SEED_DEMO_DATA=true \
-            brewforge:ci
+          docker run -d --name brewkeller-app-pg --network brewkeller-ci-net -p 8001:8000 \
+            -e BREWKELLER_DATABASE_URL=postgresql+asyncpg://brewkeller:ci_secret@brewkeller-pg:5432/brewkeller \
+            -e BREWKELLER_AUTH_ENABLED=false \
+            -e BREWKELLER_SEED_DEMO_DATA=true \
+            brewkeller:ci
 
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8001/api/health >/dev/null 2>&1; then
@@ -112,12 +112,12 @@ jobs:
       - name: Print logs on failure
         if: failure()
         run: |
-          docker logs brewforge-sqlite 2>&1 || true
-          docker logs brewforge-app-pg 2>&1 || true
-          docker logs brewforge-pg 2>&1 || true
+          docker logs brewkeller-sqlite 2>&1 || true
+          docker logs brewkeller-app-pg 2>&1 || true
+          docker logs brewkeller-pg 2>&1 || true
 
       - name: Cleanup containers
         if: always()
         run: |
-          docker rm -f brewforge-sqlite brewforge-app-pg brewforge-pg 2>/dev/null || true
-          docker network rm brewforge-ci-net 2>/dev/null || true
+          docker rm -f brewkeller-sqlite brewkeller-app-pg brewkeller-pg 2>/dev/null || true
+          docker network rm brewkeller-ci-net 2>/dev/null || true

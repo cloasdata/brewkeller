@@ -1,6 +1,6 @@
 {
-  "name": "BrewForge – Brau-Workbench",
-  "short_name": "BrewForge",
+  "name": "BrewKeller – Brau-Workbench",
+  "short_name": "BrewKeller",
   "description": "Unabhängige Brau-Software für Handwerk, Planung & Genuss: Rezepte, Sude, Braukalender, Verkostungen und QR-Steckbriefe.",
   "lang": "de",
   "start_url": "/",
@@ -11,7 +11,7 @@
   "theme_color": "#18181b",
   "icons": [
     {
-      "src": "/brewforge-logo.jpg",
+      "src": "/brewkeller-logo.jpg",
       "sizes": "1024x1024",
       "type": "image/jpeg",
       "purpose": "any maskable"

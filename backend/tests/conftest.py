@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 import pytest
 from litestar.testing import AsyncTestClient
 
-from brewforge.main import create_app
+from brewkeller.main import create_app
 
 
 @pytest.fixture

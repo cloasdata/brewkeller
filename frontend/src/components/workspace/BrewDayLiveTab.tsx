@@ -462,7 +462,7 @@ export function BrewDayLiveTab({
                 onClick={() => setPhaseIdx(idx)}
                 className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                   idx === phaseIdx
-                    ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                    ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                     : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700"
                 }`}
               >
@@ -530,7 +530,7 @@ export function BrewDayLiveTab({
           className="w-full flex items-center justify-between gap-2 px-4 py-3.5 text-left border-b border-stone-100 dark:border-stone-800 cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] text-xs font-bold shrink-0">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] text-xs font-bold shrink-0">
               1
             </span>
             <div className="min-w-0">
@@ -631,7 +631,7 @@ export function BrewDayLiveTab({
           className="w-full flex items-center justify-between gap-2 px-4 py-3.5 text-left border-b border-stone-100 dark:border-stone-800 cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] text-xs font-bold shrink-0">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] text-xs font-bold shrink-0">
               2
             </span>
             <div className="min-w-0">
@@ -718,7 +718,7 @@ export function BrewDayLiveTab({
           className="w-full flex items-center justify-between gap-2 px-4 py-3.5 text-left border-b border-stone-100 dark:border-stone-800 cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] text-xs font-bold shrink-0">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] text-xs font-bold shrink-0">
               3
             </span>
             <div className="min-w-0">
@@ -797,7 +797,7 @@ export function BrewDayLiveTab({
           className="w-full flex items-center justify-between gap-2 px-4 py-3.5 text-left border-b border-stone-100 dark:border-stone-800 cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] text-xs font-bold shrink-0">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] text-xs font-bold shrink-0">
               4
             </span>
             <div className="min-w-0">
@@ -1029,7 +1029,7 @@ export function BrewDayLiveTab({
           className="w-full flex items-center justify-between gap-2 px-4 py-3.5 text-left border-b border-stone-100 dark:border-stone-800 cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] text-xs font-bold shrink-0">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] text-xs font-bold shrink-0">
               5
             </span>
             <div className="min-w-0">

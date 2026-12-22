@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from brewforge.services.brewing_review import run_brewing_review
+from brewkeller.services.brewing_review import run_brewing_review
 
 
 def test_review_flags_high_ph_kettle_overflow_and_co2_safety() -> None:

@@ -190,7 +190,7 @@ async def test_recipe_export_import_energy_and_demo_data_management(
     exported = await client.get(f"/api/recipes/{src_id}/export")
     assert exported.status_code == 200
     bundle = exported.json()
-    assert bundle["format"] == "brewforge-recipe"
+    assert bundle["format"] == "brewkeller-recipe"
     assert bundle["schema_version"] == 1
     assert len(bundle["recipe"]["malts"]) > 0
 
@@ -200,6 +200,12 @@ async def test_recipe_export_import_energy_and_demo_data_management(
     assert imp["id"] != src_id
     assert imp["name"] == bundle["recipe"]["name"]
     assert imp["calculations"]["energy"]["estimated_fuel_amount"] > 0
+
+    # Legacy `.brewforge.json` exports remain importable without changes
+    legacy_bundle = {**bundle, "format": "brewforge-recipe"}
+    legacy_imp = await client.post("/api/recipes/import", json=legacy_bundle)
+    assert legacy_imp.status_code == 201
+    assert legacy_imp.json()["name"] == bundle["recipe"]["name"]
 
     # Measured energy consumption overrides brew energy cost
     brews = (await client.get("/api/brews")).json()
@@ -305,7 +311,7 @@ async def test_auth_public_qr_steckbrief_and_mcp(auth_client: AsyncTestClient) -
         json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
     )
     assert init_res.status_code == 200
-    assert init_res.json()["result"]["serverInfo"]["name"] == "brewforge-mcp"
+    assert init_res.json()["result"]["serverInfo"]["name"] == "brewkeller-mcp"
 
     tools_res = await auth_client.post(
         "/mcp",
@@ -466,7 +472,7 @@ async def test_calendar_crm_orders_tastings_and_openbrewerydb(client: AsyncTestC
     assert guest_vote.status_code == 201
 
     # Public profile rating requires bottle-in-hand verification (label code or QR key)
-    from brewforge.services.rating_guard import rating_limiter
+    from brewkeller.services.rating_guard import rating_limiter
 
     rating_limiter.reset()
     brew_detail = (await client.get(f"/api/brews/{brews[0]['id']}")).json()
@@ -586,7 +592,7 @@ async def test_calendar_crm_orders_tastings_and_openbrewerydb(client: AsyncTestC
     await client.patch(
         "/api/brewery",
         json={
-            "name": "BrewForge Nano Brauerei",
+            "name": "BrewKeller Nano Brauerei",
             "location": "Bamberg",
             "street": "Braugasse 1",
             "postal_code": "96047",
@@ -598,7 +604,7 @@ async def test_calendar_crm_orders_tastings_and_openbrewerydb(client: AsyncTestC
     )
     obdb = (await client.get("/api/brewery/openbrewerydb")).json()
     assert obdb["ready"] is True
-    assert "BrewForge Nano Brauerei" in obdb["csv_row"]
+    assert "BrewKeller Nano Brauerei" in obdb["csv_row"]
     assert "github.com/openbrewerydb/openbrewerydb/issues/new" in obdb["github_issue_url"]
 
     # 5. Configurable public landing page (before login)
@@ -606,8 +612,8 @@ async def test_calendar_crm_orders_tastings_and_openbrewerydb(client: AsyncTestC
     assert landing_default["show_brewery"] is True
     assert landing_default["show_about"] is True
     assert landing_default["show_brews"] is False
-    assert landing_default["github_url"] == "https://github.com/cloasdata/brewforge"
-    assert landing_default["brewery"]["name"] == "BrewForge Nano Brauerei"
+    assert landing_default["github_url"] == "https://github.com/cloasdata/brewkeller"
+    assert landing_default["brewery"]["name"] == "BrewKeller Nano Brauerei"
     assert landing_default["ready_brews"] == []
     assert landing_default["upcoming_brews"] == []
 
@@ -722,13 +728,13 @@ async def test_whatsapp_open_graph_previews_and_og_images(tmp_path: Path) -> Non
     """Verify server-side Open Graph tags & raster OG image endpoints for WhatsApp link previews."""
     import base64
 
-    from brewforge.main import create_app
+    from brewkeller.main import create_app
 
     # Create a minimal SPA static dir with index.html so serve_spa is active
     static_dir = tmp_path / "static"
     static_dir.mkdir()
     (static_dir / "index.html").write_text(
-        '<!doctype html><html><head><title>BrewForge</title>'
+        '<!doctype html><html><head><title>BrewKeller</title>'
         '<meta name="description" content="Default" /></head><body><div id="root"></div></body></html>',
         encoding="utf-8",
     )
@@ -755,10 +761,10 @@ async def test_whatsapp_open_graph_previews_and_og_images(tmp_path: Path) -> Non
         assert landing_html.headers.get("content-disposition", "").lower() == "inline"
         body = landing_html.text
         assert 'property="og:title"' in body
-        assert "BrewForge Hausbrauerei" in body
+        assert "BrewKeller Hausbrauerei" in body
         assert 'property="og:image" content="https://brew.example.de/api/public/landing/og-image"' in body
 
-        # Landing OG image returns real JPEG bytes (fallback BrewForge logo) on GET & HEAD
+        # Landing OG image returns real JPEG bytes (fallback BrewKeller logo) on GET & HEAD
         landing_img_head = await og_client.head("/api/public/landing/og-image")
         assert landing_img_head.status_code == 200
         assert landing_img_head.headers["content-type"].startswith("image/")
@@ -911,7 +917,7 @@ async def test_fermentation_maturation_calendar_yeast_details_and_profile_syntax
         )
     ).json()
     assert hist_brew["brew_number"] == 42
-    assert hist_brew["bottle_lot_code"].startswith("BF-42-")
+    assert hist_brew["bottle_lot_code"].startswith("BK-42-")
 
     dup_create = await client.post(
         f"/api/recipes/{recipe['id']}/create-brew",
@@ -933,7 +939,7 @@ async def test_fermentation_maturation_calendar_yeast_details_and_profile_syntax
 
 async def test_braumeister_and_braugeselle_rbac_permissions() -> None:
     """Verify full RBAC matrix: Braumeister full access vs. Braugeselle read-only & restricted visibility."""
-    from brewforge.main import create_app
+    from brewkeller.main import create_app
 
     app = create_app(
         database_url="sqlite+aiosqlite:///:memory:",

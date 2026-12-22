@@ -12,7 +12,7 @@ export type DraggedIngredientPayload =
   | { kind: "yeast"; item: Yeast }
   | { kind: "misc"; item: MiscIngredient };
 
-export const DND_MIME = "application/x-brewforge-ingredient";
+export const DND_MIME = "application/x-brewkeller-ingredient";
 
 interface Props {
   onQuickAdd: (payload: DraggedIngredientPayload) => void;

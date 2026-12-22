@@ -248,7 +248,7 @@ export function SettingsPage() {
   const mcpConfigSnippet = JSON.stringify(
     {
       mcpServers: {
-        brewforge: {
+        brewkeller: {
           url: mcpUrl,
           headers: {
             Authorization: `Bearer ${token ? `${token.slice(0, 14)}…` : "<YOUR_JWT_TOKEN>"}`,
@@ -264,7 +264,7 @@ export function SettingsPage() {
     const fullSnippet = JSON.stringify(
       {
         mcpServers: {
-          brewforge: {
+          brewkeller: {
             url: mcpUrl,
             headers: {
               Authorization: `Bearer ${token ?? "<YOUR_JWT_TOKEN>"}`,
@@ -392,7 +392,7 @@ export function SettingsPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 active
-                  ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] shadow-xs"
+                  ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] shadow-xs"
                   : "border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800"
               }`}
             >
@@ -425,7 +425,7 @@ export function SettingsPage() {
                       onClick={() => setLang(opt.key)}
                       className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
                         active
-                          ? "border-[var(--bf-primary)] bg-amber-50/80 dark:bg-amber-950/50 ring-1 ring-[var(--bf-primary)]"
+                          ? "border-[var(--bk-primary)] bg-amber-50/80 dark:bg-amber-950/50 ring-1 ring-[var(--bk-primary)]"
                           : "border-stone-200 dark:border-stone-800 hover:bg-stone-50 dark:hover:bg-stone-800/60"
                       }`}
                     >
@@ -463,7 +463,7 @@ export function SettingsPage() {
                       onClick={() => setMode(opt.key)}
                       className={`flex flex-col items-center gap-2 rounded-xl border p-3.5 text-xs font-semibold transition-colors cursor-pointer ${
                         active
-                          ? "border-[var(--bf-primary)] bg-amber-50/80 text-stone-900 dark:bg-amber-950/50 dark:text-stone-100 ring-1 ring-[var(--bf-primary)]"
+                          ? "border-[var(--bk-primary)] bg-amber-50/80 text-stone-900 dark:bg-amber-950/50 dark:text-stone-100 ring-1 ring-[var(--bk-primary)]"
                           : "border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800/60"
                       }`}
                     >
@@ -494,7 +494,7 @@ export function SettingsPage() {
                     onClick={() => setPalette(pal.id)}
                     className={`w-full flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                       active
-                        ? "border-[var(--bf-primary)] bg-amber-50/80 dark:bg-amber-950/50 ring-1 ring-[var(--bf-primary)]"
+                        ? "border-[var(--bk-primary)] bg-amber-50/80 dark:bg-amber-950/50 ring-1 ring-[var(--bk-primary)]"
                         : "border-stone-200 dark:border-stone-800 hover:bg-stone-50 dark:hover:bg-stone-800/50"
                     }`}
                   >
@@ -556,7 +556,7 @@ export function SettingsPage() {
               <div className="flex flex-wrap items-center gap-5">
                 <div className="h-24 w-24 rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 flex items-center justify-center overflow-hidden shrink-0">
                   <img
-                    src={form.logo_data_url || "/brewforge-logo.jpg"}
+                    src={form.logo_data_url || "/brewkeller-logo.jpg"}
                     alt={tr("Brauerei-Logo", "Brewery Logo")}
                     className="h-full w-full object-contain p-1"
                   />
@@ -696,7 +696,7 @@ export function SettingsPage() {
             <CardHeader
               title={tr("Sudnummerierung (einmalig einstellbar)", "Brew Numbering (One-Time Setup)")}
               subtitle={tr(
-                "Ideal beim Umstieg aus z. B. Kleiner Brauhelfer: Lege einmalig fest, ab welcher Sudnummer BrewForge weiterzählt.",
+                "Ideal beim Umstieg aus z. B. Kleiner Brauhelfer: Lege einmalig fest, ab welcher Sudnummer BrewKeller weiterzählt.",
                 "Ideal when migrating from another brewing tool: set the starting brew number once."
               )}
               action={
@@ -818,8 +818,8 @@ export function SettingsPage() {
             <div className="p-5 space-y-4 text-xs">
               <p className="text-stone-600 dark:text-stone-300 leading-relaxed">
                 {tr(
-                  "Open Brewery DB ist ein offenes Community-Verzeichnis ohne direkte POST-API – neue Brauereien werden per CSV/Issue über GitHub eingereicht. BrewForge formatiert deine Brauereidaten exakt nach dem offiziellen Schema und erstellt einen vorbefüllten Einreichungslink.",
-                  "Open Brewery DB is an open community directory without a direct POST API — new breweries are submitted via CSV/GitHub Issue. BrewForge formats your brewery data to match the official schema and builds a pre-filled submission link."
+                  "Open Brewery DB ist ein offenes Community-Verzeichnis ohne direkte POST-API – neue Brauereien werden per CSV/Issue über GitHub eingereicht. BrewKeller formatiert deine Brauereidaten exakt nach dem offiziellen Schema und erstellt einen vorbefüllten Einreichungslink.",
+                  "Open Brewery DB is an open community directory without a direct POST API — new breweries are submitted via CSV/GitHub Issue. BrewKeller formats your brewery data to match the official schema and builds a pre-filled submission link."
                 )}
               </p>
 
@@ -892,7 +892,7 @@ export function SettingsPage() {
                       href={obdb.github_issue_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bf-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bf-primary-fg)] hover:bg-[var(--bf-primary-hover)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bk-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bk-primary-fg)] hover:bg-[var(--bk-primary-hover)]"
                     >
                       <Globe className="h-3.5 w-3.5" />{" "}
                       {tr("Auf Open Brewery DB einreichen", "Submit to Open Brewery DB")}{" "}
@@ -974,8 +974,8 @@ export function SettingsPage() {
               <CardHeader
                 title={tr("Als App installieren", "Install as App")}
                 subtitle={tr(
-                  "BrewForge wie eine normale App auf Smartphone, Tablet oder PC öffnen",
-                  "Launch BrewForge like a native app on phone, tablet, or desktop"
+                  "BrewKeller wie eine normale App auf Smartphone, Tablet oder PC öffnen",
+                  "Launch BrewKeller like a native app on phone, tablet, or desktop"
                 )}
               />
               <div className="p-5 space-y-3.5 text-sm text-stone-600 dark:text-stone-300">
@@ -985,8 +985,8 @@ export function SettingsPage() {
                     <span>
                       <strong>{tr("Bereits installiert:", "Already installed:")}</strong>{" "}
                       {tr(
-                        "Du nutzt BrewForge bereits im App-Modus!",
-                        "You are already running BrewForge in standalone app mode."
+                        "Du nutzt BrewKeller bereits im App-Modus!",
+                        "You are already running BrewKeller in standalone app mode."
                       )}
                     </span>
                   </div>
@@ -996,8 +996,8 @@ export function SettingsPage() {
                       <Smartphone className="h-5 w-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                       <p className="text-xs leading-relaxed text-amber-950 dark:text-amber-200">
                         {tr(
-                          "Lege BrewForge direkt auf deinem Startbildschirm oder Desktop ab – ganz ohne App-Store. So öffnest du deine Rezepte und den Live-Brautag im Vollbild.",
-                          "Add BrewForge directly to your home screen or desktop — no app store needed. Great for full-screen recipe planning and brew day."
+                          "Lege BrewKeller direkt auf deinem Startbildschirm oder Desktop ab – ganz ohne App-Store. So öffnest du deine Rezepte und den Live-Brautag im Vollbild.",
+                          "Add BrewKeller directly to your home screen or desktop — no app store needed. Great for full-screen recipe planning and brew day."
                         )}
                       </p>
                     </div>
@@ -1192,8 +1192,8 @@ export function SettingsPage() {
                 ) : (
                   <p className="text-xs text-stone-500 dark:text-stone-400">
                     {tr(
-                      "Setze BREWFORGE_AUTH_ENABLED=true in deiner .env-Datei, um die Benutzeranmeldung zu aktivieren.",
-                      "Set BREWFORGE_AUTH_ENABLED=true in your .env file to enable user authentication."
+                      "Setze BREWKELLER_AUTH_ENABLED=true in deiner .env-Datei, um die Benutzeranmeldung zu aktivieren.",
+                      "Set BREWKELLER_AUTH_ENABLED=true in your .env file to enable user authentication."
                     )}
                   </p>
                 )}
@@ -1237,14 +1237,14 @@ export function SettingsPage() {
                       <div>
                         <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">
                           {tr(
-                            "Allgemeine BrewForge-Info & GitHub-Link",
-                            "General BrewForge Info & GitHub Link"
+                            "Allgemeine BrewKeller-Info & GitHub-Link",
+                            "General BrewKeller Info & GitHub Link"
                           )}
                         </div>
                         <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                           {tr(
                             "Erklärt kurz das Projekt und verlinkt direkt auf das Open-Source-Repository auf GitHub.",
-                            "Briefly introduces BrewForge and links directly to the open-source GitHub repository."
+                            "Briefly introduces BrewKeller and links directly to the open-source GitHub repository."
                           )}
                         </div>
                       </div>
@@ -1326,8 +1326,8 @@ export function SettingsPage() {
                     </div>
                     <p className="leading-relaxed text-stone-500 dark:text-stone-400">
                       {tr(
-                        "Öffentliche Seiten unter /p/<token> (Steckbriefe) und /t/<token> (Gäste-Verkostungen) sind bewusst ohne Login abrufbar und verraten niemals Rezeptmengen. Für andere Geräte im WLAN oder auf einem VPS setze BREWFORGE_PUBLIC_BASE_URL in deiner .env.",
-                        "Public pages at /p/<token> (beer profiles) and /t/<token> (guest tastings) work without login and never leak recipe secrets. Set BREWFORGE_PUBLIC_BASE_URL in .env for LAN devices or VPS domains."
+                        "Öffentliche Seiten unter /p/<token> (Steckbriefe) und /t/<token> (Gäste-Verkostungen) sind bewusst ohne Login abrufbar und verraten niemals Rezeptmengen. Für andere Geräte im WLAN oder auf einem VPS setze BREWKELLER_PUBLIC_BASE_URL in deiner .env.",
+                        "Public pages at /p/<token> (beer profiles) and /t/<token> (guest tastings) work without login and never leak recipe secrets. Set BREWKELLER_PUBLIC_BASE_URL in .env for LAN devices or VPS domains."
                       )}
                     </p>
                   </div>
@@ -1355,8 +1355,8 @@ export function SettingsPage() {
                 {!status?.auth_enabled ? (
                   <p className="text-xs text-stone-500 dark:text-stone-400">
                     {tr(
-                      "Aktiviere BREWFORGE_AUTH_ENABLED=true, um Braugesellen-Zugänge zu erstellen und zu verwalten.",
-                      "Enable BREWFORGE_AUTH_ENABLED=true to create and manage Apprentice accounts."
+                      "Aktiviere BREWKELLER_AUTH_ENABLED=true, um Braugesellen-Zugänge zu erstellen und zu verwalten.",
+                      "Enable BREWKELLER_AUTH_ENABLED=true to create and manage Apprentice accounts."
                     )}
                   </p>
                 ) : (
@@ -1621,7 +1621,7 @@ export function SettingsPage() {
                     </div>
                     <div className="text-xs text-stone-500 dark:text-stone-400">
                       {health
-                        ? `BrewForge API v${health.version}`
+                        ? `BrewKeller API v${health.version}`
                         : tr("Verbinde…", "Connecting…")}
                     </div>
                   </div>

@@ -249,8 +249,8 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
                 />
               ) : (
                 <img
-                  src="/brewforge-logo.jpg"
-                  alt="BrewForge"
+                  src="/brewkeller-logo.jpg"
+                  alt="BrewKeller"
                   className="h-14 w-14 rounded-2xl object-cover border border-[#c86b2d]/40"
                 />
               )}
@@ -607,7 +607,7 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
                   href={shareUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bf-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bf-primary-fg)] hover:bg-[var(--bf-primary-hover)]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bk-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bk-primary-fg)] hover:bg-[var(--bk-primary-hover)]"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />{" "}
                   {tr("Öffentliche Ansicht öffnen", "Open public view")}

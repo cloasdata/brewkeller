@@ -154,7 +154,7 @@ export function RecipeDetailPage() {
       .replace(/[^a-z0-9äöüß]+/gi, "-")
       .replace(/^-|-$/g, "");
     a.href = url;
-    a.download = `${slug || "rezept"}.brewforge.json`;
+    a.download = `${slug || "rezept"}.brewkeller.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

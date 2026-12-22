@@ -1,0 +1,10 @@
+# Override automatically applied by deploy.sh when upgrading an existing BrewForge VPS stack
+# so existing PostgreSQL and data volumes are reused in-place with zero data loss.
+
+volumes:
+  brewkeller_data:
+    external: true
+    name: ${BREWKELLER_LEGACY_DATA_VOLUME}
+  brewkeller_pg:
+    external: true
+    name: ${BREWKELLER_LEGACY_PG_VOLUME}

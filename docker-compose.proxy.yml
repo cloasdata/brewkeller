@@ -1,17 +1,18 @@
 # VPS production stack behind an existing reverse proxy (Caddy, Nginx, Traefik, etc.)
 #
-# Uses the same brewforge_data and brewforge_pg volumes as docker-compose.prod.yml,
+# Uses the same brewkeller_data and brewkeller_pg volumes as docker-compose.prod.yml,
 # omits the bundled Caddy container (no port 80/443 conflict), and attaches the
-# 'brewforge' service to your existing reverse proxy's Docker network as 'brewforge:8000'.
+# 'brewkeller' service to your existing reverse proxy's Docker network as 'brewkeller:8000'
+# (plus legacy alias 'brewforge:8000' for seamless upgrades).
 #
 # Required in .env:
-#   BREWFORGE_DOMAIN=brew.yourdomain.com
-#   BREWFORGE_SECRET_KEY=<long-random-secret>
+#   BREWKELLER_DOMAIN=brew.yourdomain.com
+#   BREWKELLER_SECRET_KEY=<long-random-secret>
 #   POSTGRES_PASSWORD=<strong-db-password>
-#   BREWFORGE_PROXY_NETWORK=<existing-docker-network>   # e.g. matrix_default
+#   BREWKELLER_PROXY_NETWORK=<existing-docker-network>   # e.g. matrix_default
 
 services:
-  brewforge:
+  brewkeller:
     build:
       context: .
       dockerfile: Dockerfile
@@ -20,38 +21,40 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      BREWFORGE_DATABASE_URL: postgresql+asyncpg://brewforge:${POSTGRES_PASSWORD}@postgres:5432/brewforge
-      BREWFORGE_AUTH_ENABLED: "true"
-      BREWFORGE_SECRET_KEY: ${BREWFORGE_SECRET_KEY:?Please set BREWFORGE_SECRET_KEY in .env}
-      BREWFORGE_SEED_DEMO_DATA: "false"
-      BREWFORGE_PUBLIC_BASE_URL: https://${BREWFORGE_DOMAIN}
-      BREWFORGE_CORS_ORIGINS: '["https://${BREWFORGE_DOMAIN}"]'
+      BREWKELLER_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-brewkeller}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-brewkeller}
+      BREWKELLER_AUTH_ENABLED: "true"
+      BREWKELLER_SECRET_KEY: ${BREWKELLER_SECRET_KEY:?Please set BREWKELLER_SECRET_KEY in .env}
+      BREWKELLER_SEED_DEMO_DATA: "false"
+      BREWKELLER_PUBLIC_BASE_URL: https://${BREWKELLER_DOMAIN}
+      BREWKELLER_CORS_ORIGINS: '["https://${BREWKELLER_DOMAIN}"]'
     volumes:
-      - brewforge_data:/data
+      - brewkeller_data:/data
     networks:
-      - default
-      - proxy
+      default:
+      proxy:
+        aliases:
+          - brewforge
 
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: brewforge
-      POSTGRES_USER: brewforge
+      POSTGRES_DB: ${POSTGRES_DB:-brewkeller}
+      POSTGRES_USER: ${POSTGRES_USER:-brewkeller}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Please set POSTGRES_PASSWORD in .env}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U brewforge -d brewforge"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-brewkeller} -d ${POSTGRES_DB:-brewkeller}"]
       interval: 5s
       timeout: 5s
       retries: 10
     volumes:
-      - brewforge_pg:/var/lib/postgresql/data
+      - brewkeller_pg:/var/lib/postgresql/data
 
 networks:
   proxy:
     external: true
-    name: ${BREWFORGE_PROXY_NETWORK:?Please set BREWFORGE_PROXY_NETWORK in .env}
+    name: ${BREWKELLER_PROXY_NETWORK:?Please set BREWKELLER_PROXY_NETWORK in .env}
 
 volumes:
-  brewforge_data:
-  brewforge_pg:
+  brewkeller_data:
+  brewkeller_pg:

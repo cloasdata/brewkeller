@@ -490,7 +490,7 @@ export function DetailsAndCostsTab<T extends BrewableEntity>({
                     >
                       <Input
                         value={brew.bottle_lot_code}
-                        placeholder={`BF-0${brew.brew_number}-XXXX`}
+                        placeholder={`BK-0${brew.brew_number}-XXXX`}
                         onChange={(e) =>
                           onChange({ bottle_lot_code: e.target.value } as unknown as Partial<T>)
                         }

@@ -1,29 +1,29 @@
-# BrewForge — Agent & Contributor Guide
+# BrewKeller — Agent & Contributor Guide
 
-This file is the canonical engineering reference for human contributors and AI coding agents working on **BrewForge**.
+This file is the canonical engineering reference for human contributors and AI coding agents working on **BrewKeller**.
 
 ## 1. Architecture Overview
 
-BrewForge is a self-hosted Client/Server brewing workbench built as a monorepo:
+BrewKeller is a self-hosted Client/Server brewing workbench built as a monorepo:
 
-- **Backend (`backend/src/brewforge/`):** Python 3.11+, [Litestar](https://litestar.dev/), SQLAlchemy 2.0 Async, Pydantic v2, Alembic.
+- **Backend (`backend/src/brewkeller/`):** Python 3.11+, [Litestar](https://litestar.dev/), SQLAlchemy 2.0 Async, Pydantic v2, Alembic.
   - **Database-agnostic by design:** Must work identically on **SQLite (`aiosqlite`)**, **PostgreSQL (`asyncpg`)**, and **MariaDB/MySQL (`aiomysql`)**. Never use dialect-specific SQL or column types when portable SQLAlchemy constructs exist.
   - **Normalized core domain:** `Recipe` (reusable, lockable 1:N template) → `Brew` (numbered batch with snapshots, live brew-day measurements, fermentation readings, and public QR token).
 - **Frontend (`frontend/src/`):** React 19, TypeScript (strict), Vite 6, Tailwind CSS v4, TanStack Query, Recharts, `qrcode.react`.
   - **Bilingual UI (DE / EN):** All user-facing UI text uses `useI18n()` (`dict` + `tr("Deutsch", "English")`).
   - **5 Live Color Palettes + Dark Mode:** Controlled via CSS custom properties on `html[data-palette="..."]` (`mono` default, `copper`, `nordic`, `bordeaux`, `sage`) and `html.dark`.
-- **Single-Container Production Delivery:** Multi-stage `Dockerfile` builds `frontend/dist` and serves it inline (`content_disposition_type="inline"`) from Litestar via `BREWFORGE_STATIC_DIR=/app/static`.
+- **Single-Container Production Delivery:** Multi-stage `Dockerfile` builds `frontend/dist` and serves it inline (`content_disposition_type="inline"`) from Litestar via `BREWKELLER_STATIC_DIR=/app/static`.
 
 ## 2. Repository Map
 
 ```text
-backend/src/brewforge/
+backend/src/brewkeller/
 ├── api/          # Litestar Controllers (recipes, brews, ingredients, equipment, calendar, crm, tastings, public, auth, mcp, system, dashboard, health)
 ├── db/           # Async engine/session factory, DeclarativeBase, optional demo seeding
 ├── models/       # SQLAlchemy 2.0 ORM models
 ├── schemas/      # Pydantic v2 request/response DTOs
 ├── services/     # Pure brewing physics (brewing_math.py), brewing_review.py, calculation_service.py, recipe/brew/dashboard services
-├── config.py     # Pydantic Settings (BREWFORGE_* env vars)
+├── config.py     # Pydantic Settings (BREWKELLER_* env vars with legacy BREWFORGE_* fallback)
 ├── main.py       # App factory, auth middleware, SPA static handler
 └── security.py   # scrypt password hashing + HS256 JWT helpers
 
@@ -43,9 +43,9 @@ frontend/src/
    - All React UI text MUST support both German and English via `useI18n()` (`dict` + `tr(de, en)`).
    - Keep existing API JSON field names and enum string literals backwards-compatible unless performing a planned migration.
 2. **Database Agnosticism & Production Data Preservation:**
-   - All models inherit from `Base` (`backend/src/brewforge/db/base.py`).
+   - All models inherit from `Base` (`backend/src/brewkeller/db/base.py`).
    - Avoid SQLite-only or Postgres-only SQL functions; verify new schemas work with both `sqlite+aiosqlite` and `postgresql+asyncpg` (covered automatically by CI).
-   - **Live production databases exist:** Never drop/reset user data on upgrade. Every new column or table MUST include a portable, idempotent incremental migration in `backend/src/brewforge/db/session.py` (`_ensure_incremental_columns`) with safe defaults and coverage in `backend/tests/test_migrations.py`.
+   - **Live production databases exist:** Never drop/reset user data on upgrade. Every new column or table MUST include a portable, idempotent incremental migration in `backend/src/brewkeller/db/session.py` (`_ensure_incremental_columns`) with safe defaults and coverage in `backend/tests/test_migrations.py`.
 3. **Brewing Physics Integrity (`services/brewing_math.py`):**
    - Preserve dual calculation modes: `target_og` ↔ `free_grain` and `target_ibu` ↔ `grams` (with seamless value carry-over on mode switches).
    - Underlet water (`underlet_water_l`) acts as negative sparge water in mash/sparge balance.
@@ -57,7 +57,7 @@ frontend/src/
    - **Locked Recipes (`is_locked=True`)** reject mutations with HTTP `423 Locked` (except unlocking via `{"is_locked": false}`).
    - **MCP Endpoint (`/mcp`)** stays disabled by default (`AppSettings.mcp_enabled=False` → `403 Forbidden`) until explicitly enabled by the user.
 5. **Theming & Printing:**
-   - Primary buttons and active sidebar items MUST use palette CSS variables (`var(--bf-primary)`, `var(--bf-primary-fg)`, `var(--bf-sidebar-*)`) — never hardcode brand colors.
+   - Primary buttons and active sidebar items MUST use palette CSS variables (`var(--bk-primary)`, `var(--bk-primary-fg)`, `var(--bk-sidebar-*)`) — never hardcode brand colors.
    - Always pair light-mode text/backgrounds with readable `dark:` classes.
    - Printable routes (`/sude/:id/bericht`, `/sude/:id/steckbrief`, `/verkostungen/:id/zettel`) must stay high-contrast light-on-white under `@media print` and hide interactive controls with `print:hidden`.
 
@@ -86,4 +86,4 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs `backend`, `frontend`, and a
 
 - Never commit `.env`, `*.sqlite3`, `.venv/`, `node_modules/`, or `frontend/dist/`.
 - Keep commits focused with clear English commit messages.
-- Update `docs/DEPLOYMENT.md` or `README.md` whenever adding new environment variables (`BREWFORGE_*`) or deployment requirements.
+- Update `docs/DEPLOYMENT.md` or `README.md` whenever adding new environment variables (`BREWKELLER_*`) or deployment requirements.

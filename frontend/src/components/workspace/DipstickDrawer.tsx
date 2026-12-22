@@ -147,7 +147,7 @@ export function DipstickDrawer({
         </div>
         <div className="flex items-center justify-between gap-2 border-b border-stone-200 dark:border-stone-800 px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] shrink-0">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] shrink-0">
               <Ruler className="h-4 w-4" />
             </span>
             <div className="min-w-0">
@@ -185,7 +185,7 @@ export function DipstickDrawer({
               onClick={() => setTab(k)}
               className={`rounded-lg py-2 transition-colors cursor-pointer ${
                 tab === k
-                  ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] shadow-xs"
+                  ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] shadow-xs"
                   : "text-stone-600 dark:text-stone-400 hover:bg-stone-200/70 dark:hover:bg-stone-800"
               }`}
             >
@@ -242,7 +242,7 @@ export function DipstickDrawer({
                   onClick={() => setVessel("kettle")}
                   className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
                     vessel === "kettle"
-                      ? "border-[var(--bf-primary)] bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                      ? "border-[var(--bk-primary)] bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                       : "border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300"
                   }`}
                 >
@@ -255,7 +255,7 @@ export function DipstickDrawer({
                   onClick={() => setVessel("mash")}
                   className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
                     vessel === "mash"
-                      ? "border-[var(--bf-primary)] bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                      ? "border-[var(--bk-primary)] bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                       : "border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300"
                   }`}
                 >
@@ -504,7 +504,7 @@ export function DipstickDrawer({
                       onClick={() => setStepL(s)}
                       className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
                         stepL === s
-                          ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                          ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                           : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300"
                       }`}
                     >

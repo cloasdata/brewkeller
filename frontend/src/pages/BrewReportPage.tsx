@@ -67,13 +67,13 @@ export function BrewReportPage() {
         <header className="flex items-start justify-between border-b-2 border-stone-900 pb-4">
           <div className="flex items-center gap-3.5">
             <img
-              src={brew.label_image_url || brewery?.logo_data_url || "/brewforge-logo.jpg"}
+              src={brew.label_image_url || brewery?.logo_data_url || "/brewkeller-logo.jpg"}
               alt={brew.name}
               className="h-14 w-14 rounded-xl object-contain border border-stone-200 p-1"
             />
             <div>
               <div className="text-xs font-bold uppercase tracking-widest text-amber-700">
-                {brewery?.name || "BrewForge"} · {tr("Sudbericht", "Brew Sheet")} #{brew.brew_number}
+                {brewery?.name || "BrewKeller"} · {tr("Sudbericht", "Brew Sheet")} #{brew.brew_number}
               </div>
               <h1 className="text-2xl font-extrabold mt-0.5">{brew.name}</h1>
               <p className="text-sm text-stone-600">

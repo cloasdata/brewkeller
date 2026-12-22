@@ -1,4 +1,4 @@
-const CACHE_NAME = "brewforge-static-v2";
+const CACHE_NAME = "brewkeller-static-v1";
 const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/favicon.svg"];
 
 self.addEventListener("install", (event) => {

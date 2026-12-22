@@ -78,8 +78,10 @@ interface ThemeContextValue {
   setPalette: (palette: ColorPalette) => void;
 }
 
-const STORAGE_KEY = "brewforge_theme";
-const PALETTE_STORAGE_KEY = "brewforge_palette";
+const STORAGE_KEY = "brewkeller_theme";
+const LEGACY_STORAGE_KEY = "brewforge_theme";
+const PALETTE_STORAGE_KEY = "brewkeller_palette";
+const LEGACY_PALETTE_STORAGE_KEY = "brewforge_palette";
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -89,14 +91,27 @@ function getSystemDark(): boolean {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "light" || saved === "dark" || saved === "system") return saved;
+    const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (saved === "light" || saved === "dark" || saved === "system") {
+      if (!localStorage.getItem(STORAGE_KEY)) {
+        localStorage.setItem(STORAGE_KEY, saved);
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      }
+      return saved;
+    }
     return "system";
   });
 
   const [palette, setPaletteState] = useState<ColorPalette>(() => {
-    const saved = localStorage.getItem(PALETTE_STORAGE_KEY) as ColorPalette | null;
-    if (saved && VALID_PALETTES.has(saved)) return saved;
+    const saved = (localStorage.getItem(PALETTE_STORAGE_KEY) ||
+      localStorage.getItem(LEGACY_PALETTE_STORAGE_KEY)) as ColorPalette | null;
+    if (saved && VALID_PALETTES.has(saved)) {
+      if (!localStorage.getItem(PALETTE_STORAGE_KEY)) {
+        localStorage.setItem(PALETTE_STORAGE_KEY, saved);
+        localStorage.removeItem(LEGACY_PALETTE_STORAGE_KEY);
+      }
+      return saved;
+    }
     return "mono";
   });
 

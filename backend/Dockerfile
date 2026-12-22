@@ -11,4 +11,4 @@ RUN pip install --no-cache-dir ".[postgres,mysql]" && mkdir -p /app/data
 
 EXPOSE 8000
 
-CMD ["uvicorn", "brewforge.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "brewkeller.main:app", "--host", "0.0.0.0", "--port", "8000"]

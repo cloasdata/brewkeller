@@ -1,0 +1,7 @@
+# Override automatically applied by deploy.sh when upgrading an existing BrewForge local SQLite stack
+# so the existing SQLite data volume is reused in-place with zero data loss.
+
+volumes:
+  brewkeller_data:
+    external: true
+    name: ${BREWKELLER_LEGACY_DATA_VOLUME}

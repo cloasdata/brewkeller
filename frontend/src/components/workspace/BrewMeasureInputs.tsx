@@ -130,7 +130,7 @@ export function VolumeMeasureInput({
                 onClick={() => setMode(k)}
                 className={`rounded-md px-2 py-1.5 cursor-pointer transition-colors ${
                   mode === k
-                    ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                    ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                     : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
                 }`}
               >
@@ -258,7 +258,7 @@ export function GravityMeasureInput({
               onClick={() => setMode(k)}
               className={`rounded-md px-2 py-1.5 cursor-pointer transition-colors ${
                 mode === k
-                  ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                  ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                   : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
               }`}
             >

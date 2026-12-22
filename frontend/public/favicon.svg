@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="15" fill="#0d3b37"/>
   <rect x="4" y="4" width="56" height="56" rx="12" stroke="#c87035" stroke-width="2.2" fill="#082825"/>
-  <!-- Forge spark -->
+  <!-- Kettle spark -->
   <path d="M32 10 L34 14.5 L38.5 16.5 L34 18.5 L32 23 L30 18.5 L25.5 16.5 L30 14.5 Z" fill="#f5ead6"/>
   <!-- Copper brewing kettle -->
   <path d="M27 25 H37 V28 C44 30 47 34 47 39 V49 H17 V39 C17 34 20 30 27 28 Z" fill="#c86b2d"/>

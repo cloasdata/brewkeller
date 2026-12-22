@@ -1,7 +1,7 @@
 import type { I18nDictionary } from "./de";
 
 export const en: I18nDictionary = {
-  appName: "BrewForge",
+  appName: "BrewKeller",
   appSubtitle: "Brewing Workbench",
   navGroups: {
     overview: "Overview",

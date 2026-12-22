@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from brewforge.services import brewing_math as bm
+from brewkeller.services import brewing_math as bm
 
 
 def test_plato_sg_roundtrip() -> None:
@@ -367,7 +367,7 @@ def test_water_balance_cold_vs_hot_decoction_and_infusion_sparge_reduction() -> 
 
 
 def test_fermentation_maturation_guideline_and_profile_syntax() -> None:
-    from brewforge.services.profile_syntax import extract_profile_attributes, strip_profile_syntax
+    from brewkeller.services.profile_syntax import extract_profile_attributes, strip_profile_syntax
 
     # Lager vs strong Ale vs Kveik fermentation/maturation guidelines
     lager = bm.estimate_fermentation_maturation_schedule("Untergärig", abv_pct=5.2, yeast_temp_min_c=9.0, yeast_temp_max_c=13.0)
@@ -405,7 +405,7 @@ def test_fermentation_maturation_guideline_and_profile_syntax() -> None:
 
 
 def test_decoction_parallel_vessel_metrics_and_review_checks() -> None:
-    from brewforge.services.brewing_review import run_brewing_review
+    from brewkeller.services.brewing_review import run_brewing_review
 
     steps = [
         {"name": "Einmaischen", "step_type": "einmaischen", "temp_c": 55.0, "duration_min": 10},

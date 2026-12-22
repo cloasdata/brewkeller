@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# BrewForge — One-Command Deployment, Update & Backup Script (Linux / macOS)
+# BrewKeller — One-Command Deployment, Update & Backup Script (Linux / macOS)
 #
 # Usage:
 #   ./deploy.sh vps       # Production Linux VPS (Docker + PostgreSQL 16 + Caddy HTTPS)
@@ -20,7 +20,7 @@ ENV_FILE="$ROOT_DIR/.env"
 BACKUP_DIR="$ROOT_DIR/backups"
 DOCKER_CMD=(docker)
 
-info()  { printf "\033[1;34m[brewforge]\033[0m %s\n" "$*"; }
+info()  { printf "\033[1;34m[brewkeller]\033[0m %s\n" "$*"; }
 ok()    { printf "\033[1;32m[ok]\033[0m %s\n" "$*"; }
 warn()  { printf "\033[1;33m[warn]\033[0m %s\n" "$*"; }
 error() { printf "\033[1;31m[error]\033[0m %s\n" "$*" >&2; exit 1; }
@@ -101,6 +101,12 @@ except Exception:
   return 1
 }
 
+get_env_var() {
+  local key="$1"
+  [ -f "$ENV_FILE" ] || return 0
+  grep -E "^${key}=" "$ENV_FILE" | head -n 1 | cut -d'=' -f2- || true
+}
+
 update_env_var() {
   local key="$1"
   local value="$2"
@@ -129,7 +135,7 @@ run_git() {
 
 pull_latest_repo() {
   local strict="${1:-false}"
-  if [ "${BREWFORGE_SKIP_PULL:-0}" = "1" ]; then
+  if [ "${BREWKELLER_SKIP_PULL:-${BREWFORGE_SKIP_PULL:-0}}" = "1" ]; then
     return 0
   fi
 
@@ -158,7 +164,7 @@ pull_latest_repo() {
   after_hash="$(run_git hash-object "$ROOT_DIR/deploy.sh" 2>/dev/null || true)"
   if [ -n "$before_hash" ] && [ "$before_hash" != "$after_hash" ]; then
     info "deploy.sh was updated; re-running with the latest version..."
-    BREWFORGE_SKIP_PULL=1 exec bash "$ROOT_DIR/deploy.sh" "$MODE"
+    BREWKELLER_SKIP_PULL=1 exec bash "$ROOT_DIR/deploy.sh" "$MODE"
   fi
 }
 
@@ -196,9 +202,103 @@ ensure_docker() {
   fi
 }
 
+detect_legacy_volume() {
+  local suffix="$1"
+  local proj_slug
+  proj_slug="$(basename "$ROOT_DIR" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]//g')"
+  local exact="${proj_slug}_${suffix}"
+  if "${DOCKER_CMD[@]}" volume inspect "$exact" >/dev/null 2>&1; then
+    echo "$exact"
+    return 0
+  fi
+  "${DOCKER_CMD[@]}" volume ls --format '{{.Name}}' 2>/dev/null | grep -E "(^|_)${suffix}$" | head -n 1 || true
+}
+
+migrate_legacy_brewforge_env() {
+  [ -f "$ENV_FILE" ] || return 0
+  if ! grep -qE '^BREWFORGE_' "$ENV_FILE"; then
+    return 0
+  fi
+  if grep -qE '^BREWKELLER_(DOMAIN|SECRET_KEY)=' "$ENV_FILE"; then
+    return 0
+  fi
+
+  info "Detected existing BrewForge .env — migrating safely to BrewKeller (zero data loss)..."
+  local ts
+  ts="$(date +%Y-%m-%d_%H%M%S)"
+  cp "$ENV_FILE" "${ENV_FILE}.brewforge.bak.${ts}"
+  chmod 600 "${ENV_FILE}.brewforge.bak.${ts}"
+
+  # Take an automatic safety backup of any currently running BrewForge DB before changing compose services
+  mkdir -p "$BACKUP_DIR"
+  local running_pg running_app
+  running_pg="$("${DOCKER_CMD[@]}" ps --format '{{.Names}}' 2>/dev/null | grep -E 'postgres' | head -n 1 || true)"
+  if [ -n "$running_pg" ]; then
+    local pg_bak="$BACKUP_DIR/brewforge_pre_migration_${ts}.sql.gz"
+    if "${DOCKER_CMD[@]}" exec -i "$running_pg" pg_dump -U brewforge brewforge 2>/dev/null | gzip > "$pg_bak"; then
+      if [ -s "$pg_bak" ]; then
+        ok "Created pre-migration PostgreSQL safety backup: ${pg_bak}"
+      else
+        rm -f "$pg_bak"
+      fi
+    else
+      rm -f "$pg_bak"
+    fi
+  else
+    running_app="$("${DOCKER_CMD[@]}" ps --format '{{.Names}}' 2>/dev/null | grep -E '^brewforge$' | head -n 1 || true)"
+    if [ -n "$running_app" ]; then
+      local sq_bak="$BACKUP_DIR/brewforge_pre_migration_${ts}.sqlite3"
+      if "${DOCKER_CMD[@]}" cp "${running_app}:/data/brewforge.sqlite3" "$sq_bak" 2>/dev/null; then
+        ok "Created pre-migration SQLite safety backup: ${sq_bak}"
+      else
+        rm -f "$sq_bak"
+      fi
+    fi
+  fi
+
+  # Copy all BREWFORGE_* values to BREWKELLER_* equivalents
+  local keys=(DOMAIN SECRET_KEY PROXY_NETWORK PORT PUBLIC_BASE_URL AUTH_ENABLED SEED_DEMO_DATA DATABASE_URL)
+  local k val
+  for k in "${keys[@]}"; do
+    val="$(get_env_var "BREWFORGE_${k}")"
+    if [ -n "$val" ]; then
+      update_env_var "BREWKELLER_${k}" "$val"
+    fi
+  done
+
+  # Preserve existing Docker volumes & database credentials in-place
+  local legacy_pg_vol legacy_data_vol
+  legacy_pg_vol="$(detect_legacy_volume "brewforge_pg")"
+  legacy_data_vol="$(detect_legacy_volume "brewforge_data")"
+
+  if [ -n "$(get_env_var "BREWKELLER_DOMAIN")" ]; then
+    if [ -z "$(get_env_var "POSTGRES_DB")" ]; then
+      update_env_var "POSTGRES_DB" "brewforge"
+    fi
+    if [ -z "$(get_env_var "POSTGRES_USER")" ]; then
+      update_env_var "POSTGRES_USER" "brewforge"
+    fi
+    if [ -n "$legacy_pg_vol" ] && [ -n "$legacy_data_vol" ]; then
+      update_env_var "BREWKELLER_LEGACY_PG_VOLUME" "$legacy_pg_vol"
+      update_env_var "BREWKELLER_LEGACY_DATA_VOLUME" "$legacy_data_vol"
+      info "Reusing existing VPS volumes in-place: ${legacy_pg_vol} & ${legacy_data_vol}"
+    fi
+  else
+    if [ -n "$legacy_data_vol" ]; then
+      update_env_var "BREWKELLER_LEGACY_DATA_VOLUME" "$legacy_data_vol"
+      if [ -z "$(get_env_var "BREWKELLER_DATABASE_URL")" ]; then
+        update_env_var "BREWKELLER_DATABASE_URL" "sqlite+aiosqlite:////data/brewforge.sqlite3"
+      fi
+      info "Reusing existing local SQLite volume in-place: ${legacy_data_vol}"
+    fi
+  fi
+
+  ok "Migrated .env to BREWKELLER_* (backup saved at .env.brewforge.bak.${ts})."
+}
+
 active_compose_file() {
-  if [ -f "$ENV_FILE" ] && grep -qE '^BREWFORGE_DOMAIN=.+' "$ENV_FILE"; then
-    if grep -qE '^BREWFORGE_PROXY_NETWORK=.+' "$ENV_FILE"; then
+  if [ -f "$ENV_FILE" ] && grep -qE '^(BREWKELLER_DOMAIN|BREWFORGE_DOMAIN)=.+' "$ENV_FILE"; then
+    if grep -qE '^(BREWKELLER_PROXY_NETWORK|BREWFORGE_PROXY_NETWORK)=.+' "$ENV_FILE"; then
       echo "docker-compose.proxy.yml"
     else
       echo "docker-compose.prod.yml"
@@ -208,22 +308,46 @@ active_compose_file() {
   fi
 }
 
+run_compose() {
+  local compose_file
+  compose_file="$(active_compose_file)"
+  local args=(-f "$compose_file")
+
+  if [ "$compose_file" = "docker-compose.prod.yml" ] || [ "$compose_file" = "docker-compose.proxy.yml" ]; then
+    local legacy_pg legacy_data
+    legacy_pg="$(get_env_var "BREWKELLER_LEGACY_PG_VOLUME")"
+    legacy_data="$(get_env_var "BREWKELLER_LEGACY_DATA_VOLUME")"
+    if [ -n "$legacy_pg" ] && [ -n "$legacy_data" ] && [ -f "$ROOT_DIR/docker-compose.legacy-pg.yml" ]; then
+      args+=(-f "docker-compose.legacy-pg.yml")
+    fi
+  else
+    local legacy_data
+    legacy_data="$(get_env_var "BREWKELLER_LEGACY_DATA_VOLUME")"
+    if [ -n "$legacy_data" ] && [ -f "$ROOT_DIR/docker-compose.legacy-sqlite.yml" ]; then
+      args+=(-f "docker-compose.legacy-sqlite.yml")
+    fi
+  fi
+
+  "${DOCKER_CMD[@]}" compose "${args[@]}" "$@"
+}
+
 ensure_proxy_network() {
   local proxy_net
-  proxy_net="$(grep -E '^BREWFORGE_PROXY_NETWORK=' "$ENV_FILE" | head -n 1 | cut -d'=' -f2- | tr -d '[:space:]')"
+  proxy_net="$(get_env_var "BREWKELLER_PROXY_NETWORK" | tr -d '[:space:]')"
   [ -n "$proxy_net" ] || return 0
   if ! "${DOCKER_CMD[@]}" network inspect "$proxy_net" >/dev/null 2>&1; then
-    error "External proxy Docker network '${proxy_net}' (from BREWFORGE_PROXY_NETWORK in .env) does not exist. Check 'docker network ls'."
+    error "External proxy Docker network '${proxy_net}' (from BREWKELLER_PROXY_NETWORK in .env) does not exist. Check 'docker network ls'."
   fi
 }
 
 cmd_vps() {
   pull_latest_repo false
   ensure_docker
-  info "Starting BrewForge Production VPS Setup (PostgreSQL 16 + HTTPS)"
+  migrate_legacy_brewforge_env
+  info "Starting BrewKeller Production VPS Setup (PostgreSQL 16 + HTTPS)"
 
   local domain="" display_domain=""
-  if [ ! -f "$ENV_FILE" ] || ! grep -qE '^BREWFORGE_DOMAIN=.+' "$ENV_FILE"; then
+  if [ ! -f "$ENV_FILE" ] || ! grep -qE '^BREWKELLER_DOMAIN=.+' "$ENV_FILE"; then
     local raw_domain cleaned_domain proxy_net secret_key pg_pass
     read -r -p "Enter your domain (e.g. brew.yourdomain.com): " raw_domain
     cleaned_domain="$(strip_domain_url "$raw_domain")"
@@ -245,32 +369,32 @@ cmd_vps() {
 
     cat > "$ENV_FILE" <<EOF
 # Generated by deploy.sh (VPS Production)
-BREWFORGE_DOMAIN=${domain}
-BREWFORGE_SECRET_KEY=${secret_key}
+BREWKELLER_DOMAIN=${domain}
+BREWKELLER_SECRET_KEY=${secret_key}
 POSTGRES_PASSWORD=${pg_pass}
 EOF
     if [ -n "$proxy_net" ]; then
-      printf 'BREWFORGE_PROXY_NETWORK=%s\n' "$proxy_net" >> "$ENV_FILE"
+      printf 'BREWKELLER_PROXY_NETWORK=%s\n' "$proxy_net" >> "$ENV_FILE"
     fi
     chmod 600 "$ENV_FILE"
     ok "Created secure .env (chmod 600) with random secrets."
   else
     info "Using existing .env configuration."
     local existing_domain cleaned_existing normalized_domain
-    existing_domain="$(grep -E '^BREWFORGE_DOMAIN=' "$ENV_FILE" | head -n 1 | cut -d'=' -f2-)"
+    existing_domain="$(get_env_var "BREWKELLER_DOMAIN")"
     cleaned_existing="$(strip_domain_url "$existing_domain")"
     if has_non_ascii "$cleaned_existing"; then
       if normalized_domain="$(to_punycode "$cleaned_existing")"; then
         display_domain="$cleaned_existing"
-        update_env_var "BREWFORGE_DOMAIN" "$normalized_domain"
+        update_env_var "BREWKELLER_DOMAIN" "$normalized_domain"
         info "Converted existing IDN domain '${cleaned_existing}' in .env to Punycode '${normalized_domain}'."
       else
-        warn "BREWFORGE_DOMAIN in .env contains non-ASCII characters ('${cleaned_existing}'). Consider converting it to Punycode (xn--...)."
+        warn "BREWKELLER_DOMAIN in .env contains non-ASCII characters ('${cleaned_existing}'). Consider converting it to Punycode (xn--...)."
       fi
     elif [ -n "$cleaned_existing" ] && [ "$cleaned_existing" != "$existing_domain" ]; then
       normalized_domain="$(to_punycode "$cleaned_existing")"
-      update_env_var "BREWFORGE_DOMAIN" "$normalized_domain"
-      info "Normalized BREWFORGE_DOMAIN in .env to '${normalized_domain}'."
+      update_env_var "BREWKELLER_DOMAIN" "$normalized_domain"
+      info "Normalized BREWKELLER_DOMAIN in .env to '${normalized_domain}'."
     fi
   fi
 
@@ -294,10 +418,10 @@ EOF
   fi
 
   info "Building and starting production containers (${compose_file})..."
-  "${DOCKER_CMD[@]}" compose -f "$compose_file" up -d --build --remove-orphans
+  run_compose up -d --build --remove-orphans
 
-  domain="$(grep -E '^BREWFORGE_DOMAIN=' "$ENV_FILE" | head -n 1 | cut -d'=' -f2-)"
-  ok "BrewForge VPS stack is up!"
+  domain="$(get_env_var "BREWKELLER_DOMAIN")"
+  ok "BrewKeller VPS stack is up!"
   echo ""
   echo "  URL          : https://${domain}"
   if [ -n "$display_domain" ]; then
@@ -305,8 +429,8 @@ EOF
   fi
   if [ "$compose_file" = "docker-compose.proxy.yml" ]; then
     local proxy_net_val
-    proxy_net_val="$(grep -E '^BREWFORGE_PROXY_NETWORK=' "$ENV_FILE" | head -n 1 | cut -d'=' -f2-)"
-    echo "  Proxy mode   : external network '${proxy_net_val}' (upstream: brewforge:8000)"
+    proxy_net_val="$(get_env_var "BREWKELLER_PROXY_NETWORK")"
+    echo "  Proxy mode   : external network '${proxy_net_val}' (upstream: brewkeller:8000)"
   fi
   echo "  Health check : https://${domain}/api/health"
   echo "  Update later : ./deploy.sh update"
@@ -317,7 +441,8 @@ EOF
 cmd_local() {
   pull_latest_repo false
   ensure_docker
-  info "Starting BrewForge Local / LAN Docker Setup (Single Container + SQLite)"
+  migrate_legacy_brewforge_env
+  info "Starting BrewKeller Local / LAN Docker Setup (Single Container + SQLite)"
 
   if [ ! -f "$ENV_FILE" ]; then
     local lan_ip port secret_key public_url
@@ -330,11 +455,11 @@ cmd_local() {
 
     cat > "$ENV_FILE" <<EOF
 # Generated by deploy.sh (Local / LAN)
-BREWFORGE_PORT=${port}
-BREWFORGE_SECRET_KEY=${secret_key}
-BREWFORGE_PUBLIC_BASE_URL=${public_url}
-BREWFORGE_AUTH_ENABLED=true
-BREWFORGE_SEED_DEMO_DATA=false
+BREWKELLER_PORT=${port}
+BREWKELLER_SECRET_KEY=${secret_key}
+BREWKELLER_PUBLIC_BASE_URL=${public_url}
+BREWKELLER_AUTH_ENABLED=true
+BREWKELLER_SEED_DEMO_DATA=false
 EOF
     chmod 600 "$ENV_FILE"
     ok "Created local .env."
@@ -342,13 +467,13 @@ EOF
     info "Using existing .env configuration."
   fi
 
-  info "Building and starting single-container BrewForge..."
-  "${DOCKER_CMD[@]}" compose -f docker-compose.yml up -d --build
+  info "Building and starting single-container BrewKeller..."
+  run_compose up -d --build --remove-orphans
 
   local port
-  port="$(grep -E '^BREWFORGE_PORT=' "$ENV_FILE" | head -n 1 | cut -d'=' -f2- || echo 8000)"
+  port="$(get_env_var "BREWKELLER_PORT")"
   port="${port:-8000}"
-  ok "BrewForge is running!"
+  ok "BrewKeller is running!"
   echo ""
   echo "  Local URL    : http://localhost:${port}"
   echo "  Health check : http://localhost:${port}/api/health"
@@ -360,45 +485,60 @@ EOF
 cmd_update() {
   pull_latest_repo true
   ensure_docker
+  migrate_legacy_brewforge_env
   local compose_file
   compose_file="$(active_compose_file)"
   if [ "$compose_file" = "docker-compose.proxy.yml" ]; then
     ensure_proxy_network
   fi
   info "Rebuilding stack (${compose_file})..."
-  "${DOCKER_CMD[@]}" compose -f "$compose_file" up -d --build --remove-orphans
-  ok "BrewForge updated cleanly."
+  run_compose up -d --build --remove-orphans
+  ok "BrewKeller updated cleanly."
 }
 
 cmd_backup() {
   ensure_docker
+  migrate_legacy_brewforge_env
   mkdir -p "$BACKUP_DIR"
   local ts compose_file
   ts="$(date +%Y-%m-%d_%H%M)"
   compose_file="$(active_compose_file)"
 
   if [ "$compose_file" = "docker-compose.prod.yml" ] || [ "$compose_file" = "docker-compose.proxy.yml" ]; then
-    local out="$BACKUP_DIR/brewforge_pg_${ts}.sql.gz"
-    info "Dumping PostgreSQL database to ${out}..."
-    "${DOCKER_CMD[@]}" compose -f "$compose_file" exec -T postgres \
-      pg_dump -U brewforge brewforge | gzip > "$out"
+    local pg_user pg_db out
+    pg_user="$(get_env_var "POSTGRES_USER")"
+    pg_db="$(get_env_var "POSTGRES_DB")"
+    pg_user="${pg_user:-brewkeller}"
+    pg_db="${pg_db:-brewkeller}"
+    out="$BACKUP_DIR/brewkeller_pg_${ts}.sql.gz"
+    info "Dumping PostgreSQL database (${pg_db}) to ${out}..."
+    run_compose exec -T postgres pg_dump -U "$pg_user" "$pg_db" | gzip > "$out"
     ok "Backup saved: ${out}"
   else
-    local out="$BACKUP_DIR/brewforge_sqlite_${ts}.sqlite3"
-    info "Copying SQLite database to ${out}..."
-    "${DOCKER_CMD[@]}" cp brewforge:/data/brewforge.sqlite3 "$out"
+    local db_url db_file out
+    db_url="$(get_env_var "BREWKELLER_DATABASE_URL")"
+    if [[ "$db_url" == *"brewforge.sqlite3"* ]]; then
+      db_file="/data/brewforge.sqlite3"
+    else
+      db_file="/data/brewkeller.sqlite3"
+    fi
+    out="$BACKUP_DIR/brewkeller_sqlite_${ts}.sqlite3"
+    info "Copying SQLite database (${db_file}) to ${out}..."
+    "${DOCKER_CMD[@]}" cp "brewkeller:${db_file}" "$out"
     ok "Backup saved: ${out}"
   fi
 }
 
 cmd_logs() {
   ensure_docker
-  "${DOCKER_CMD[@]}" compose -f "$(active_compose_file)" logs -f --tail=100
+  migrate_legacy_brewforge_env
+  run_compose logs -f --tail=100
 }
 
 cmd_status() {
   ensure_docker
-  "${DOCKER_CMD[@]}" compose -f "$(active_compose_file)" ps
+  migrate_legacy_brewforge_env
+  run_compose ps
 }
 
 case "$MODE" in
@@ -410,7 +550,7 @@ case "$MODE" in
   status) cmd_status ;;
   *)
     cat <<EOF
-BrewForge Deployment Helper
+BrewKeller Deployment Helper
 
 Usage: ./deploy.sh <command>
 

@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from brewforge.db.session import DatabaseManager
-from brewforge.models import AppSettings, Brew, Equipment, Recipe, User, Yeast
-from brewforge.services.calculation_service import compute_calculations
+from brewkeller.db.session import DatabaseManager
+from brewkeller.models import AppSettings, Brew, Equipment, Recipe, User, Yeast
+from brewkeller.services.calculation_service import compute_calculations
 
 
 @pytest.mark.asyncio
@@ -222,7 +222,7 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
     raw.commit()
     raw.close()
 
-    # Run BrewForge startup migration on the existing production DB
+    # Run BrewKeller startup migration on the existing production DB
     dm = DatabaseManager(database_url=f"sqlite+aiosqlite:///{db_file.as_posix()}")
     await dm.create_tables()
 
@@ -260,7 +260,7 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             brew = (await session.execute(select(Brew))).scalar_one()
             assert brew.brew_number == 7
             assert brew.name == "Produktiv-Sud #7"
-            assert brew.bottle_lot_code.startswith("BF-07-")
+            assert brew.bottle_lot_code.startswith("BK-07-")
             assert len(brew.rating_qr_key) >= 6
             assert brew.water_blend_ratio_pct == 0.0
             assert brew.water_description == ""
@@ -289,3 +289,22 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             assert user.is_admin is True
     finally:
         await dm.dispose()
+
+
+def test_settings_legacy_brewforge_env_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Existing deployments with BREWFORGE_* env vars keep working, while BREWKELLER_* takes precedence."""
+    from brewkeller.config import Settings
+
+    monkeypatch.delenv("BREWKELLER_SECRET_KEY", raising=False)
+    monkeypatch.delenv("BREWKELLER_PUBLIC_BASE_URL", raising=False)
+    monkeypatch.setenv("BREWFORGE_SECRET_KEY", "legacy-secret-from-vps")
+    monkeypatch.setenv("BREWFORGE_PUBLIC_BASE_URL", "https://legacy.example.de")
+
+    fallback_cfg = Settings(_env_file=None)
+    assert fallback_cfg.secret_key == "legacy-secret-from-vps"
+    assert fallback_cfg.public_base_url == "https://legacy.example.de"
+
+    monkeypatch.setenv("BREWKELLER_SECRET_KEY", "new-brewkeller-secret")
+    override_cfg = Settings(_env_file=None)
+    assert override_cfg.secret_key == "new-brewkeller-secret"
+    assert override_cfg.public_base_url == "https://legacy.example.de"

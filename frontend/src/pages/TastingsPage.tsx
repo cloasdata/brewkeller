@@ -712,7 +712,7 @@ export function TastingsPage() {
                     href={`/t/${qrSession.public_token}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bf-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bf-primary-fg)] hover:bg-[var(--bf-primary-hover)]"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bk-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bk-primary-fg)] hover:bg-[var(--bk-primary-hover)]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> {tr("Vorschau öffnen", "Open Preview")}
                   </a>

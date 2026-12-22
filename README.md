@@ -1,7 +1,7 @@
-# BrewForge
+# BrewKeller
 
 <p align="center">
-  <img src="frontend/public/brewforge-logo.jpg" alt="BrewForge Logo" width="120" style="border-radius: 20px;" />
+  <img src="frontend/public/brewkeller-logo.jpg" alt="BrewKeller Logo" width="120" style="border-radius: 20px;" />
 </p>
 
 <p align="center">
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cloasdata/brewforge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/cloasdata/brewforge/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
+  <a href="https://github.com/cloasdata/brewkeller/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/cloasdata/brewkeller/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-18181b?style=flat-square" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/backend-Litestar%20%2B%20SQLAlchemy%202.0-18181b?style=flat-square" alt="Litestar + SQLAlchemy" />
@@ -26,40 +26,40 @@
   <tr>
     <td width="50%">
       <strong>Dashboard — Light Mode (Stainless Monochrome)</strong><br/>
-      <img src="docs/screenshots/dashboard-light.png" alt="BrewForge Dashboard (Light Mode)" />
+      <img src="docs/screenshots/dashboard-light.png" alt="BrewKeller Dashboard (Light Mode)" />
     </td>
     <td width="50%">
       <strong>Recipe Editor — Dark Mode (Dual OG/IBU, Carbonation &amp; Fermentation Schedule)</strong><br/>
-      <img src="docs/screenshots/recipe-editor-dark.png" alt="BrewForge Recipe Editor (Dark Mode)" />
+      <img src="docs/screenshots/recipe-editor-dark.png" alt="BrewKeller Recipe Editor (Dark Mode)" />
     </td>
   </tr>
   <tr>
     <td width="50%">
       <strong>Mash Plan &amp; Water — Decoction &amp; Dual Temperature Curve (Amylase Bands)</strong><br/>
-      <img src="docs/screenshots/mash-plan-light.png" alt="BrewForge Mash Plan and Dual Temperature Profile" />
+      <img src="docs/screenshots/mash-plan-light.png" alt="BrewKeller Mash Plan and Dual Temperature Profile" />
     </td>
     <td width="50%">
       <strong>Brew Calendar — Projected Brew Day, Bottling &amp; Ready Milestones</strong><br/>
-      <img src="docs/screenshots/calendar-light.png" alt="BrewForge Brew Calendar" />
+      <img src="docs/screenshots/calendar-light.png" alt="BrewKeller Brew Calendar" />
     </td>
   </tr>
   <tr>
     <td width="50%">
       <strong>Public QR Beer Profile — Carbonation, Highlights &amp; Bottle Verification</strong><br/>
-      <img src="docs/screenshots/public-beer-profile.png" alt="BrewForge Public QR Beer Profile" />
+      <img src="docs/screenshots/public-beer-profile.png" alt="BrewKeller Public QR Beer Profile" />
     </td>
     <td width="50%">
       <strong>Public Welcome / Landing Page — Configurable Brewery Showcase</strong><br/>
-      <img src="docs/screenshots/landing-welcome.png" alt="BrewForge Public Welcome Landing Page" />
+      <img src="docs/screenshots/landing-welcome.png" alt="BrewKeller Public Welcome Landing Page" />
     </td>
   </tr>
 </table>
 
 ---
 
-## Why BrewForge?
+## Why BrewKeller?
 
-Most modern brewery platforms focus on wholesale B2B portals, excise tax filings, keg deposit accounting, and subscription lock-in. **BrewForge takes the opposite approach:**
+Most modern brewery platforms focus on wholesale B2B portals, excise tax filings, keg deposit accounting, and subscription lock-in. **BrewKeller takes the opposite approach:**
 
 - **100% Self-Hosted, Database-Agnostic & Safe to Upgrade:** Runs in a single Docker container on your home server, Raspberry Pi, or cloud VPS with **SQLite**, **PostgreSQL**, or **MariaDB/MySQL** — zero subscriptions, full ownership of your data, and idempotent zero-data-loss incremental migrations on startup.
 - **Brewing Physics First:** Normalized `Recipe` (1:N) → `Brew` model, underlet/foundation water (*Vorlagewasser*), whirlpool temperature & stand-time isomerization, KBH2-style infusion & decoction mash schedules with dual temperature curves and amylase enzyme bands, cylindrical vessel geometry & dipstick tables, 2-water blending (including RO/distilled water), min/max ingredient specification ranges, and an automated 0–100 brewing review engine.
@@ -97,7 +97,7 @@ Most modern brewery platforms focus on wholesale B2B portals, excise tax filings
 - **Seasonal Brewing Calendar with Automatic Projections:**
   - Automatically projects **Brew Day**, **Planned/Actual Bottling**, and **Expected Ready to Drink** milestones from recipe/brew fermentation and maturation durations.
   - Schedule festivals, competitions, and tastings with advance lead-time reminders (e.g., *Bock Beer Tasting in February* with 16 weeks lead time triggers a brew reminder in October) and record event consumption & guest feedback.
-- **Configurable Public Welcome / Landing Page (`/`):** Greet visitors with your brewery branding, optional BrewForge open-source info, and an optional minimal showcase of ready & upcoming public brews before signing in.
+- **Configurable Public Welcome / Landing Page (`/`):** Greet visitors with your brewery branding, optional BrewKeller open-source info, and an optional minimal showcase of ready & upcoming public brews before signing in.
 - **Public QR Beer Profile (`/p/<token>`) & WhatsApp / Open Graph Previews:**
   - Shareable tasting card showing brewed/bottled/ready/best-before dates, ABV, OG, EBC color gradient, IBU scale, carbonation value + character, serving temp, water character, explicit `[[...]]` Special Highlights, and a Back-to-Overview link — **never exposing grain bills, hop schedules, or costs**.
   - Server-rendered Open Graph metadata & PNG preview cards (`/api/public/brews/{token}/og-image`, `/api/public/landing/og-image`) for rich link previews in WhatsApp, Signal, Telegram, and social apps.
@@ -151,8 +151,8 @@ Most modern brewery platforms focus on wholesale B2B portals, excise tax filings
 ### Option 1: Single-Container Docker (Fastest — Local / Home Server)
 
 ```bash
-git clone https://github.com/cloasdata/brewforge.git
-cd brewforge
+git clone https://github.com/cloasdata/brewkeller.git
+cd brewkeller
 ./deploy.sh local          # Linux / macOS  (Windows: .\deploy.ps1 -Mode local)
 ```
 
@@ -164,13 +164,13 @@ Open **http://localhost:8000** in your browser. On first visit, create your Mast
 2. Clone the repository on your VPS and run the guided installer:
 
 ```bash
-git clone https://github.com/cloasdata/brewforge.git /opt/brewforge
-cd /opt/brewforge
+git clone https://github.com/cloasdata/brewkeller.git /opt/brewkeller
+cd /opt/brewkeller
 chmod +x deploy.sh
 ./deploy.sh vps
 ```
 
-The script automatically installs Docker if missing, generates strong random secrets in `.env`, optionally configures UFW (`80`/`443`), and launches BrewForge + PostgreSQL 16 + Caddy (automatic Let's Encrypt HTTPS). Future updates and database backups are one command each (`./deploy.sh update` / `./deploy.sh backup`).
+The script automatically installs Docker if missing, generates strong random secrets in `.env`, optionally configures UFW (`80`/`443`), and launches BrewKeller + PostgreSQL 16 + Caddy (automatic Let's Encrypt HTTPS). Future updates and database backups are one command each (`./deploy.sh update` / `./deploy.sh backup`).
 
 ### Option 3: Local Development (Windows / Linux / macOS)
 
@@ -194,7 +194,7 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-uvicorn brewforge.main:app --reload
+uvicorn brewkeller.main:app --reload
 
 # Frontend Dev Server (http://localhost:5173)
 cd frontend
@@ -206,41 +206,41 @@ npm run dev
 
 ## Configuration
 
-All backend settings can be configured via environment variables (or a `.env` file):
+All backend settings can be configured via environment variables (or a `.env` file). Legacy `BREWFORGE_*` environment variables are still accepted as automatic fallbacks when the corresponding `BREWKELLER_*` variable is not set.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `BREWFORGE_DATABASE_URL` | `sqlite+aiosqlite:///./brewforge.sqlite3` | SQLAlchemy async URL (`sqlite+aiosqlite://`, `postgresql+asyncpg://`, `mysql+aiomysql://`) |
-| `BREWFORGE_AUTH_ENABLED` | `true` | Require login for private endpoints (public landing page, `/p/*`, and `/t/*` remain accessible) |
-| `BREWFORGE_SECRET_KEY` | *(dev default)* | Secret key used to sign JWT tokens — **must be changed in production** |
-| `BREWFORGE_TOKEN_EXPIRE_HOURS` | `336` (14 days) | Session token lifetime |
-| `BREWFORGE_PUBLIC_BASE_URL` | *(auto)* | External base URL embedded in generated QR codes & Open Graph metadata (e.g. `https://brew.yourdomain.com`) |
-| `BREWFORGE_SEED_DEMO_DATA` | `false` | Auto-seed sample recipes/brews on empty database startup |
-| `BREWFORGE_STATIC_DIR` | *(unset)* | Path to built `frontend/dist` for single-container serving |
-| `BREWFORGE_CORS_ORIGINS` | `["http://localhost:5173", ...]` | JSON array of allowed CORS origins |
+| `BREWKELLER_DATABASE_URL` | `sqlite+aiosqlite:///./brewkeller.sqlite3` | SQLAlchemy async URL (`sqlite+aiosqlite://`, `postgresql+asyncpg://`, `mysql+aiomysql://`) |
+| `BREWKELLER_AUTH_ENABLED` | `true` | Require login for private endpoints (public landing page, `/p/*`, and `/t/*` remain accessible) |
+| `BREWKELLER_SECRET_KEY` | *(dev default)* | Secret key used to sign JWT tokens — **must be changed in production** |
+| `BREWKELLER_TOKEN_EXPIRE_HOURS` | `336` (14 days) | Session token lifetime |
+| `BREWKELLER_PUBLIC_BASE_URL` | *(auto)* | External base URL embedded in generated QR codes & Open Graph metadata (e.g. `https://brew.yourdomain.com`) |
+| `BREWKELLER_SEED_DEMO_DATA` | `false` | Auto-seed sample recipes/brews on empty database startup |
+| `BREWKELLER_STATIC_DIR` | *(unset)* | Path to built `frontend/dist` for single-container serving |
+| `BREWKELLER_CORS_ORIGINS` | `["http://localhost:5173", ...]` | JSON array of allowed CORS origins |
 
 ---
 
 ## Repository Layout
 
 ```text
-brewforge/
+brewkeller/
 ├── backend/                  # Python Litestar API, SQLAlchemy models, brewing math & tests
 │   ├── alembic/              # Database migration setup
-│   ├── src/brewforge/        # api/, db/, models/, schemas/, services/
+│   ├── src/brewkeller/       # api/, db/, models/, schemas/, services/
 │   └── tests/                # Pytest API, RBAC, migration, brewing physics & review test suite
 ├── frontend/                 # React 19 + TypeScript + Tailwind v4 PWA client
 │   ├── public/               # Logo, favicon, PWA manifest & service worker
 │   └── src/                  # api/, components/, context/, i18n/, pages/, utils/
 ├── docs/
-│   ├── DEPLOYMENT.md         # Step-by-step GitHub Push, VPS & Local Deployment Guide
+│   ├── DEPLOYMENT.md         # Step-by-step GitHub Push, VPS, Upgrade & Local Deployment Guide
 │   └── screenshots/          # README UI screenshots
-├── .claude/skills/           # AI contributor skill (brewforge-dev/SKILL.md)
+├── .claude/skills/           # AI contributor skill (brewkeller-dev/SKILL.md)
 ├── AGENTS.md / CLAUDE.md     # Architecture & engineering conventions for contributors & AI agents
 ├── deploy.sh / deploy.ps1    # One-command VPS, local Docker, update, backup & push helpers
 ├── Dockerfile                # Multi-stage single-container production build
 ├── docker-compose.yml        # Local / LAN quickstart (SQLite or optional PostgreSQL)
-├── docker-compose.prod.yml   # VPS production stack (BrewForge + PostgreSQL 16 + Caddy)
+├── docker-compose.prod.yml   # VPS production stack (BrewKeller + PostgreSQL 16 + Caddy)
 ├── Caddyfile                 # Automatic HTTPS reverse proxy config
 ├── start.ps1 / start.sh      # Local dev launcher scripts
 └── .github/workflows/ci.yml  # GitHub Actions CI (Ruff, Pytest, TypeScript + Vite build, Docker SQLite + PostgreSQL 16 smoke tests)

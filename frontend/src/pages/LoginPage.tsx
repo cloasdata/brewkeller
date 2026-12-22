@@ -91,7 +91,7 @@ export function LoginPage() {
   const showHistoricalBrews = landing ? landing.show_historical_brews : false;
   const hasLandingContent =
     !isSetup && (showBrewery || showAbout || showBrews || showHistoricalBrews);
-  const githubUrl = landing?.github_url || "https://github.com/cloasdata/brewforge";
+  const githubUrl = landing?.github_url || "https://github.com/cloasdata/brewkeller";
 
   const authForm = (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -216,12 +216,12 @@ export function LoginPage() {
         <div className="w-full max-w-md space-y-5">
           <div className="flex flex-col items-center text-center">
             <img
-              src="/brewforge-logo.jpg"
-              alt="BrewForge Logo"
+              src="/brewkeller-logo.jpg"
+              alt="BrewKeller Logo"
               className="h-18 w-18 rounded-2xl object-cover border border-stone-200 dark:border-stone-700 shadow-lg"
             />
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
-              BrewForge
+              BrewKeller
             </h1>
             <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
               {isSetup
@@ -245,7 +245,7 @@ export function LoginPage() {
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
             >
-              <Github className="h-3.5 w-3.5" /> BrewForge on GitHub
+              <Github className="h-3.5 w-3.5" /> BrewKeller on GitHub
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>
@@ -261,8 +261,8 @@ export function LoginPage() {
   const hasCurrentBrews = showBrews && (readyBrews.length > 0 || upcomingBrews.length > 0);
   const isArchiveExpanded = archiveOpen || !hasCurrentBrews;
   const visibleHistoricalBrews = showAllArchive ? historicalBrews : historicalBrews.slice(0, 6);
-  const brandLogo = (showBrewery && brewery?.logo_data_url) || "/brewforge-logo.jpg";
-  const brandTitle = (showBrewery && brewery?.name) || "BrewForge";
+  const brandLogo = (showBrewery && brewery?.logo_data_url) || "/brewkeller-logo.jpg";
+  const brandTitle = (showBrewery && brewery?.name) || "BrewKeller";
 
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 flex flex-col">
@@ -329,12 +329,12 @@ export function LoginPage() {
               />
               <div className="flex-1 space-y-2.5 min-w-0">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-3 py-0.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
-                  <Beer className="h-3.5 w-3.5 text-[var(--bf-accent)]" />
+                  <Beer className="h-3.5 w-3.5 text-[var(--bk-accent)]" />
                   {tr("Handwerkliche Brauerei", "Craft Brewery")}
                   {brewery?.founded_year ? ` · ${tr("Seit", "Est.")} ${brewery.founded_year}` : ""}
                 </div>
                 <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-stone-900 dark:text-stone-100">
-                  {brewery?.name || "BrewForge"}
+                  {brewery?.name || "BrewKeller"}
                 </h1>
                 {brewery?.tagline && (
                   <p className="text-sm sm:text-base text-stone-600 dark:text-stone-300">
@@ -376,7 +376,7 @@ export function LoginPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-[var(--bf-accent)]" />
+                    <Sparkles className="h-4 w-4 text-[var(--bk-accent)]" />
                     {tr("Aktuell & Abgefüllt", "On Tap & Packaged")}
                   </h2>
                   <span className="text-xs text-stone-500 dark:text-stone-400">
@@ -581,29 +581,29 @@ export function LoginPage() {
           </section>
         )}
 
-        {/* 3. General BrewForge Info + GitHub Repository Link */}
+        {/* 3. General BrewKeller Info + GitHub Repository Link */}
         {showAbout && (
           <Card className="p-6 sm:p-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-2 max-w-2xl">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                   <img
-                    src="/brewforge-logo.jpg"
-                    alt="BrewForge"
+                    src="/brewkeller-logo.jpg"
+                    alt="BrewKeller"
                     className="h-5 w-5 rounded-md object-cover"
                   />
                   {tr("Über diese Instanz · Open Source", "About This Instance · Open Source")}
                 </div>
                 <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">
                   {tr(
-                    "Betrieben mit BrewForge – der selbst-gehosteten Brau-Workbench",
-                    "Powered by BrewForge — the Self-Hosted Brewing Workbench"
+                    "Betrieben mit BrewKeller – der selbst-gehosteten Brau-Workbench",
+                    "Powered by BrewKeller — the Self-Hosted Brewing Workbench"
                   )}
                 </h2>
                 <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
                   {tr(
-                    "BrewForge ist eine offene, moderne Client/Server-Software für Hobby-, Vereins- und Kleinbrauer – mit Rezeptentwicklung, Brauphysik, Maisch- & Wasserplanung, Braukalender, Blindverkostungen und QR-Bier-Steckbriefen. Der interne Bereich ist geschützt; den kompletten Quellcode findest du auf GitHub.",
-                    "BrewForge is an open-source Client/Server workbench for homebrewers, brew clubs, and nanobreweries — featuring recipe design, brewing physics, mash & water chemistry, seasonal calendar, blind tastings, and public QR beer profiles. The brewer workspace is private; grab the full source code on GitHub."
+                    "BrewKeller ist eine offene, moderne Client/Server-Software für Hobby-, Vereins- und Kleinbrauer – mit Rezeptentwicklung, Brauphysik, Maisch- & Wasserplanung, Braukalender, Blindverkostungen und QR-Bier-Steckbriefen. Der interne Bereich ist geschützt; den kompletten Quellcode findest du auf GitHub.",
+                    "BrewKeller is an open-source Client/Server workbench for homebrewers, brew clubs, and nanobreweries — featuring recipe design, brewing physics, mash & water chemistry, seasonal calendar, blind tastings, and public QR beer profiles. The brewer workspace is private; grab the full source code on GitHub."
                   )}
                 </p>
               </div>
@@ -642,7 +642,7 @@ export function LoginPage() {
             rel="noreferrer"
             className="inline-flex items-center gap-1 hover:text-stone-700 dark:hover:text-stone-200"
           >
-            <Github className="h-3 w-3" /> github.com/cloasdata/brewforge
+            <Github className="h-3 w-3" /> github.com/cloasdata/brewkeller
           </a>
         </div>
       </footer>

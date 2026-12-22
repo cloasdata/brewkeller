@@ -477,7 +477,7 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                           }
                           className={`rounded-md px-2.5 py-1 font-medium cursor-pointer disabled:cursor-not-allowed transition-colors ${
                             (draft.efficiency_mode ?? "manual") === mode
-                              ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                              ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                               : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
                           }`}
                         >

@@ -170,8 +170,8 @@ export function RecipesPage() {
       {importError && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
           {tr(
-            "Die ausgewählte Datei konnte nicht als BrewForge-Rezept (.json) importiert werden.",
-            "The selected file could not be imported as a BrewForge recipe (.json)."
+            "Die ausgewählte Datei konnte nicht als BrewKeller-Rezept (.json) importiert werden.",
+            "The selected file could not be imported as a BrewKeller recipe (.json)."
           )}
         </div>
       )}

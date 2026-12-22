@@ -95,7 +95,7 @@ export function TastingBallotsPage() {
                 onClick={() => setBallotCount(cnt)}
                 className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${
                   ballotCount === cnt
-                    ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                    ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                     : "text-stone-600 dark:text-stone-300"
                 }`}
               >
@@ -137,8 +137,8 @@ export function TastingBallotsPage() {
                   <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-3">
                     <div className="flex items-center gap-3">
                       <img
-                        src={brewery?.logo_data_url || "/brewforge-logo.jpg"}
-                        alt={brewery?.name || "BrewForge"}
+                        src={brewery?.logo_data_url || "/brewkeller-logo.jpg"}
+                        alt={brewery?.name || "BrewKeller"}
                         className="h-11 w-11 rounded-xl object-contain border border-stone-200 bg-stone-50 p-0.5"
                       />
                       <div>

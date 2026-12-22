@@ -6,27 +6,27 @@
     <meta name="theme-color" content="#18181b" />
     <meta
       name="description"
-      content="BrewForge – Unabhängige Brau-Workbench für Rezepte, Sude, Braukalender, Blindverkostungen und QR-Steckbriefe."
+      content="BrewKeller – Unabhängige Brau-Workbench für Rezepte, Sude, Braukalender, Blindverkostungen und QR-Steckbriefe."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="BrewForge" />
-    <meta property="og:title" content="BrewForge – Brau-Workbench" />
+    <meta property="og:site_name" content="BrewKeller" />
+    <meta property="og:title" content="BrewKeller – Brau-Workbench" />
     <meta
       property="og:description"
       content="Unabhängige Self-Hosted Brau-Workbench für Rezepte, Sude, Braukalender, Verkostungen & QR-Bier-Steckbriefe."
     />
-    <meta property="og:image" content="/brewforge-logo.jpg" />
+    <meta property="og:image" content="/brewkeller-logo.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/brewforge-logo.jpg" />
+    <link rel="apple-touch-icon" href="/brewkeller-logo.jpg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>BrewForge – Brau-Workbench</title>
+    <title>BrewKeller – Brau-Workbench</title>
     <script>
       (function () {
         try {
-          var p = localStorage.getItem("brewforge_palette") || "mono";
+          var p = localStorage.getItem("brewkeller_palette") || localStorage.getItem("brewforge_palette") || "mono";
           document.documentElement.setAttribute("data-palette", p);
-          var t = localStorage.getItem("brewforge_theme") || "system";
+          var t = localStorage.getItem("brewkeller_theme") || localStorage.getItem("brewforge_theme") || "system";
           var dark =
             t === "dark" ||
             (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);

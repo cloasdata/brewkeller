@@ -229,8 +229,8 @@ export function PublicBeerProfilePage() {
                   />
                 ) : (
                   <img
-                    src="/brewforge-logo.jpg"
-                    alt="BrewForge"
+                    src="/brewkeller-logo.jpg"
+                    alt="BrewKeller"
                     className="h-14 w-14 rounded-2xl object-cover border border-[#c86b2d]/40"
                   />
                 )}
@@ -472,8 +472,8 @@ export function PublicBeerProfilePage() {
               </span>
               <span>
                 {tr(
-                  "Unfiltriert & handwerklich gebraut · Bereitgestellt über BrewForge",
-                  "Unfiltered & craft-brewed · Powered by BrewForge"
+                  "Unfiltriert & handwerklich gebraut · Bereitgestellt über BrewKeller",
+                  "Unfiltered & craft-brewed · Powered by BrewKeller"
                 )}
               </span>
             </footer>
@@ -499,12 +499,12 @@ export function PublicBeerProfilePage() {
 
           return (
             <section className="overflow-hidden rounded-3xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 shadow-sm print:hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--bf-banner-bg)] px-6 py-4 text-[var(--bf-banner-fg)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--bk-banner-bg)] px-6 py-4 text-[var(--bk-banner-fg)]">
                 <div className="flex items-center gap-2.5">
                   {isClosed ? (
-                    <Lock className="h-5 w-5 text-[var(--bf-banner-accent)] shrink-0" />
+                    <Lock className="h-5 w-5 text-[var(--bk-banner-accent)] shrink-0" />
                   ) : (
-                    <MessageSquareHeart className="h-5 w-5 text-[var(--bf-banner-accent)] shrink-0" />
+                    <MessageSquareHeart className="h-5 w-5 text-[var(--bk-banner-accent)] shrink-0" />
                   )}
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -563,7 +563,7 @@ export function PublicBeerProfilePage() {
                       setRatingError(null);
                       setRatingOpen(true);
                     }}
-                    className="rounded-xl bg-[var(--bf-primary)] px-4 py-2 text-xs font-bold text-[var(--bf-primary-fg)] hover:bg-[var(--bf-primary-hover)] border border-white/15 transition-colors cursor-pointer"
+                    className="rounded-xl bg-[var(--bk-primary)] px-4 py-2 text-xs font-bold text-[var(--bk-primary-fg)] hover:bg-[var(--bk-primary-hover)] border border-white/15 transition-colors cursor-pointer"
                   >
                     {canShowRatingForm
                       ? tr("Jetzt bewerten", "Rate now")
@@ -710,7 +710,7 @@ export function PublicBeerProfilePage() {
                       <div key={item.label} className="space-y-1">
                         <div className="flex justify-between text-xs font-semibold text-stone-700 dark:text-stone-300">
                           <span>{item.label}</span>
-                          <span className="tabular-nums text-[var(--bf-accent)]">{item.val}/5</span>
+                          <span className="tabular-nums text-[var(--bk-accent)]">{item.val}/5</span>
                         </div>
                         <div className="grid grid-cols-5 gap-1">
                           {[1, 2, 3, 4, 5].map((n) => (
@@ -720,7 +720,7 @@ export function PublicBeerProfilePage() {
                               onClick={() => item.set(n)}
                               className={`h-9 rounded-lg border text-xs font-bold tabular-nums cursor-pointer ${
                                 item.val === n
-                                  ? "border-[var(--bf-primary)] bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                                  ? "border-[var(--bk-primary)] bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                                   : "border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200"
                               }`}
                             >
@@ -735,7 +735,7 @@ export function PublicBeerProfilePage() {
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-xs font-semibold text-stone-700 dark:text-stone-300">
                       <span>{tr("Gesamteindruck (1–10)", "Overall Impression (1–10)")}</span>
-                      <span className="tabular-nums font-bold text-[var(--bf-accent)]">
+                      <span className="tabular-nums font-bold text-[var(--bk-accent)]">
                         {overall} / 10
                       </span>
                     </div>
@@ -747,7 +747,7 @@ export function PublicBeerProfilePage() {
                           onClick={() => setOverall(n)}
                           className={`h-9 rounded-lg border text-xs font-bold tabular-nums cursor-pointer ${
                             overall === n
-                              ? "border-[var(--bf-primary)] bg-[var(--bf-primary)] text-[var(--bf-primary-fg)]"
+                              ? "border-[var(--bk-primary)] bg-[var(--bk-primary)] text-[var(--bk-primary-fg)]"
                               : "border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200"
                           }`}
                         >

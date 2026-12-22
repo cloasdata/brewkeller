@@ -31,7 +31,7 @@ function ScoreRow({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-xs font-semibold text-stone-700 dark:text-stone-200">
         <span>{label}</span>
-        <span className="tabular-nums text-[var(--bf-accent)] font-bold">
+        <span className="tabular-nums text-[var(--bk-accent)] font-bold">
           {value} / {max}
         </span>
       </div>
@@ -45,7 +45,7 @@ function ScoreRow({
               onClick={() => onChange(n)}
               className={`h-10 rounded-xl border text-sm font-bold tabular-nums transition-all cursor-pointer ${
                 active
-                  ? "border-[var(--bf-primary)] bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] shadow-sm scale-[1.03]"
+                  ? "border-[var(--bk-primary)] bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] shadow-sm scale-[1.03]"
                   : "border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/80 text-stone-700 dark:text-stone-200 hover:border-stone-400"
               }`}
             >
@@ -183,15 +183,15 @@ export function PublicTastingPage() {
         </div>
 
         {/* Header matching the active palette */}
-        <header className="overflow-hidden rounded-3xl bg-[var(--bf-banner-bg)] text-[var(--bf-banner-fg)] shadow-md">
+        <header className="overflow-hidden rounded-3xl bg-[var(--bk-banner-bg)] text-[var(--bk-banner-fg)] shadow-md">
           <div className="p-5 sm:p-6 flex items-center gap-4">
             <img
-              src="/brewforge-logo.jpg"
-              alt="BrewForge"
+              src="/brewkeller-logo.jpg"
+              alt="BrewKeller"
               className="h-14 w-14 rounded-2xl object-cover ring-2 ring-white/20 shrink-0"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-[var(--bf-banner-accent)]">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-[var(--bk-banner-accent)]">
                 {session.brewery_name} · {tr("Gäste-Verkostung", "Guest Tasting")}
               </div>
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight truncate">
@@ -360,9 +360,9 @@ export function PublicTastingPage() {
                   onChange={setOverall}
                 />
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-[var(--bf-banner-bg)] px-3.5 py-2 text-xs text-[var(--bf-banner-fg)]">
+              <div className="flex items-center justify-between rounded-xl bg-[var(--bk-banner-bg)] px-3.5 py-2 text-xs text-[var(--bk-banner-fg)]">
                 <span className="inline-flex items-center gap-1.5 font-medium opacity-90">
-                  <Star className="h-3.5 w-3.5 text-[var(--bf-banner-accent)]" />{" "}
+                  <Star className="h-3.5 w-3.5 text-[var(--bk-banner-accent)]" />{" "}
                   {tr("Gesamtpunktzahl", "Total Score")}
                 </span>
                 <span className="text-sm font-black tabular-nums">{totalPoints} / 30</span>
@@ -436,8 +436,8 @@ export function PublicTastingPage() {
 
         <footer className="text-center text-[11px] text-stone-400">
           {tr(
-            "BrewForge Verkostungsbogen · Kein Account erforderlich",
-            "BrewForge Tasting Sheet · No account required"
+            "BrewKeller Verkostungsbogen · Kein Account erforderlich",
+            "BrewKeller Tasting Sheet · No account required"
           )}
         </footer>
       </div>

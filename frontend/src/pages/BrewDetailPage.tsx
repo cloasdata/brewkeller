@@ -616,7 +616,7 @@ export function BrewDetailPage() {
             onClick={() => setTab(k)}
             className={`shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
               tab === k
-                ? "bg-[var(--bf-primary)] text-[var(--bf-primary-fg)] shadow-xs"
+                ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] shadow-xs"
                 : "text-stone-600 dark:text-stone-400 hover:bg-stone-200/70 dark:hover:bg-stone-800"
             }`}
           >
@@ -663,7 +663,7 @@ export function BrewDetailPage() {
       <button
         type="button"
         onClick={() => setDipstickOpen(true)}
-        className="md:hidden fixed bottom-5 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-[var(--bf-primary)] px-4 py-3 text-sm font-bold text-[var(--bf-primary-fg)] shadow-lg ring-2 ring-white/80 dark:ring-stone-900 cursor-pointer print:hidden"
+        className="md:hidden fixed bottom-5 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-[var(--bk-primary)] px-4 py-3 text-sm font-bold text-[var(--bk-primary-fg)] shadow-lg ring-2 ring-white/80 dark:ring-stone-900 cursor-pointer print:hidden"
       >
         <Ruler className="h-4 w-4" />
         {tr("Peilen", "Dipstick")}
@@ -811,7 +811,7 @@ export function BrewDetailPage() {
                       href={shareUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bf-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bf-primary-fg)] hover:bg-[var(--bf-primary-hover)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bk-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bk-primary-fg)] hover:bg-[var(--bk-primary-hover)]"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />{" "}
                       {tr("Vorschau öffnen", "Open preview")}

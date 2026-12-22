@@ -1,5 +1,5 @@
 # =============================================================================
-# BrewForge – Multi-Stage Single-Container Image (React Frontend + Litestar API)
+# BrewKeller – Multi-Stage Single-Container Image (React Frontend + Litestar API)
 # =============================================================================
 
 # --- Stage 1: Build React / Vite Frontend ---
@@ -18,10 +18,10 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    BREWFORGE_STATIC_DIR=/app/static \
-    BREWFORGE_DATABASE_URL=sqlite+aiosqlite:////data/brewforge.sqlite3 \
-    BREWFORGE_AUTH_ENABLED=true \
-    BREWFORGE_SEED_DEMO_DATA=false
+    BREWKELLER_STATIC_DIR=/app/static \
+    BREWKELLER_DATABASE_URL=sqlite+aiosqlite:////data/brewkeller.sqlite3 \
+    BREWKELLER_AUTH_ENABLED=true \
+    BREWKELLER_SEED_DEMO_DATA=false
 
 COPY backend/pyproject.toml backend/alembic.ini ./
 COPY backend/src ./src
@@ -38,4 +38,4 @@ VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
 
-CMD ["uvicorn", "brewforge.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["uvicorn", "brewkeller.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

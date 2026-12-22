@@ -105,15 +105,15 @@ export function SetupWizardModal({ open, onClose }: Props) {
         <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 bg-amber-50/70 dark:bg-amber-950/30 px-6 py-4">
           <div className="flex items-center gap-3">
             <img
-              src="/brewforge-logo.jpg"
-              alt="BrewForge"
+              src="/brewkeller-logo.jpg"
+              alt="BrewKeller"
               className="h-10 w-10 rounded-xl object-cover border border-[#c87035]/60"
             />
             <div>
               <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
                 {tr(
-                  "Willkommen bei BrewForge (Optionaler Einrichtungs-Wizard)",
-                  "Welcome to BrewForge (Optional Setup Wizard)"
+                  "Willkommen bei BrewKeller (Optionaler Einrichtungs-Wizard)",
+                  "Welcome to BrewKeller (Optional Setup Wizard)"
                 )}
               </h2>
               <p className="text-xs text-stone-500 dark:text-stone-400">
