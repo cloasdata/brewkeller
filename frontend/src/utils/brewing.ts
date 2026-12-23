@@ -1,4 +1,52 @@
-import type { BrewStatus, Severity } from "../api/types";
+import type { BrewStatus, Severity, WaterAgent } from "../api/types";
+
+const LIQUID_WATER_AGENTS: ReadonlySet<string> = new Set<WaterAgent>([
+  "milchsaeure_80",
+  "salzsaeure_9",
+  "salzsaeure_10",
+  "phosphorsaeure_10",
+  "phosphorsaeure_75",
+  "phosphorsaeure_85",
+  "schwefelsaeure_10",
+  "calciumchlorid_33",
+]);
+
+const MINERAL_ACID_AGENTS: ReadonlySet<string> = new Set<WaterAgent>([
+  "salzsaeure_9",
+  "salzsaeure_10",
+  "phosphorsaeure_10",
+  "phosphorsaeure_75",
+  "phosphorsaeure_85",
+  "schwefelsaeure_10",
+]);
+
+export const WATER_ACID_AGENTS: readonly WaterAgent[] = [
+  "milchsaeure_80",
+  "salzsaeure_9",
+  "salzsaeure_10",
+  "phosphorsaeure_10",
+  "phosphorsaeure_75",
+  "phosphorsaeure_85",
+  "schwefelsaeure_10",
+];
+
+export const WATER_SALT_AND_MALT_AGENTS: readonly WaterAgent[] = [
+  "braugips",
+  "calciumchlorid",
+  "calciumchlorid_33",
+  "bittersalz",
+  "natron",
+  "kochsalz",
+  "sauermalz",
+];
+
+export function waterAgentUnit(agent: WaterAgent | string): "ml" | "g" {
+  return LIQUID_WATER_AGENTS.has(agent) ? "ml" : "g";
+}
+
+export function isMineralAcid(agent: WaterAgent | string): boolean {
+  return MINERAL_ACID_AGENTS.has(agent);
+}
 
 export function ebcToHex(ebc: number): string {
   const srm = Math.max(0, ebc / 1.97);

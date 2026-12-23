@@ -156,6 +156,7 @@ async def create_recipe(session: AsyncSession, payload: RecipeCreate) -> Recipe:
         evaporation_rate_l_per_h=eq.evaporation_rate_l_per_h if eq else 3.0,
         trub_loss_l=eq.trub_loss_l if eq else 1.5,
         underlet_water_l=eq.underlet_water_l if eq else 0.0,
+        sparge_water_correction_l=eq.sparge_water_correction_l if eq else 0.0,
         grain_absorption_l_per_kg=eq.grain_absorption_l_per_kg if eq else 0.96,
         cooling_shrinkage_pct=eq.cooling_shrinkage_pct if eq else 4.0,
         whirlpool_isomerization_min=eq.whirlpool_isomerization_min if eq else 10.0,
@@ -226,6 +227,7 @@ async def update_recipe(session: AsyncSession, recipe: Recipe, payload: RecipeUp
             update_data.setdefault("evaporation_rate_l_per_h", new_eq.evaporation_rate_l_per_h)
             update_data.setdefault("trub_loss_l", new_eq.trub_loss_l)
             update_data.setdefault("underlet_water_l", new_eq.underlet_water_l)
+            update_data.setdefault("sparge_water_correction_l", new_eq.sparge_water_correction_l)
             update_data.setdefault("grain_absorption_l_per_kg", new_eq.grain_absorption_l_per_kg)
             update_data.setdefault("cooling_shrinkage_pct", new_eq.cooling_shrinkage_pct)
             update_data.setdefault("whirlpool_isomerization_min", new_eq.whirlpool_isomerization_min)
@@ -395,6 +397,7 @@ async def clone_recipe(session: AsyncSession, source: Recipe) -> Recipe:
         evaporation_rate_l_per_h=source.evaporation_rate_l_per_h,
         trub_loss_l=source.trub_loss_l,
         underlet_water_l=source.underlet_water_l,
+        sparge_water_correction_l=source.sparge_water_correction_l,
         grain_absorption_l_per_kg=source.grain_absorption_l_per_kg,
         cooling_shrinkage_pct=source.cooling_shrinkage_pct,
         whirlpool_isomerization_min=source.whirlpool_isomerization_min,
@@ -580,6 +583,9 @@ async def create_brew_from_recipe(
         evaporation_rate_l_per_h=eq.evaporation_rate_l_per_h if eq else recipe.evaporation_rate_l_per_h,
         trub_loss_l=eq.trub_loss_l if eq else recipe.trub_loss_l,
         underlet_water_l=eq.underlet_water_l if eq else recipe.underlet_water_l,
+        sparge_water_correction_l=(
+            eq.sparge_water_correction_l if eq else recipe.sparge_water_correction_l
+        ),
         grain_absorption_l_per_kg=eq.grain_absorption_l_per_kg if eq else recipe.grain_absorption_l_per_kg,
         cooling_shrinkage_pct=eq.cooling_shrinkage_pct if eq else recipe.cooling_shrinkage_pct,
         whirlpool_isomerization_min=eq.whirlpool_isomerization_min if eq else recipe.whirlpool_isomerization_min,
@@ -737,6 +743,7 @@ def export_recipe_dict(recipe: Recipe) -> dict[str, Any]:
             "evaporation_rate_l_per_h": recipe.evaporation_rate_l_per_h,
             "trub_loss_l": recipe.trub_loss_l,
             "underlet_water_l": recipe.underlet_water_l,
+            "sparge_water_correction_l": recipe.sparge_water_correction_l,
             "grain_absorption_l_per_kg": recipe.grain_absorption_l_per_kg,
             "cooling_shrinkage_pct": recipe.cooling_shrinkage_pct,
             "whirlpool_isomerization_min": recipe.whirlpool_isomerization_min,
@@ -912,6 +919,9 @@ async def import_recipe_dict(session: AsyncSession, payload: dict[str, Any]) -> 
         ),
         trub_loss_l=float(raw.get("trub_loss_l", eq.trub_loss_l if eq else 1.5)),
         underlet_water_l=float(raw.get("underlet_water_l", eq.underlet_water_l if eq else 0.0)),
+        sparge_water_correction_l=float(
+            raw.get("sparge_water_correction_l", eq.sparge_water_correction_l if eq else 0.0)
+        ),
         grain_absorption_l_per_kg=float(
             raw.get("grain_absorption_l_per_kg", eq.grain_absorption_l_per_kg if eq else 0.96)
         ),

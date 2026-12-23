@@ -4,7 +4,7 @@ import { ArrowLeft, Printer, Sparkles } from "lucide-react";
 import { useBrew, useBrewery } from "../api/hooks";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
-import { formatDate, formatNum } from "../utils/brewing";
+import { formatDate, formatNum, waterAgentUnit } from "../utils/brewing";
 import { BeerColorBadge, Button } from "../components/ui/primitives";
 
 export function BrewReportPage() {
@@ -31,6 +31,9 @@ export function BrewReportPage() {
   const mashWaterPt = calc.volume_timeline.find((p) => p.phase === "hauptguss");
   const preBoilPt = calc.volume_timeline.find((p) => p.phase === "pfannevoll");
   const postBoilPt = calc.volume_timeline.find((p) => p.phase === "kochende");
+  const expectedPreBoilPlato = live?.expected_pre_boil_plato ?? wb.expected_pre_boil_plato ?? 0;
+  const mashWaterAdds = calc.water_additions_effective.filter((w) => (w.mash_amount ?? 0) > 0.005);
+  const spargeWaterAdds = calc.water_additions_effective.filter((w) => (w.sparge_amount ?? 0) > 0.005);
 
   const decoctionFormLabel = (form: string | undefined) => {
     if (form === "duennmaische") return tr("Dünnmaische", "Thin Mash");
@@ -181,12 +184,25 @@ export function BrewReportPage() {
               </dt>
               <dd className="text-right font-bold tabular-nums">{formatNum(wb.underlet_water_l, 1)} L</dd>
               <dt className="text-stone-600">{tr("Nachguss (~78 °C):", "Sparge water (~78 °C):")}</dt>
-              <dd className="text-right font-bold tabular-nums">{formatNum(wb.sparge_water_l, 1)} L</dd>
-              <dt className="text-stone-600">
-                {tr("Gesamtwasser / Pfannevoll:", "Total water / Pre-boil:")}
-              </dt>
+              <dd className="text-right font-bold tabular-nums">
+                {formatNum(wb.sparge_water_l, 1)} L
+                {(wb.sparge_water_correction_l ?? 0) !== 0
+                  ? ` (${(wb.sparge_water_correction_l ?? 0) > 0 ? "+" : ""}${formatNum(
+                      wb.sparge_water_correction_l,
+                      1
+                    )} L)`
+                  : ""}
+              </dd>
+              <dt className="text-stone-600">{tr("Gesamtwasser:", "Total water:")}</dt>
               <dd className="text-right font-semibold tabular-nums">
-                {formatNum(wb.total_water_l, 1)} L / {formatNum(wb.pre_boil_volume_l, 1)} L
+                {formatNum(wb.total_water_l, 1)} L
+              </dd>
+              <dt className="text-stone-700 font-semibold">
+                {tr("Pfannevoll vor Kochbeginn:", "Pre-boil (before boil):")}
+              </dt>
+              <dd className="text-right font-bold tabular-nums text-stone-900">
+                {formatNum(wb.pre_boil_volume_l, 1)} L
+                {expectedPreBoilPlato > 0 ? ` · ${formatNum(expectedPreBoilPlato, 1)} °P` : ""}
                 {preBoilPt?.fill_height_cm != null ? ` (${formatNum(preBoilPt.fill_height_cm, 1)} cm)` : ""}
               </dd>
               {postBoilPt?.fill_height_cm != null && (
@@ -205,25 +221,54 @@ export function BrewReportPage() {
               {wc && (
                 <>
                   <dt className="text-stone-600">
-                    {tr("Restalkalität / gesch. pH:", "Residual alkalinity / est. pH:")}
+                    {tr("Maische-RA / gesch. pH:", "Mash RA / est. pH:")}
                   </dt>
                   <dd className="text-right font-semibold tabular-nums">
                     {formatNum(wc.residual_alkalinity_dh, 1)} °dH · pH {formatNum(wc.estimated_mash_ph, 2)}
                   </dd>
+                  {wc.sparge_residual_alkalinity_dh != null && (
+                    <>
+                      <dt className="text-stone-600">
+                        {tr("Nachguss-RA:", "Sparge RA:")}
+                      </dt>
+                      <dd className="text-right font-semibold tabular-nums">
+                        {formatNum(wc.sparge_residual_alkalinity_dh, 1)} °dH
+                      </dd>
+                    </>
+                  )}
                 </>
               )}
             </dl>
             {calc.water_additions_effective.length > 0 && (
-              <div className="mt-2 pt-2 border-t border-stone-100 text-xs">
-                <strong>{tr("Zugaben:", "Additions:")}</strong>{" "}
-                {calc.water_additions_effective
-                  .map(
-                    (w) =>
-                      `${dict.waterAgent[w.agent].split(" (")[0]}: ${formatNum(w.effective_amount, 1)} ${
-                        w.agent === "milchsaeure_80" ? "ml" : "g"
-                      }`
-                  )
-                  .join(" · ")}
+              <div className="mt-2 pt-2 border-t border-stone-100 text-xs space-y-1">
+                {mashWaterAdds.length > 0 && (
+                  <div>
+                    <strong>{tr("Hauptguss:", "Mash water:")}</strong>{" "}
+                    {mashWaterAdds
+                      .map((w) => {
+                        const u = w.unit || waterAgentUnit(w.agent);
+                        return `${dict.waterAgent[w.agent].split(" (")[0]}: ${formatNum(
+                          w.mash_amount ?? w.effective_amount,
+                          1
+                        )} ${u}`;
+                      })
+                      .join(" · ")}
+                  </div>
+                )}
+                {spargeWaterAdds.length > 0 && (
+                  <div>
+                    <strong>{tr("Nachguss:", "Sparge water:")}</strong>{" "}
+                    {spargeWaterAdds
+                      .map((w) => {
+                        const u = w.unit || waterAgentUnit(w.agent);
+                        return `${dict.waterAgent[w.agent].split(" (")[0]}: ${formatNum(
+                          w.sparge_amount ?? w.effective_amount,
+                          1
+                        )} ${u}`;
+                      })
+                      .join(" · ")}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -375,29 +420,52 @@ export function BrewReportPage() {
           <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 border-b border-stone-200 pb-1 mb-2">
             {tr("Brautag-Messprotokoll (Ist-Werte)", "Brew Day Measurement Log (Actuals)")}
           </h2>
-          <div className="grid grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-5 gap-2.5 text-xs">
             <div className="rounded border border-stone-200 p-2">
-              <div className="text-stone-500">{tr("Pfannevoll (L)", "Pre-Boil Vol. (L)")}</div>
-              <div className="font-bold text-sm mt-1">
-                {brew.measured_pre_boil_volume_l ? `${formatNum(brew.measured_pre_boil_volume_l, 1)} L` : "_________ L"}
+              <div className="text-stone-500">{tr("Pfannevoll (L)", "Pre-Boil (L)")}</div>
+              <div className="font-bold text-sm mt-1 tabular-nums">
+                {brew.measured_pre_boil_volume_l ? `${formatNum(brew.measured_pre_boil_volume_l, 1)} L` : "_______ L"}
+              </div>
+              <div className="text-[10px] text-stone-500 mt-0.5 tabular-nums">
+                {tr("Soll heiß", "Target hot")}: {formatNum(wb.pre_boil_volume_l, 1)} L
+              </div>
+            </div>
+            <div className="rounded border border-stone-200 p-2">
+              <div className="text-stone-500">{tr("Pfannevoll (°P)", "Pre-Boil (°P)")}</div>
+              <div className="font-bold text-sm mt-1 tabular-nums">
+                {brew.measured_pre_boil_plato ? `${formatNum(brew.measured_pre_boil_plato, 1)} °P` : "_______ °P"}
+              </div>
+              <div className="text-[10px] text-stone-500 mt-0.5 tabular-nums">
+                {tr("Soll 20 °C", "Target 20 °C")}: {formatNum(expectedPreBoilPlato, 1)} °P
               </div>
             </div>
             <div className="rounded border border-stone-200 p-2">
               <div className="text-stone-500">{tr("Maische-pH", "Mash pH")}</div>
-              <div className="font-bold text-sm mt-1">
-                {brew.measured_mash_ph ? formatNum(brew.measured_mash_ph, 2) : "_________"}
+              <div className="font-bold text-sm mt-1 tabular-nums">
+                {brew.measured_mash_ph ? formatNum(brew.measured_mash_ph, 2) : "_______"}
               </div>
+              {wc && (
+                <div className="text-[10px] text-stone-500 mt-0.5 tabular-nums">
+                  {tr("Soll", "Est.")}: ~{formatNum(wc.estimated_mash_ph, 2)}
+                </div>
+              )}
             </div>
             <div className="rounded border border-stone-200 p-2">
               <div className="text-stone-500">{tr("Ausschlag kalt (L)", "Post-Boil Cold (L)")}</div>
-              <div className="font-bold text-sm mt-1">
-                {brew.measured_post_boil_volume_l ? `${formatNum(brew.measured_post_boil_volume_l, 1)} L` : "_________ L"}
+              <div className="font-bold text-sm mt-1 tabular-nums">
+                {brew.measured_post_boil_volume_l ? `${formatNum(brew.measured_post_boil_volume_l, 1)} L` : "_______ L"}
+              </div>
+              <div className="text-[10px] text-stone-500 mt-0.5 tabular-nums">
+                {tr("Soll", "Target")}: {formatNum(brew.target_volume_l, 1)} L
               </div>
             </div>
             <div className="rounded border border-stone-200 p-2">
-              <div className="text-stone-500">{tr("Stammwürze Ist (°P)", "Actual OG (°P)")}</div>
-              <div className="font-bold text-sm mt-1">
-                {brew.measured_og_plato ? `${formatNum(brew.measured_og_plato, 1)} °P` : "_________ °P"}
+              <div className="text-stone-500">{tr("Stammwürze (°P)", "Actual OG (°P)")}</div>
+              <div className="font-bold text-sm mt-1 tabular-nums">
+                {brew.measured_og_plato ? `${formatNum(brew.measured_og_plato, 1)} °P` : "_______ °P"}
+              </div>
+              <div className="text-[10px] text-stone-500 mt-0.5 tabular-nums">
+                {tr("Soll", "Target")}: {formatNum(calc.og_plato, 1)} °P
               </div>
             </div>
           </div>

@@ -59,6 +59,7 @@ class Recipe(TimestampMixin, Base):
     evaporation_rate_l_per_h: Mapped[float] = mapped_column(Float, nullable=False, default=3.0)
     trub_loss_l: Mapped[float] = mapped_column(Float, nullable=False, default=1.5)
     underlet_water_l: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    sparge_water_correction_l: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     grain_absorption_l_per_kg: Mapped[float] = mapped_column(Float, nullable=False, default=0.96)
     cooling_shrinkage_pct: Mapped[float] = mapped_column(Float, nullable=False, default=4.0)
     whirlpool_isomerization_min: Mapped[float] = mapped_column(Float, nullable=False, default=10.0)

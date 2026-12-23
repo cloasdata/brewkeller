@@ -27,6 +27,7 @@ const EMPTY_EQ = {
   evaporation_rate_l_per_h: 3.0,
   trub_loss_l: 1.5,
   underlet_water_l: 0.0,
+  sparge_water_correction_l: 0.0,
   grain_absorption_l_per_kg: 0.96,
   mash_tun_volume_l: 30,
   boil_kettle_volume_l: 35,
@@ -76,6 +77,7 @@ export function EquipmentPage() {
       evaporation_rate_l_per_h: eq.evaporation_rate_l_per_h,
       trub_loss_l: eq.trub_loss_l,
       underlet_water_l: eq.underlet_water_l,
+      sparge_water_correction_l: eq.sparge_water_correction_l ?? 0.0,
       grain_absorption_l_per_kg: eq.grain_absorption_l_per_kg,
       mash_tun_volume_l: eq.mash_tun_volume_l,
       boil_kettle_volume_l: eq.boil_kettle_volume_l,
@@ -240,6 +242,15 @@ export function EquipmentPage() {
                   </div>
                   <div>
                     <div className="text-xs text-stone-500 dark:text-stone-400">
+                      {tr("Nachguss-Korrektur", "Sparge Offset")}
+                    </div>
+                    <div className="font-semibold tabular-nums text-sky-700 dark:text-sky-400">
+                      {(eq.sparge_water_correction_l ?? 0) > 0 ? "+" : ""}
+                      {formatNum(eq.sparge_water_correction_l ?? 0, 1)} L
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-stone-500 dark:text-stone-400">
                       {tr("Verdampfung", "Boil-Off")}
                     </div>
                     <div className="font-semibold tabular-nums">
@@ -374,8 +385,8 @@ export function EquipmentPage() {
             />
           </Field>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Field label={tr("Sudhausausbeute (%)", "Brewhouse Efficiency (%)")}>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <Field label={tr("Sudhausausbeute (%)", "Brewhouse Eff. (%)")}>
               <Input
                 type="number"
                 step="0.5"
@@ -386,8 +397,8 @@ export function EquipmentPage() {
               />
             </Field>
             <Field
-              label={tr("Hauptgussfaktor (L/kg)", "Default Mash Ratio (L/kg)")}
-              hint={tr("Große Sude/Leistung: 3,8–4,2", "Large/high-power: 3.8–4.2")}
+              label={tr("Hauptgussfaktor (L/kg)", "Mash Ratio (L/kg)")}
+              hint={tr("Große Sude: 3,8–4,2", "Large batches: 3.8–4.2")}
             >
               <Input
                 type="number"
@@ -402,7 +413,7 @@ export function EquipmentPage() {
             </Field>
             <Field
               label={tr("Vorlagewasser (L)", "Underlet Water (L)")}
-              hint={tr("Reduziert den Nachguss", "Reduces sparge volume")}
+              hint={tr("Reduziert Nachguss", "Reduces sparge")}
             >
               <Input
                 type="number"
@@ -410,6 +421,21 @@ export function EquipmentPage() {
                 value={form.underlet_water_l}
                 onChange={(e) =>
                   setForm({ ...form, underlet_water_l: Number(e.target.value) })
+                }
+              />
+            </Field>
+            <Field
+              label={tr("Nachguss-Korr. (L)", "Sparge Offset (L)")}
+              hint={tr("z. B. +2 L Totraum/Reserve", "e.g. +2 L deadspace/reserve")}
+            >
+              <Input
+                type="number"
+                step="0.5"
+                min={-50}
+                max={200}
+                value={form.sparge_water_correction_l}
+                onChange={(e) =>
+                  setForm({ ...form, sparge_water_correction_l: Number(e.target.value) })
                 }
               />
             </Field>

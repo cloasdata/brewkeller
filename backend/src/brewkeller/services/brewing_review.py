@@ -388,7 +388,7 @@ def run_brewing_review(
                     title=f"Maische-pH zu hoch ({estimated_mash_ph:.2f})",
                     message=(
                         f"Restalkalität ({water_ra_dh:.1f} °dH) ist für {color_ebc:.0f} EBC zu hoch. "
-                        "Mit Milchsäure (80 %) oder Sauermalz auf pH 5,3–5,5 absenken."
+                        "Mit Säure (z. B. Milchsäure, Phosphor-, Salz- oder Schwefelsäure) oder Sauermalz auf pH 5,3–5,5 absenken."
                     ),
                 )
             )

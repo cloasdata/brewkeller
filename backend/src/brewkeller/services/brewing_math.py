@@ -297,16 +297,20 @@ def calculate_dynamic_efficiency(
         lauter_method=ref_method,
     )
 
-    # 2. Actual brew lauter efficiency
+    # 2. Actual brew lauter efficiency (exclude equipment sparge reserve/deadspace from extraction water)
     actual_mash_liquid_l = max(
         0.1,
         water_balance.mash_water_l + water_balance.infusion_water_l - water_balance.decoction_evaporation_l,
+    )
+    effective_lauter_sparge_l = max(
+        0.0,
+        water_balance.sparge_water_l - max(0.0, water_balance.sparge_water_correction_l),
     )
     actual_abs_l = max(0.05, total_grain_kg * grain_absorption_l_per_kg)
     actual_lauter = (
         calculate_lauter_efficiency(
             mash_liquid_l=actual_mash_liquid_l,
-            sparge_water_l=water_balance.sparge_water_l,
+            sparge_water_l=effective_lauter_sparge_l,
             grain_absorption_l=actual_abs_l,
             lauter_method=method,
         )
@@ -328,7 +332,7 @@ def calculate_dynamic_efficiency(
     effective_eff = predicted_eff if mode == "dynamic" else round(base_efficiency_pct, 1)
 
     sparge_to_mash = (
-        round(water_balance.sparge_water_l / water_balance.mash_water_l, 2)
+        round(effective_lauter_sparge_l / water_balance.mash_water_l, 2)
         if water_balance.mash_water_l > 0.1
         else 0.0
     )
@@ -360,7 +364,7 @@ class WaterBalance:
     total_water_l: float
     mash_water_l: float  # Mash water (strike water)
     underlet_water_l: float  # Underlet water (lauter tun below false bottom)
-    sparge_water_l: float  # Sparge water = max(0, total - mash - infusion - underlet)
+    sparge_water_l: float  # Sparge water = max(0, base_total - mash - infusion - underlet + sparge_correction)
     pre_boil_volume_l: float  # Pre-boil volume (hot, 100 °C)
     post_boil_hot_volume_l: float  # Post-boil volume (hot, 100 °C)
     evaporation_loss_l: float  # Main wort boil evaporation
@@ -369,6 +373,7 @@ class WaterBalance:
     strike_temp_c: float  # Strike water temperature
     infusion_water_l: float = 0.0  # Additional hot water added via infusion mash steps
     decoction_evaporation_l: float = 0.0  # Evaporation during decoction partial-mash boils
+    sparge_water_correction_l: float = 0.0  # Equipment-specific sparge reserve / deadspace offset
 
 
 def calculate_water_balance(
@@ -385,11 +390,14 @@ def calculate_water_balance(
     mash_in_target_temp_c: float,
     infusion_water_l: float = 0.0,
     decoction_evaporation_l: float = 0.0,
+    sparge_water_correction_l: float = 0.0,
 ) -> WaterBalance:
-    """Calculates cold brewing water balance & hot kettle volumes (incl. boil-off, decoction & infusion).
+    """Calculates cold brewing water balance & hot kettle volumes (incl. boil-off, decoction, infusion & sparge offset).
 
-    Cold total water (20 °C) = target_volume_l + trub_loss_l + boil evaporation
-                               + decoction evaporation + grain absorption.
+    Cold base water (20 °C) = target_volume_l + trub_loss_l + boil evaporation
+                              + decoction evaporation + grain absorption.
+    An equipment-specific `sparge_water_correction_l` (e.g. +2 L HLT/lauter deadspace or sparge reserve)
+    adjusts prepared `sparge_water_l` and `total_water_l` without altering hot kettle `pre_boil_volume_l`.
     Hot kettle volumes (100 °C) include thermal expansion (`1 / (1 - cooling_shrinkage_pct/100)`)
     for accurate dipstick gauging, without double-counting thermal expansion as lost cold water.
     """
@@ -401,17 +409,18 @@ def calculate_water_balance(
     dec_evap = max(0.0, decoction_evaporation_l)
     inf_water = max(0.0, infusion_water_l)
 
-    # Cold total water demand (20 °C): thermal expansion shrinks back during chilling and is not lost
-    total_water_l = target_volume_l + trub_loss_l + evaporation_loss_l + dec_evap + grain_absorption_l
+    # Cold base water demand (20 °C): thermal expansion shrinks back during chilling and is not lost
+    base_total_water_l = target_volume_l + trub_loss_l + evaporation_loss_l + dec_evap + grain_absorption_l
     mash_water_l = total_grain_kg * mash_water_ratio_l_per_kg
-    if mash_water_l > total_water_l > 0:
-        mash_water_l = total_water_l
+    if mash_water_l > base_total_water_l > 0:
+        mash_water_l = base_total_water_l
 
     underlet = max(0.0, underlet_water_l)
-    # Underlet water and mash infusion water both reduce sparge water directly
-    sparge_water_l = max(0.0, total_water_l - mash_water_l - inf_water - underlet)
-    # If mash + infusion + underlet already exceeds computed total water, adjust total water upward
-    effective_total_water_l = max(total_water_l, mash_water_l + inf_water + underlet + sparge_water_l)
+    sparge_corr = float(sparge_water_correction_l)
+    # Underlet water and mash infusion water reduce sparge directly; equipment sparge correction offsets prepared sparge
+    base_sparge_water_l = max(0.0, base_total_water_l - mash_water_l - inf_water - underlet)
+    sparge_water_l = max(0.0, base_sparge_water_l + sparge_corr)
+    effective_total_water_l = mash_water_l + inf_water + underlet + sparge_water_l
 
     mash_volume_l = max(
         mash_water_l,
@@ -439,6 +448,7 @@ def calculate_water_balance(
         strike_temp_c=round(strike_temp_c, 1),
         infusion_water_l=round(inf_water, 2),
         decoction_evaporation_l=round(dec_evap, 2),
+        sparge_water_correction_l=round(sparge_corr, 2),
     )
 
 
@@ -520,14 +530,34 @@ def calculate_expected_pre_boil_plato(
     target_og_plato: float,
     pre_boil_volume_l: float,
     post_boil_hot_volume_l: float,
+    *,
+    target_volume_l: float | None = None,
+    post_lauter_sugar_extract_kg: float = 0.0,
 ) -> float:
-    """Calculate expected pre-boil gravity (°P at 20 °C) from target OG and boil concentration ratio."""
+    """Calculate expected pre-boil gravity (°P at 20 °C) before boil start & late sugar additions."""
     if target_og_plato <= 0 or pre_boil_volume_l <= 0.1 or post_boil_hot_volume_l <= 0.1:
         return 0.0
+
+    effective_post_boil_plato = target_og_plato
+    if post_lauter_sugar_extract_kg > 0.0 and target_volume_l is not None and target_volume_l > 0.1:
+        total_extract_kg = target_volume_l * plato_to_sg(target_og_plato) * (target_og_plato / 100.0)
+        lauter_extract_kg = max(0.0, total_extract_kg - post_lauter_sugar_extract_kg)
+        if lauter_extract_kg <= 0.0:
+            return 0.0
+        plato_lauter = (lauter_extract_kg / target_volume_l) * 100.0
+        for _ in range(10):
+            sg = plato_to_sg(plato_lauter)
+            next_p = (lauter_extract_kg / (target_volume_l * sg)) * 100.0
+            if abs(next_p - plato_lauter) < 1e-4:
+                plato_lauter = next_p
+                break
+            plato_lauter = next_p
+        effective_post_boil_plato = max(0.0, min(40.0, plato_lauter))
+
     ratio = post_boil_hot_volume_l / pre_boil_volume_l
     if ratio >= 1.0:
-        return round(target_og_plato, 2)
-    extract_per_l_pre = ratio * plato_to_sg(target_og_plato) * (target_og_plato / 100.0)
+        return round(effective_post_boil_plato, 2)
+    extract_per_l_pre = ratio * plato_to_sg(effective_post_boil_plato) * (effective_post_boil_plato / 100.0)
     plato = extract_per_l_pre * 100.0
     for _ in range(10):
         sg = plato_to_sg(plato)
@@ -595,6 +625,7 @@ def calculate_brew_day_live_status(
     actual_boil_time_min: int | None = None,
     actual_top_up_water_l: float | None = None,
     measured_post_boil_volume_l: float | None = None,
+    post_lauter_sugar_extract_kg: float = 0.0,
 ) -> BrewDayLiveStatus:
     """Compute live brew-day actuals, real evaporation rate (L/h), end-of-boil forecast & corrections."""
     shrink_factor = max(0.85, 1.0 - (cooling_shrinkage_pct / 100.0))
@@ -602,6 +633,8 @@ def calculate_brew_day_live_status(
         target_og_plato=target_og_plato,
         pre_boil_volume_l=water_balance.pre_boil_volume_l,
         post_boil_hot_volume_l=water_balance.post_boil_hot_volume_l,
+        target_volume_l=target_volume_l,
+        post_lauter_sugar_extract_kg=post_lauter_sugar_extract_kg,
     )
 
     grain_delta = float(actual_grain_delta_kg or 0.0)
@@ -1523,6 +1556,129 @@ def calculate_hop_grams_for_target_ibu(
 # ---------------------------------------------------------------------------
 
 
+LIQUID_WATER_AGENTS: frozenset[str] = frozenset(
+    {
+        "milchsaeure_80",
+        "salzsaeure_9",
+        "salzsaeure_10",
+        "phosphorsaeure_10",
+        "phosphorsaeure_75",
+        "phosphorsaeure_85",
+        "schwefelsaeure_10",
+        "calciumchlorid_33",
+    }
+)
+
+
+def get_water_agent_unit(agent: str) -> str:
+    """Return canonical dosage unit ('ml' for liquid acids/solutions, 'g' for dry salts & acidulated malt)."""
+    return "ml" if (agent or "").lower() in LIQUID_WATER_AGENTS else "g"
+
+
+def split_water_addition_amount(
+    *,
+    agent: str,
+    effective_amount: float,
+    target_water: str,
+    mash_water_l: float,
+    sparge_water_l: float,
+    total_water_l: float,
+    infusion_water_l: float = 0.0,
+) -> tuple[float, float]:
+    """Split a water treatment dose into (mash_amount, sparge_amount).
+
+    - Acidulated malt (`sauermalz`) always goes 100% into the mash, never into sparge water.
+    - Explicit `hauptguss` / `nachguss` targets allocate 100% to the chosen vessel.
+    - `gesamt` splits proportionally by mash share (`(mash + infusion) / total`) so mash concentration
+      matches the target concentration exactly and total dose is conserved (`mash + sparge == effective`).
+    """
+    amt = max(0.0, float(effective_amount))
+    if amt <= 0.0:
+        return 0.0, 0.0
+
+    if (agent or "").lower() == "sauermalz" or target_water == "hauptguss":
+        return round(amt, 2), 0.0
+    if target_water == "nachguss":
+        return 0.0, round(amt, 2)
+
+    if sparge_water_l <= 0.05:
+        return round(amt, 2), 0.0
+
+    mash_pool = max(0.0, mash_water_l + max(0.0, infusion_water_l))
+    denom = max(0.1, total_water_l)
+    mash_share = max(0.0, min(1.0, mash_pool / denom))
+    mash_amt = round(amt * mash_share, 2)
+    sparge_amt = round(max(0.0, amt - mash_amt), 2)
+    return mash_amt, sparge_amt
+
+
+def _apply_water_agent_ions(
+    agent: str,
+    amount: float,
+    vol_l: float,
+    ions: list[float],
+) -> None:
+    """Apply ion contributions (Ca, Mg, Na, SO4, Cl, HCO3 in mg/L) for a given agent dose in vol_l.
+
+    Stoichiometry per 1 g (solid) or 1 mL (liquid at 20 °C) in 1 L water:
+    - braugips (CaSO4·2H2O):              +232.8 Ca, +557.7 SO4
+    - calciumchlorid (CaCl2·2H2O):        +272.6 Ca, +482.3 Cl
+    - calciumchlorid_33 (33% w/w, ρ=1.315): +156.7 Ca, +277.3 Cl (1 mL ≈ 0.575 g dihydrate)
+    - bittersalz (MgSO4·7H2O):            +98.6 Mg,  +389.7 SO4
+    - natron (NaHCO3):                    +273.7 Na, +726.3 HCO3
+    - kochsalz (NaCl):                    +393.4 Na, +606.6 Cl
+    - milchsaeure_80 (80% w/w):           -656.0 HCO3
+    - sauermalz:                          2.1 mL 80% lactic equivalent per 100 g
+    - salzsaeure_9 (9% HCl, ρ=1.043):     -157.1 HCO3, +91.3 Cl (100% dissociated)
+    - salzsaeure_10 (10% HCl, ρ=1.047):   -175.2 HCO3, +101.8 Cl (100% dissociated)
+    - phosphorsaeure_10 (10%, ρ=1.053):   -66.6 HCO3  (~1.015 eq H+/mol at mash pH ~5.4)
+    - phosphorsaeure_75 (75%, ρ=1.579):   -748.4 HCO3 (~1.015 eq H+/mol at mash pH ~5.4)
+    - phosphorsaeure_85 (85%, ρ=1.685):   -905.2 HCO3 (~1.015 eq H+/mol at mash pH ~5.4)
+    - schwefelsaeure_10 (10%, ρ=1.066):   -132.6 HCO3, +104.4 SO4 (diprotic, 2.0 eq H+/mol at pH ~5.4)
+    """
+    if amount <= 0.0 or vol_l <= 0.0:
+        return
+    a = (agent or "").lower()
+    if a == "braugips":
+        ions[0] += (amount * 232.8) / vol_l
+        ions[3] += (amount * 557.7) / vol_l
+    elif a == "calciumchlorid":
+        ions[0] += (amount * 272.6) / vol_l
+        ions[4] += (amount * 482.3) / vol_l
+    elif a == "calciumchlorid_33":
+        ions[0] += (amount * 156.7) / vol_l
+        ions[4] += (amount * 277.3) / vol_l
+    elif a == "bittersalz":
+        ions[1] += (amount * 98.6) / vol_l
+        ions[3] += (amount * 389.7) / vol_l
+    elif a == "natron":
+        ions[2] += (amount * 273.7) / vol_l
+        ions[5] += (amount * 726.3) / vol_l
+    elif a == "kochsalz":
+        ions[2] += (amount * 393.4) / vol_l
+        ions[4] += (amount * 606.6) / vol_l
+    elif a == "milchsaeure_80":
+        ions[5] -= (amount * 656.0) / vol_l
+    elif a == "sauermalz":
+        lactic_equiv_ml = (amount / 100.0) * 2.1
+        ions[5] -= (lactic_equiv_ml * 656.0) / vol_l
+    elif a == "salzsaeure_9":
+        ions[5] -= (amount * 157.1) / vol_l
+        ions[4] += (amount * 91.3) / vol_l
+    elif a == "salzsaeure_10":
+        ions[5] -= (amount * 175.2) / vol_l
+        ions[4] += (amount * 101.8) / vol_l
+    elif a == "phosphorsaeure_10":
+        ions[5] -= (amount * 66.6) / vol_l
+    elif a == "phosphorsaeure_75":
+        ions[5] -= (amount * 748.4) / vol_l
+    elif a == "phosphorsaeure_85":
+        ions[5] -= (amount * 905.2) / vol_l
+    elif a == "schwefelsaeure_10":
+        ions[5] -= (amount * 132.6) / vol_l
+        ions[3] += (amount * 104.4) / vol_l
+
+
 @dataclass(frozen=True)
 class WaterChemistryResult:
     base_residual_alkalinity_dh: float
@@ -1537,6 +1693,7 @@ class WaterChemistryResult:
     sulfate_to_chloride_ratio: float
     estimated_mash_ph: float
     balance_label: str
+    sparge_residual_alkalinity_dh: float | None = None
 
 
 def blend_water_ions(
@@ -1581,50 +1738,54 @@ def calculate_water_chemistry(
     mash_water_l: float,
     sparge_water_l: float,
     beer_color_ebc: float,
+    infusion_water_l: float = 0.0,
 ) -> WaterChemistryResult:
+    """Calculate mash RA/pH (from mash water), sparge RA (from sparge water) & total wort ion profile."""
     _, base_ra = calculate_residual_alkalinity_dh(bicarbonate_mg_l, calcium_mg_l, magnesium_mg_l)
 
-    ca, mg, na = calcium_mg_l, magnesium_mg_l, sodium_mg_l
-    so4, cl, hco3 = sulfate_mg_l, chloride_mg_l, bicarbonate_mg_l
+    base_ions = [
+        float(calcium_mg_l),
+        float(magnesium_mg_l),
+        float(sodium_mg_l),
+        float(sulfate_mg_l),
+        float(chloride_mg_l),
+        float(bicarbonate_mg_l),
+    ]
+    mash_ions = list(base_ions)
+    sparge_ions = list(base_ions)
+    total_ions = list(base_ions)
 
     ref_total = max(1.0, total_water_l)
-    ref_mash = max(1.0, mash_water_l)
-    ref_sparge = max(1.0, sparge_water_l)
+    ref_mash = max(1.0, mash_water_l + max(0.0, infusion_water_l))
+    has_sparge = sparge_water_l > 0.05
+    ref_sparge_pool = max(1.0, ref_total - ref_mash) if has_sparge else 1.0
 
     for agent, amount, target in additions:
         if amount <= 0:
             continue
-        if target == "hauptguss":
-            vol_l = ref_mash
-        elif target == "nachguss":
-            amount = amount * (ref_sparge / ref_total)
-            vol_l = ref_total
-        else:
-            vol_l = ref_total
+        mash_amt, sparge_amt = split_water_addition_amount(
+            agent=agent,
+            effective_amount=amount,
+            target_water=target,
+            mash_water_l=mash_water_l,
+            sparge_water_l=sparge_water_l,
+            total_water_l=total_water_l,
+            infusion_water_l=infusion_water_l,
+        )
+        _apply_water_agent_ions(agent, mash_amt, ref_mash, mash_ions)
+        if has_sparge:
+            sparge_vol_for_add = (
+                max(1.0, sparge_water_l) if target == "nachguss" else ref_sparge_pool
+            )
+            _apply_water_agent_ions(agent, sparge_amt, sparge_vol_for_add, sparge_ions)
+        _apply_water_agent_ions(agent, amount, ref_total, total_ions)
 
-        a = agent.lower()
-        if a == "braugips":
-            ca += (amount * 232.8) / vol_l
-            so4 += (amount * 557.7) / vol_l
-        elif a == "calciumchlorid":
-            ca += (amount * 272.6) / vol_l
-            cl += (amount * 482.3) / vol_l
-        elif a == "bittersalz":
-            mg += (amount * 98.6) / vol_l
-            so4 += (amount * 389.7) / vol_l
-        elif a == "natron":
-            na += (amount * 273.7) / vol_l
-            hco3 += (amount * 726.3) / vol_l
-        elif a == "kochsalz":
-            na += (amount * 393.4) / vol_l
-            cl += (amount * 606.6) / vol_l
-        elif a == "milchsaeure_80":
-            hco3 -= (amount * 656.0) / vol_l
-        elif a == "sauermalz":
-            lactic_equiv_ml = (amount / 100.0) * 2.1
-            hco3 -= (lactic_equiv_ml * 656.0) / vol_l
+    kh_mash, ra_mash = calculate_residual_alkalinity_dh(mash_ions[5], mash_ions[0], mash_ions[1])
+    sparge_ra: float | None = None
+    if has_sparge:
+        _, sparge_ra = calculate_residual_alkalinity_dh(sparge_ions[5], sparge_ions[0], sparge_ions[1])
 
-    kh_dh, ra_dh = calculate_residual_alkalinity_dh(hco3, ca, mg)
+    ca, mg, na, so4, cl, hco3 = total_ions
     ratio = round(so4 / cl, 2) if cl > 0.5 else (9.99 if so4 > 0 else 1.0)
     if ratio < 0.6:
         balance_label = "Stark malzbetont & voll"
@@ -1638,7 +1799,7 @@ def calculate_water_chemistry(
         balance_label = "Stark hopfenbetont & trocken"
 
     color_drop = min(0.35, 0.0055 * max(0.0, beer_color_ebc - 6.0))
-    estimated_ph = max(4.8, min(6.4, 5.65 + (0.028 * ra_dh) - color_drop))
+    estimated_ph = max(4.8, min(6.4, 5.65 + (0.028 * ra_mash) - color_drop))
 
     return WaterChemistryResult(
         base_residual_alkalinity_dh=base_ra,
@@ -1648,11 +1809,12 @@ def calculate_water_chemistry(
         sulfate_mg_l=round(max(0.0, so4), 1),
         chloride_mg_l=round(max(0.0, cl), 1),
         bicarbonate_mg_l=round(hco3, 1),
-        carbonate_hardness_dh=kh_dh,
-        residual_alkalinity_dh=ra_dh,
+        carbonate_hardness_dh=kh_mash,
+        residual_alkalinity_dh=ra_mash,
         sulfate_to_chloride_ratio=ratio,
         estimated_mash_ph=round(estimated_ph, 2),
         balance_label=balance_label,
+        sparge_residual_alkalinity_dh=sparge_ra,
     )
 
 

@@ -176,6 +176,7 @@ async def create_brew(session: AsyncSession, payload: BrewCreate) -> Brew:
         evaporation_rate_l_per_h=eq.evaporation_rate_l_per_h if eq else 3.0,
         trub_loss_l=eq.trub_loss_l if eq else 1.5,
         underlet_water_l=eq.underlet_water_l if eq else 0.0,
+        sparge_water_correction_l=eq.sparge_water_correction_l if eq else 0.0,
         grain_absorption_l_per_kg=eq.grain_absorption_l_per_kg if eq else 0.96,
         cooling_shrinkage_pct=eq.cooling_shrinkage_pct if eq else 4.0,
         whirlpool_isomerization_min=eq.whirlpool_isomerization_min if eq else 10.0,
@@ -225,6 +226,7 @@ async def update_brew(session: AsyncSession, brew: Brew, payload: BrewUpdate) ->
             update_data.setdefault("evaporation_rate_l_per_h", new_eq.evaporation_rate_l_per_h)
             update_data.setdefault("trub_loss_l", new_eq.trub_loss_l)
             update_data.setdefault("underlet_water_l", new_eq.underlet_water_l)
+            update_data.setdefault("sparge_water_correction_l", new_eq.sparge_water_correction_l)
             update_data.setdefault("grain_absorption_l_per_kg", new_eq.grain_absorption_l_per_kg)
             update_data.setdefault("cooling_shrinkage_pct", new_eq.cooling_shrinkage_pct)
             update_data.setdefault("whirlpool_isomerization_min", new_eq.whirlpool_isomerization_min)
@@ -394,6 +396,7 @@ async def promote_brew_to_recipe(session: AsyncSession, brew: Brew) -> Recipe:
         evaporation_rate_l_per_h=brew.evaporation_rate_l_per_h,
         trub_loss_l=brew.trub_loss_l,
         underlet_water_l=brew.underlet_water_l,
+        sparge_water_correction_l=brew.sparge_water_correction_l,
         grain_absorption_l_per_kg=brew.grain_absorption_l_per_kg,
         cooling_shrinkage_pct=brew.cooling_shrinkage_pct,
         whirlpool_isomerization_min=brew.whirlpool_isomerization_min,

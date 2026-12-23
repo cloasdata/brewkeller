@@ -427,6 +427,7 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                         evaporation_rate_l_per_h: sel.evaporation_rate_l_per_h,
                         trub_loss_l: sel.trub_loss_l,
                         underlet_water_l: sel.underlet_water_l,
+                        sparge_water_correction_l: sel.sparge_water_correction_l ?? 0,
                         grain_absorption_l_per_kg: sel.grain_absorption_l_per_kg,
                         cooling_shrinkage_pct: sel.cooling_shrinkage_pct,
                         whirlpool_isomerization_min: sel.whirlpool_isomerization_min,

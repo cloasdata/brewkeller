@@ -20,8 +20,15 @@ MaltTarget = Literal["hauptmaische", "teilmaische"]
 PrimingAgent = Literal["haushaltszucker", "traubenzucker", "speise", "zwangskarbonisierung"]
 WaterAgent = Literal[
     "milchsaeure_80",
+    "salzsaeure_9",
+    "salzsaeure_10",
+    "phosphorsaeure_10",
+    "phosphorsaeure_75",
+    "phosphorsaeure_85",
+    "schwefelsaeure_10",
     "braugips",
     "calciumchlorid",
+    "calciumchlorid_33",
     "bittersalz",
     "natron",
     "kochsalz",
@@ -216,6 +223,7 @@ class RecipeUpdate(BaseModel):
     evaporation_rate_l_per_h: float | None = Field(default=None, ge=0.0, le=50.0)
     trub_loss_l: float | None = Field(default=None, ge=0.0, le=50.0)
     underlet_water_l: float | None = Field(default=None, ge=0.0, le=500.0)
+    sparge_water_correction_l: float | None = Field(default=None, ge=-50.0, le=200.0)
     grain_absorption_l_per_kg: float | None = Field(default=None, ge=0.0, le=3.0)
     cooling_shrinkage_pct: float | None = Field(default=None, ge=0.0, le=15.0)
     whirlpool_isomerization_min: float | None = Field(default=None, ge=0.0, le=120.0)
@@ -314,6 +322,7 @@ class RecipeDetailRead(BaseModel):
     evaporation_rate_l_per_h: float
     trub_loss_l: float
     underlet_water_l: float
+    sparge_water_correction_l: float = 0.0
     grain_absorption_l_per_kg: float
     cooling_shrinkage_pct: float
     whirlpool_isomerization_min: float

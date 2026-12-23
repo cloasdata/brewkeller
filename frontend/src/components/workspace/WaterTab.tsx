@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Droplets, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { useWaterProfiles } from "../../api/hooks";
 import type {
   BrewableEntity,
@@ -7,21 +7,34 @@ import type {
   WaterTarget,
 } from "../../api/types";
 import { useI18n } from "../../context/I18nContext";
-import { formatNum } from "../../utils/brewing";
+import {
+  WATER_ACID_AGENTS,
+  WATER_SALT_AND_MALT_AGENTS,
+  formatNum,
+  isMineralAcid,
+  waterAgentUnit,
+} from "../../utils/brewing";
 import { Button, Card, CardHeader, Field, Input, KpiTile, ProfileFieldBadge, Select } from "../ui/primitives";
 
 interface Props<T extends BrewableEntity> {
   draft: T;
   onChange: (patch: Partial<T>) => void;
+  readOnly?: boolean;
 }
 
-export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>) {
+export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly = false }: Props<T>) {
   const { dict, tr } = useI18n();
   const { data: profiles = [] } = useWaterProfiles();
   const wc = draft.calculations.water_chemistry;
+  const wb = draft.calculations.water_balance;
   const effAdds = draft.calculations.water_additions_effective;
 
+  const hasMineralAcid = draft.water_additions.some((w) => isMineralAcid(w.agent));
+  const mashSplitItems = effAdds.filter((w) => (w.mash_amount ?? 0) > 0.005);
+  const spargeSplitItems = effAdds.filter((w) => (w.sparge_amount ?? 0) > 0.005);
+
   const addWaterAddition = () => {
+    if (readOnly) return;
     const next: WaterAdditionItem = {
       agent: "milchsaeure_80",
       amount: 5.0,
@@ -47,6 +60,7 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
             <Field label={tr("Hauptwasser (Ausgangsprofil)", "Primary Source Water")}>
               <Select
+                disabled={readOnly}
                 value={draft.water_profile_id ?? ""}
                 onChange={(e) =>
                   onChange({
@@ -81,6 +95,7 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
                   )}
                 >
                   <Select
+                    disabled={readOnly}
                     value={draft.secondary_water_profile_id ?? ""}
                     onChange={(e) =>
                       onChange({
@@ -122,17 +137,19 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
                       min={0}
                       max={100}
                       step={5}
+                      disabled={readOnly}
                       value={draft.water_blend_ratio_pct ?? 0}
                       onChange={(e) =>
                         onChange({ water_blend_ratio_pct: Number(e.target.value) } as Partial<T>)
                       }
-                      className="flex-1 accent-sky-600 cursor-pointer"
+                      className="flex-1 accent-sky-600 cursor-pointer disabled:cursor-not-allowed"
                     />
                     <Input
                       type="number"
                       min={0}
                       max={100}
                       step={1}
+                      disabled={readOnly}
                       className="w-20 tabular-nums"
                       value={draft.water_blend_ratio_pct ?? 0}
                       onChange={(e) =>
@@ -210,6 +227,7 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
           >
             <Input
               maxLength={240}
+              disabled={readOnly}
               placeholder={tr(
                 "z. B. Weiches, fein mineralisiertes Brauwasser oder Osmose-Verschnitt aus regionalem Quellwasser…",
                 "e.g. Soft, lightly mineralized brewing water or RO-blended local spring water…"
@@ -220,42 +238,42 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
               }
             />
           </Field>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-stone-400 mr-1">{tr("Vorschläge:", "Suggestions:")}</span>
-            {[
-              tr("Weiches, fein aufbereitetes Brauwasser", "Soft, gently adjusted brewing water"),
-              tr(
-                "Mineralisch-ausgewogenes Brauwasser",
-                "Balanced mineral brewing water"
-              ),
-              tr(
-                "Mit Osmosewasser weich verschnittenes Brauwasser",
-                "Soft RO-blended brewing water"
-              ),
-              tr(
-                "Regionales Quell- & Leitungswasser",
-                "Regional spring & tap water"
-              ),
-            ].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => onChange({ water_description: preset } as Partial<T>)}
-                className="rounded-full border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-2.5 py-0.5 text-stone-600 dark:text-stone-300 hover:border-sky-400 hover:text-sky-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
-              >
-                + {preset}
-              </button>
-            ))}
-          </div>
+          {!readOnly && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-stone-400 mr-1">{tr("Vorschläge:", "Suggestions:")}</span>
+              {[
+                tr("Weiches, fein aufbereitetes Brauwasser", "Soft, gently adjusted brewing water"),
+                tr("Mineralisch-ausgewogenes Brauwasser", "Balanced mineral brewing water"),
+                tr("Mit Osmosewasser weich verschnittenes Brauwasser", "Soft RO-blended brewing water"),
+                tr("Regionales Quell- & Leitungswasser", "Regional spring & tap water"),
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => onChange({ water_description: preset } as Partial<T>)}
+                  className="rounded-full border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-2.5 py-0.5 text-stone-600 dark:text-stone-300 hover:border-sky-400 hover:text-sky-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                >
+                  + {preset}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </Card>
 
       {wc && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiTile
-            label={tr("Restalkalität (nachher)", "Residual Alkalinity (Adjusted)")}
+            label={tr("Restalkalität (Maische)", "Residual Alkalinity (Mash)")}
             value={`${formatNum(wc.residual_alkalinity_dh, 1)} °dH`}
-            sub={`${tr("Ausgangswasser", "Source water")}: ${formatNum(wc.base_residual_alkalinity_dh, 1)} °dH`}
+            sub={
+              wc.sparge_residual_alkalinity_dh != null
+                ? `${tr("Ausgang", "Base")}: ${formatNum(wc.base_residual_alkalinity_dh, 1)} · ${tr(
+                    "NG",
+                    "Sparge"
+                  )}: ${formatNum(wc.sparge_residual_alkalinity_dh, 1)} °dH`
+                : `${tr("Ausgangswasser", "Source water")}: ${formatNum(wc.base_residual_alkalinity_dh, 1)} °dH`
+            }
           />
           <KpiTile
             label={tr("Geschätzter Maische-pH", "Estimated Mash pH")}
@@ -279,16 +297,18 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
         <CardHeader
           title={tr("Wasseraufbereitung (Säuren & Brausalze)", "Water Treatment (Acids & Brewing Salts)")}
           subtitle={tr(
-            "Wahlweise absolut oder skalierbar pro 10 L Brauwasser – automatische Neuberechnung",
-            "Fixed or scalable per 10 L brewing water – recalculates automatically"
+            "Milch-, Salz-, Phosphor- & Schwefelsäure sowie Brausalze & CaCl₂-Lösung 33 % – mit automatischer Aufteilung auf Haupt- und Nachguss",
+            "Lactic, hydrochloric, phosphoric & sulfuric acids plus brewing salts & 33% CaCl₂ solution — automatically split into mash and sparge water"
           )}
           action={
-            <Button size="sm" onClick={addWaterAddition}>
-              <Plus className="h-3.5 w-3.5" /> {tr("Zugabe hinzufügen", "Add Treatment")}
-            </Button>
+            !readOnly ? (
+              <Button size="sm" onClick={addWaterAddition}>
+                <Plus className="h-3.5 w-3.5" /> {tr("Zugabe hinzufügen", "Add Treatment")}
+              </Button>
+            ) : undefined
           }
         />
-        <div className="p-4 space-y-2.5">
+        <div className="p-4 space-y-3">
           {draft.water_additions.length === 0 ? (
             <p className="py-5 text-center text-sm text-stone-400">
               {tr("Keine Wasseraufbereitung konfiguriert.", "No water treatment configured.")}
@@ -296,32 +316,51 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
           ) : (
             draft.water_additions.map((w, idx) => {
               const eff = effAdds[idx];
-              const unit = w.agent === "milchsaeure_80" ? "ml" : "g";
+              const unit = waterAgentUnit(w.agent);
+              const isAcidMalt = w.agent === "sauermalz";
+              const mashAmt = eff?.mash_amount ?? 0;
+              const spargeAmt = eff?.sparge_amount ?? 0;
               return (
                 <div
                   key={idx}
                   className="grid grid-cols-12 gap-2 items-center rounded-lg border border-stone-100 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/50 p-2.5"
                 >
-                  <div className="col-span-3">
+                  <div className="col-span-12 md:col-span-3">
                     <Select
+                      disabled={readOnly}
                       value={w.agent}
                       onChange={(e) => {
+                        const nextAgent = e.target.value as WaterAgent;
                         const upd = [...draft.water_additions];
-                        upd[idx] = { ...w, agent: e.target.value as WaterAgent };
+                        upd[idx] = {
+                          ...w,
+                          agent: nextAgent,
+                          target_water: nextAgent === "sauermalz" ? "hauptguss" : w.target_water,
+                        };
                         onChange({ water_additions: upd } as Partial<T>);
                       }}
                     >
-                      {Object.entries(dict.waterAgent).map(([k, lbl]) => (
-                        <option key={k} value={k}>
-                          {lbl}
-                        </option>
-                      ))}
+                      <optgroup label={tr("Säuren", "Acids")}>
+                        {WATER_ACID_AGENTS.map((k) => (
+                          <option key={k} value={k}>
+                            {dict.waterAgent[k]}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label={tr("Brausalze & Sauermalz", "Brewing Salts & Acidulated Malt")}>
+                        {WATER_SALT_AND_MALT_AGENTS.map((k) => (
+                          <option key={k} value={k}>
+                            {dict.waterAgent[k]}
+                          </option>
+                        ))}
+                      </optgroup>
                     </Select>
                   </div>
-                  <div className="col-span-3 flex items-center gap-1.5">
+                  <div className="col-span-6 md:col-span-3 flex items-center gap-1.5">
                     <Input
                       type="number"
                       step="0.2"
+                      disabled={readOnly}
                       value={w.use_ratio_dosage ? w.amount_per_10l : w.amount}
                       onChange={(e) => {
                         const val = Number(e.target.value);
@@ -334,37 +373,50 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
                     />
                     <button
                       type="button"
+                      disabled={readOnly}
                       onClick={() => {
                         const upd = [...draft.water_additions];
                         upd[idx] = { ...w, use_ratio_dosage: !w.use_ratio_dosage };
                         onChange({ water_additions: upd } as Partial<T>);
                       }}
-                      className="rounded border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2 py-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 whitespace-nowrap cursor-pointer"
+                      className="rounded border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2 py-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                     >
                       {w.use_ratio_dosage ? `${unit}/10L` : `${unit} ${tr("fix", "fixed")}`}
                     </button>
                   </div>
-                  <div className="col-span-2">
+                  <div className="col-span-6 md:col-span-2">
                     <Select
-                      value={w.target_water}
+                      disabled={readOnly || isAcidMalt}
+                      value={isAcidMalt ? "hauptguss" : w.target_water}
                       onChange={(e) => {
                         const upd = [...draft.water_additions];
                         upd[idx] = { ...w, target_water: e.target.value as WaterTarget };
                         onChange({ water_additions: upd } as Partial<T>);
                       }}
                     >
-                      {Object.entries(dict.waterTarget).map(([k, lbl]) => (
-                        <option key={k} value={k}>
-                          {lbl}
-                        </option>
-                      ))}
+                      {Object.entries(dict.waterTarget)
+                        .filter(([k]) => !isAcidMalt || k === "hauptguss")
+                        .map(([k, lbl]) => (
+                          <option key={k} value={k}>
+                            {lbl}
+                          </option>
+                        ))}
                     </Select>
                   </div>
-                  <div className="col-span-2 text-right text-xs font-semibold tabular-nums text-sky-800">
-                    {eff ? `${formatNum(eff.effective_amount, 1)} ${unit}` : "–"}
+                  <div className="col-span-7 md:col-span-2 text-right tabular-nums">
+                    <div className="text-xs font-semibold text-sky-800 dark:text-sky-300">
+                      {eff ? `${formatNum(eff.effective_amount, 1)} ${unit}` : "–"}
+                    </div>
+                    {eff && (mashAmt > 0 || spargeAmt > 0) && (
+                      <div className="text-[10px] text-stone-500 dark:text-stone-400">
+                        {tr("HG", "Mash")} {formatNum(mashAmt, 1)} · {tr("NG", "Sparge")}{" "}
+                        {formatNum(spargeAmt, 1)} {unit}
+                      </div>
+                    )}
                   </div>
-                  <div className="col-span-1">
+                  <div className="col-span-4 md:col-span-1">
                     <Input
+                      disabled={readOnly}
                       placeholder={tr("Notiz", "Note")}
                       className="text-xs"
                       value={w.notes}
@@ -376,21 +428,151 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange }: Props<T>
                     />
                   </div>
                   <div className="col-span-1 text-right">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        onChange({
-                          water_additions: draft.water_additions.filter((_, i) => i !== idx),
-                        } as Partial<T>)
-                      }
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          onChange({
+                            water_additions: draft.water_additions.filter((_, i) => i !== idx),
+                          } as Partial<T>)
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
             })
+          )}
+
+          {/* Mineral acid safety notice */}
+          {hasMineralAcid && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-800/80 bg-amber-50/75 dark:bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200">
+              <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <span>
+                <strong>{tr("Hinweis zu Mineralsäuren:", "Mineral Acid Safety:")}</strong>{" "}
+                {tr(
+                  "Nur in Lebensmittelqualität (E 507 HCl, E 338 H₃PO₄, E 513 H₂SO₄) verwenden. Schutzbrille & Handschuhe tragen – immer die Säure ins Wasser geben, niemals Wasser in die Säure.",
+                  "Use food-grade acids only (E 507 HCl, E 338 H₃PO₄, E 513 H₂SO₄). Wear goggles & gloves — always add acid to water, never water to acid."
+                )}
+              </span>
+            </div>
+          )}
+
+          {/* Practical Brew-Day Split Summary: Hauptguss vs. Nachguss */}
+          {effAdds.length > 0 && (
+            <div className="pt-2 border-t border-stone-100 dark:border-stone-800 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                <Droplets className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                {tr(
+                  "Aufteilung für den Brautag (Hauptguss & Nachguss)",
+                  "Brew-Day Split (Mash Water & Sparge Water)"
+                )}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Hauptguss */}
+                <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-stone-800 dark:text-stone-100">
+                      {tr("Hauptguss", "Mash Water")} ({formatNum(wb.mash_water_l, 1)} L)
+                    </span>
+                    {wc && (
+                      <span className="text-[11px] tabular-nums text-stone-500 dark:text-stone-400">
+                        RA {formatNum(wc.residual_alkalinity_dh, 1)} °dH · pH{" "}
+                        {formatNum(wc.estimated_mash_ph, 2)}
+                      </span>
+                    )}
+                  </div>
+                  {mashSplitItems.length === 0 ? (
+                    <p className="text-xs text-stone-400">
+                      {tr("Keine Zusätze im Hauptguss", "No mash water additions")}
+                    </p>
+                  ) : (
+                    <ul className="space-y-1 text-xs">
+                      {mashSplitItems.map((item, i) => {
+                        const u = item.unit || waterAgentUnit(item.agent);
+                        return (
+                          <li
+                            key={`${item.agent}-${i}`}
+                            className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800/80 last:border-0 pb-1 last:pb-0"
+                          >
+                            <span className="text-stone-700 dark:text-stone-300">
+                              {dict.waterAgent[item.agent].split(" (")[0]}
+                            </span>
+                            <span className="font-bold tabular-nums text-stone-900 dark:text-stone-100">
+                              {formatNum(item.mash_amount ?? 0, 1)} {u}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Nachguss */}
+                <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-stone-800 dark:text-stone-100">
+                      {tr("Nachguss", "Sparge Water")} ({formatNum(wb.sparge_water_l, 1)} L
+                      {wb.underlet_water_l > 0
+                        ? ` + ${formatNum(wb.underlet_water_l, 1)} L ${tr("Vorl.", "Und.")}`
+                        : ""}
+                      )
+                    </span>
+                    {wc?.sparge_residual_alkalinity_dh != null && (
+                      <span
+                        className={`text-[11px] font-medium tabular-nums ${
+                          wc.sparge_residual_alkalinity_dh > 4.0
+                            ? "text-amber-700 dark:text-amber-400"
+                            : "text-stone-500 dark:text-stone-400"
+                        }`}
+                      >
+                        RA {formatNum(wc.sparge_residual_alkalinity_dh, 1)} °dH
+                      </span>
+                    )}
+                  </div>
+                  {spargeSplitItems.length === 0 ? (
+                    <p className="text-xs text-stone-400">
+                      {tr("Keine Zusätze im Nachguss", "No sparge water additions")}
+                    </p>
+                  ) : (
+                    <ul className="space-y-1 text-xs">
+                      {spargeSplitItems.map((item, i) => {
+                        const u = item.unit || waterAgentUnit(item.agent);
+                        return (
+                          <li
+                            key={`${item.agent}-${i}`}
+                            className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800/80 last:border-0 pb-1 last:pb-0"
+                          >
+                            <span className="text-stone-700 dark:text-stone-300">
+                              {dict.waterAgent[item.agent].split(" (")[0]}
+                            </span>
+                            <span className="font-bold tabular-nums text-stone-900 dark:text-stone-100">
+                              {formatNum(item.sparge_amount ?? 0, 1)} {u}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {wc?.sparge_residual_alkalinity_dh != null &&
+                    wc.sparge_residual_alkalinity_dh > 4.0 &&
+                    wb.sparge_water_l > 0.5 && (
+                      <div className="flex items-start gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>
+                          {tr(
+                            "Nachguss-RA ist erhöht (> 4 °dH) – leichtes Ansäuern verhindert Gerbstoff-Auslaugung beim Läutern.",
+                            "Sparge RA is elevated (> 4 °dH) — light acidification prevents tannin extraction while lautering."
+                          )}
+                        </span>
+                      </div>
+                    )}
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </Card>

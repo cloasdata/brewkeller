@@ -106,8 +106,15 @@ export const de = {
   },
   waterAgent: {
     milchsaeure_80: "Milchsäure 80 % (ml)",
+    salzsaeure_9: "Salzsäure 9 % HCl (ml)",
+    salzsaeure_10: "Salzsäure 10 % HCl (ml)",
+    phosphorsaeure_10: "Phosphorsäure 10 % H₃PO₄ (ml)",
+    phosphorsaeure_75: "Phosphorsäure 75 % H₃PO₄ (ml)",
+    phosphorsaeure_85: "Phosphorsäure 85 % H₃PO₄ (ml)",
+    schwefelsaeure_10: "Schwefelsäure 10 % H₂SO₄ (ml)",
     braugips: "Braugips CaSO₄ (g)",
-    calciumchlorid: "Calciumchlorid CaCl₂ (g)",
+    calciumchlorid: "Calciumchlorid CaCl₂ fest (g)",
+    calciumchlorid_33: "Calciumchlorid-Lösung 33 % (ml)",
     bittersalz: "Bittersalz MgSO₄ (g)",
     natron: "Natron NaHCO₃ (g)",
     kochsalz: "Kochsalz NaCl (g)",
@@ -185,7 +192,20 @@ export interface I18nDictionary {
   miscStage: Record<"maischen" | "kochen" | "whirlpool" | "gaerung" | "abfuellung", string>;
   mashStepType: Record<"einmaischen" | "temperatur" | "infusion" | "dekoktion", string>;
   waterAgent: Record<
-    "milchsaeure_80" | "braugips" | "calciumchlorid" | "bittersalz" | "natron" | "kochsalz" | "sauermalz",
+    | "milchsaeure_80"
+    | "salzsaeure_9"
+    | "salzsaeure_10"
+    | "phosphorsaeure_10"
+    | "phosphorsaeure_75"
+    | "phosphorsaeure_85"
+    | "schwefelsaeure_10"
+    | "braugips"
+    | "calciumchlorid"
+    | "calciumchlorid_33"
+    | "bittersalz"
+    | "natron"
+    | "kochsalz"
+    | "sauermalz",
     string
   >;
   waterTarget: Record<"gesamt" | "hauptguss" | "nachguss", string>;

@@ -21,7 +21,7 @@ import {
 import { useDeductInventory, useUpdateEquipment } from "../../api/hooks";
 import type { BrewDetail, Equipment } from "../../api/types";
 import { useI18n } from "../../context/I18nContext";
-import { formatNum } from "../../utils/brewing";
+import { formatNum, waterAgentUnit } from "../../utils/brewing";
 import { Button, Card, Field, Input, KpiTile } from "../ui/primitives";
 import { GravityMeasureInput, VolumeMeasureInput } from "./BrewMeasureInputs";
 
@@ -221,6 +221,9 @@ export function BrewDayLiveTab({
   const preBoilPt = calc.volume_timeline.find((p) => p.phase === "pfannevoll");
   const mashWaterPt = calc.volume_timeline.find((p) => p.phase === "hauptguss");
 
+  const mashWaterAdds = calc.water_additions_effective.filter((w) => (w.mash_amount ?? 0) > 0.005);
+  const spargeWaterAdds = calc.water_additions_effective.filter((w) => (w.sparge_amount ?? 0) > 0.005);
+
   // Grouped checklist items per phase
   const phase1Checks = [
     {
@@ -234,6 +237,21 @@ export function BrewDayLiveTab({
         }`
       ),
     },
+    ...(mashWaterAdds.length > 0
+      ? [
+          {
+            key: "water_treat_mash",
+            label: `${tr("Hauptguss aufbereiten", "Treat mash water")}: ${mashWaterAdds
+              .map(
+                (w) =>
+                  `${formatNum(w.mash_amount ?? 0, 1)} ${w.unit || waterAgentUnit(w.agent)} ${
+                    dict.waterAgent[w.agent].split(" (")[0]
+                  }`
+              )
+              .join(" · ")}`,
+          },
+        ]
+      : []),
     ...(wb.underlet_water_l > 0
       ? [
           {
@@ -285,15 +303,30 @@ export function BrewDayLiveTab({
   ];
 
   const phase3Checks = [
+    ...(spargeWaterAdds.length > 0
+      ? [
+          {
+            key: "water_treat_sparge",
+            label: `${tr("Nachguss aufbereiten", "Treat sparge water")}: ${spargeWaterAdds
+              .map(
+                (w) =>
+                  `${formatNum(w.sparge_amount ?? 0, 1)} ${w.unit || waterAgentUnit(w.agent)} ${
+                    dict.waterAgent[w.agent].split(" (")[0]
+                  }`
+              )
+              .join(" · ")}`,
+          },
+        ]
+      : []),
     {
       key: "sparge",
       label: tr(
         `Abläutern mit ${formatNum(wb.sparge_water_l, 1)} L Nachguss (~78 °C) → Pfannevoll ${formatNum(wb.pre_boil_volume_l, 1)} L${
-          preBoilPt?.fill_height_cm ? ` (${formatNum(preBoilPt.fill_height_cm, 1)} cm)` : ""
-        }`,
+          live?.expected_pre_boil_plato ? ` · ${formatNum(live.expected_pre_boil_plato, 1)} °P` : ""
+        }${preBoilPt?.fill_height_cm ? ` (${formatNum(preBoilPt.fill_height_cm, 1)} cm)` : ""}`,
         `Lauter & sparge with ${formatNum(wb.sparge_water_l, 1)} L (~78 °C) → Pre-boil ${formatNum(wb.pre_boil_volume_l, 1)} L${
-          preBoilPt?.fill_height_cm ? ` (${formatNum(preBoilPt.fill_height_cm, 1)} cm)` : ""
-        }`
+          live?.expected_pre_boil_plato ? ` · ${formatNum(live.expected_pre_boil_plato, 1)} °P` : ""
+        }${preBoilPt?.fill_height_cm ? ` (${formatNum(preBoilPt.fill_height_cm, 1)} cm)` : ""}`
       ),
     },
   ];

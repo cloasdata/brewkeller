@@ -95,7 +95,10 @@ class VolumeTimelinePointSchema(BaseModel):
 
 class WaterAdditionCalculationItem(BaseModel):
     agent: str
+    unit: str = "g"
     effective_amount: float
+    mash_amount: float = 0.0
+    sparge_amount: float = 0.0
     target_water: str
 
 
@@ -104,7 +107,9 @@ class WaterBalanceSchema(BaseModel):
     mash_water_l: float
     underlet_water_l: float
     sparge_water_l: float
+    sparge_water_correction_l: float = 0.0
     pre_boil_volume_l: float
+    expected_pre_boil_plato: float = 0.0
     post_boil_hot_volume_l: float
     evaporation_loss_l: float
     grain_absorption_l: float
@@ -166,6 +171,7 @@ class WaterChemistrySchema(BaseModel):
     bicarbonate_mg_l: float
     carbonate_hardness_dh: float
     residual_alkalinity_dh: float
+    sparge_residual_alkalinity_dh: float | None = None
     sulfate_to_chloride_ratio: float
     estimated_mash_ph: float
     balance_label: str

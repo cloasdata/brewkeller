@@ -36,9 +36,16 @@ def _effective_misc_amount(item: object, target_volume_l: float) -> float:
     return float(getattr(item, "amount", 0.0))
 
 
-def _misc_sugar_extract_kg(miscs: list[object], target_volume_l: float) -> float:
+def _misc_sugar_extract_kg(
+    miscs: list[object],
+    target_volume_l: float,
+    *,
+    post_lauter_only: bool = False,
+) -> float:
     total_kg = 0.0
     for item in miscs:
+        if post_lauter_only and str(getattr(item, "addition_stage", "kochen")).lower() == "maischen":
+            continue
         pot = float(getattr(item, "extract_potential_pct", 0.0))
         amt = _effective_misc_amount(item, target_volume_l)
         if pot <= 0 or amt <= 0:
@@ -60,6 +67,10 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
     eq = entity.equipment
     target_vol = max(0.1, float(entity.target_volume_l))
     sugar_extract_kg = _misc_sugar_extract_kg(list(entity.miscs), target_vol)
+    post_lauter_sugar_extract_kg = _misc_sugar_extract_kg(
+        list(entity.miscs), target_vol, post_lauter_only=True
+    )
+    sparge_corr_l = float(getattr(entity, "sparge_water_correction_l", 0.0) or 0.0)
 
     # Pre-extract mash step dicts so dynamic efficiency can evaluate decoction & infusion water
     mash_steps_dicts: list[dict[str, object]] = [
@@ -124,6 +135,7 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
                 grain_temp_c=entity.grain_temp_c,
                 mash_in_target_temp_c=eff_mash_in_temp,
                 decoction_evaporation_l=prelim_dec_evap_l,
+                sparge_water_correction_l=sparge_corr_l,
             )
             est_dyn = bm.calculate_dynamic_efficiency(
                 base_efficiency_pct=base_eff_pct,
@@ -422,7 +434,7 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
     gu = (og_sg - 1.0) * 1000.0
     bu_gu_ratio = round(total_ibu / gu, 2) if gu > 0.1 else 0.0
 
-    # 4. Water balance (incl. underlet water & schedule-driven mash-in target temp)
+    # 4. Water balance (incl. underlet water, sparge correction & schedule-driven mash-in target temp)
     wb_initial = bm.calculate_water_balance(
         target_volume_l=target_vol,
         total_grain_kg=total_grain_kg,
@@ -435,6 +447,7 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
         cooling_shrinkage_pct=entity.cooling_shrinkage_pct,
         grain_temp_c=entity.grain_temp_c,
         mash_in_target_temp_c=eff_mash_in_temp,
+        sparge_water_correction_l=sparge_corr_l,
     )
 
     # 5. Extended KBH2-style mash schedule (malt additions, infusion, decoction & partial mash curve)
@@ -482,11 +495,20 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
         mash_in_target_temp_c=eff_mash_in_temp,
         infusion_water_l=total_infusion_water_l,
         decoction_evaporation_l=decoction_evap_l,
+        sparge_water_correction_l=sparge_corr_l,
+    )
+
+    expected_pre_boil_plato = bm.calculate_expected_pre_boil_plato(
+        target_og_plato=effective_og_plato,
+        pre_boil_volume_l=wb.pre_boil_volume_l,
+        post_boil_hot_volume_l=wb.post_boil_hot_volume_l,
+        target_volume_l=target_vol,
+        post_lauter_sugar_extract_kg=post_lauter_sugar_extract_kg,
     )
 
     ratio_rec = bm.recommend_mash_water_ratio(
         total_grain_kg=total_grain_kg,
-        total_water_l=wb.total_water_l,
+        total_water_l=max(0.0, wb.total_water_l - max(0.0, wb.sparge_water_correction_l)),
         evaporation_rate_l_per_h=entity.evaporation_rate_l_per_h,
         pre_boil_volume_l=wb.pre_boil_volume_l,
         current_ratio_l_per_kg=entity.mash_water_ratio_l_per_kg,
@@ -500,7 +522,9 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
         mash_water_l=wb.mash_water_l,
         underlet_water_l=wb.underlet_water_l,
         sparge_water_l=wb.sparge_water_l,
+        sparge_water_correction_l=wb.sparge_water_correction_l,
         pre_boil_volume_l=wb.pre_boil_volume_l,
+        expected_pre_boil_plato=expected_pre_boil_plato,
         post_boil_hot_volume_l=wb.post_boil_hot_volume_l,
         evaporation_loss_l=wb.evaporation_loss_l,
         grain_absorption_l=wb.grain_absorption_l,
@@ -651,22 +675,36 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
         ref_kettle_volume_l=eq.boil_kettle_volume_l if eq else None,
     )
 
-    # 6. Water treatment (incl. ratio per 10 L & optional 2-water blending / RO dilution)
+    # 6. Water treatment (incl. ratio per 10 L, HG/NG split & optional 2-water blending / RO dilution)
     effective_water_adds: list[WaterAdditionCalculationItem] = []
     wc_inputs: list[tuple[str, float, str]] = []
     for wa in entity.water_additions:
         if wa.use_ratio_dosage:
             ref_vol = (
                 wb.mash_water_l
-                if wa.target_water == "hauptguss"
+                if (wa.target_water == "hauptguss" or wa.agent == "sauermalz")
                 else (wb.sparge_water_l if wa.target_water == "nachguss" else wb.total_water_l)
             )
             eff_amt = round(wa.amount_per_10l * (ref_vol / 10.0), 2)
         else:
             eff_amt = round(float(wa.amount), 2)
+        mash_amt, sparge_amt = bm.split_water_addition_amount(
+            agent=wa.agent,
+            effective_amount=eff_amt,
+            target_water=wa.target_water,
+            mash_water_l=wb.mash_water_l,
+            sparge_water_l=wb.sparge_water_l,
+            total_water_l=wb.total_water_l,
+            infusion_water_l=wb.infusion_water_l,
+        )
         effective_water_adds.append(
             WaterAdditionCalculationItem(
-                agent=wa.agent, effective_amount=eff_amt, target_water=wa.target_water
+                agent=wa.agent,
+                unit=bm.get_water_agent_unit(wa.agent),
+                effective_amount=eff_amt,
+                mash_amount=mash_amt,
+                sparge_amount=sparge_amt,
+                target_water=wa.target_water,
             )
         )
         wc_inputs.append((wa.agent, eff_amt, wa.target_water))
@@ -717,6 +755,7 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
             mash_water_l=wb.mash_water_l,
             sparge_water_l=wb.sparge_water_l,
             beer_color_ebc=color_ebc,
+            infusion_water_l=wb.infusion_water_l,
         )
         water_chemistry = WaterChemistrySchema(
             base_residual_alkalinity_dh=wc.base_residual_alkalinity_dh,
@@ -728,6 +767,7 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
             bicarbonate_mg_l=wc.bicarbonate_mg_l,
             carbonate_hardness_dh=wc.carbonate_hardness_dh,
             residual_alkalinity_dh=wc.residual_alkalinity_dh,
+            sparge_residual_alkalinity_dh=wc.sparge_residual_alkalinity_dh,
             sulfate_to_chloride_ratio=wc.sulfate_to_chloride_ratio,
             estimated_mash_ph=wc.estimated_mash_ph,
             balance_label=wc.balance_label,
@@ -772,6 +812,7 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
             actual_boil_time_min=entity.actual_boil_time_min,
             actual_top_up_water_l=entity.actual_top_up_water_l,
             measured_post_boil_volume_l=entity.measured_post_boil_volume_l,
+            post_lauter_sugar_extract_kg=post_lauter_sugar_extract_kg,
         )
         brew_day_live = BrewDayLiveSummarySchema(
             expected_pre_boil_plato=live_res.expected_pre_boil_plato,

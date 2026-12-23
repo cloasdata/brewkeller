@@ -11,8 +11,15 @@ export type DecoctionForm = "dickmaische" | "duennmaische" | "laeutermaische";
 export type MaltTarget = "hauptmaische" | "teilmaische";
 export type WaterAgent =
   | "milchsaeure_80"
+  | "salzsaeure_9"
+  | "salzsaeure_10"
+  | "phosphorsaeure_10"
+  | "phosphorsaeure_75"
+  | "phosphorsaeure_85"
+  | "schwefelsaeure_10"
   | "braugips"
   | "calciumchlorid"
+  | "calciumchlorid_33"
   | "bittersalz"
   | "natron"
   | "kochsalz"
@@ -378,6 +385,7 @@ export interface Equipment {
   evaporation_rate_l_per_h: number;
   trub_loss_l: number;
   underlet_water_l: number;
+  sparge_water_correction_l: number;
   grain_absorption_l_per_kg: number;
   mash_tun_volume_l: number;
   boil_kettle_volume_l: number;
@@ -757,7 +765,10 @@ export interface BrewCalculations {
   volume_timeline: VolumeTimelinePoint[];
   water_additions_effective: Array<{
     agent: WaterAgent;
+    unit?: string;
     effective_amount: number;
+    mash_amount?: number;
+    sparge_amount?: number;
     target_water: WaterTarget;
   }>;
   water_balance: {
@@ -765,7 +776,9 @@ export interface BrewCalculations {
     mash_water_l: number;
     underlet_water_l: number;
     sparge_water_l: number;
+    sparge_water_correction_l?: number;
     pre_boil_volume_l: number;
+    expected_pre_boil_plato?: number;
     post_boil_hot_volume_l: number;
     evaporation_loss_l: number;
     grain_absorption_l: number;
@@ -788,6 +801,7 @@ export interface BrewCalculations {
     bicarbonate_mg_l: number;
     carbonate_hardness_dh: number;
     residual_alkalinity_dh: number;
+    sparge_residual_alkalinity_dh?: number | null;
     sulfate_to_chloride_ratio: number;
     estimated_mash_ph: number;
     balance_label: string;
@@ -883,6 +897,7 @@ export interface BrewableEntity {
   evaporation_rate_l_per_h: number;
   trub_loss_l: number;
   underlet_water_l: number;
+  sparge_water_correction_l: number;
   grain_absorption_l_per_kg: number;
   cooling_shrinkage_pct: number;
   whirlpool_isomerization_min: number;

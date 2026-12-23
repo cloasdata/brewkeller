@@ -409,7 +409,14 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
         <KpiTile
           label={tr("Nachguss", "Sparge Water")}
           value={`${formatNum(wb.sparge_water_l, 1)} L`}
-          sub={`${tr("Gesamt", "Total")} ${formatNum(wb.total_water_l, 1)} L`}
+          sub={
+            (wb.sparge_water_correction_l ?? 0) !== 0
+              ? `${tr("inkl.", "incl.")} ${(wb.sparge_water_correction_l ?? 0) > 0 ? "+" : ""}${formatNum(
+                  wb.sparge_water_correction_l,
+                  1
+                )} L ${tr("Korr.", "offset")} · ${tr("Gesamt", "Total")} ${formatNum(wb.total_water_l, 1)} L`
+              : `${tr("Gesamt", "Total")} ${formatNum(wb.total_water_l, 1)} L`
+          }
         />
         <KpiTile
           label={tr("Einmaischwasser", "Strike Water")}
@@ -427,7 +434,14 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
         <KpiTile
           label={tr("Pfannevoll (heiß)", "Pre-Boil (Hot)")}
           value={`${formatNum(wb.pre_boil_volume_l, 1)} L`}
-          sub={`${tr("Verdampf.", "Boil-off")} ${formatNum(wb.evaporation_loss_l, 1)} L`}
+          sub={
+            (wb.expected_pre_boil_plato ?? 0) > 0
+              ? `${tr("Soll", "Est.")} ${formatNum(wb.expected_pre_boil_plato, 1)} °P · ${tr(
+                  "Verdampf.",
+                  "Boil-off"
+                )} ${formatNum(wb.evaporation_loss_l, 1)} L`
+              : `${tr("Verdampf.", "Boil-off")} ${formatNum(wb.evaporation_loss_l, 1)} L`
+          }
         />
       </div>
 
@@ -441,11 +455,12 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
           )}
         />
         <div className="p-5 space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <Field label={tr("Hauptguss-Verh. (L/kg)", "Mash Ratio (L/kg)")}>
               <Input
                 type="number"
                 step="0.1"
+                disabled={readOnly}
                 value={draft.mash_water_ratio_l_per_kg}
                 onChange={(e) =>
                   onChange({ mash_water_ratio_l_per_kg: Number(e.target.value) } as Partial<T>)
@@ -456,9 +471,26 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
               <Input
                 type="number"
                 step="0.5"
+                disabled={readOnly}
                 value={draft.underlet_water_l}
                 onChange={(e) =>
                   onChange({ underlet_water_l: Number(e.target.value) } as Partial<T>)
+                }
+              />
+            </Field>
+            <Field
+              label={tr("Nachguss-Korr. (L)", "Sparge Offset (L)")}
+              hint={tr("Totraum / Reserve", "Deadspace / reserve")}
+            >
+              <Input
+                type="number"
+                step="0.5"
+                min={-50}
+                max={200}
+                disabled={readOnly}
+                value={draft.sparge_water_correction_l ?? 0}
+                onChange={(e) =>
+                  onChange({ sparge_water_correction_l: Number(e.target.value) } as Partial<T>)
                 }
               />
             </Field>
@@ -466,6 +498,7 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
               <Input
                 type="number"
                 step="1"
+                disabled={readOnly}
                 value={draft.grain_temp_c}
                 onChange={(e) => onChange({ grain_temp_c: Number(e.target.value) } as Partial<T>)}
               />
@@ -474,6 +507,7 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
               <Input
                 type="number"
                 step="0.1"
+                disabled={readOnly}
                 value={draft.heating_rate_c_per_min}
                 onChange={(e) =>
                   onChange({ heating_rate_c_per_min: Number(e.target.value) } as Partial<T>)
@@ -491,6 +525,7 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
               <Input
                 type="number"
                 step="0.1"
+                disabled={readOnly}
                 value={draft.evaporation_rate_l_per_h}
                 onChange={(e) =>
                   onChange({ evaporation_rate_l_per_h: Number(e.target.value) } as Partial<T>)
@@ -598,6 +633,15 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
                 {tr("Treber", "Grain abs.")}{" "}
                 <strong>{formatNum(wb.grain_absorption_l, 1)} L</strong>
               </span>
+              {(wb.sparge_water_correction_l ?? 0) !== 0 && (
+                <>
+                  <span>{(wb.sparge_water_correction_l ?? 0) > 0 ? "+" : "−"}</span>
+                  <span>
+                    {tr("Nachguss-Korr.", "Sparge offset")}{" "}
+                    <strong>{formatNum(Math.abs(wb.sparge_water_correction_l ?? 0), 1)} L</strong>
+                  </span>
+                </>
+              )}
               <span>=</span>
               <span className="rounded bg-sky-100 dark:bg-sky-900/70 px-1.5 py-0.5 font-bold text-sky-950 dark:text-sky-100">
                 {formatNum(wb.total_water_l, 1)} L {tr("Gesamt", "Total")}

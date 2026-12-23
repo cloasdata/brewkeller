@@ -712,3 +712,212 @@ def test_lauter_efficiency_models_decoction_boost_and_dynamic_efficiency() -> No
     assert dyn_bock.effective_efficiency_pct == 65.0
 
 
+def test_mineral_acids_and_cacl2_33_solution_water_chemistry() -> None:
+    base_kwargs = {
+        "calcium_mg_l": 78.0,
+        "magnesium_mg_l": 19.0,
+        "sodium_mg_l": 14.0,
+        "sulfate_mg_l": 42.0,
+        "chloride_mg_l": 28.0,
+        "bicarbonate_mg_l": 235.0,
+        "total_water_l": 30.0,
+        "mash_water_l": 15.0,
+        "sparge_water_l": 15.0,
+        "beer_color_ebc": 7.0,
+    }
+
+    # 1. Hydrochloric acid 9% (HCl): lowers HCO3/RA and raises Chloride (Cl-)
+    wc_hcl9 = bm.calculate_water_chemistry(
+        **base_kwargs,
+        additions=[("salzsaeure_9", 15.0, "gesamt")],
+    )
+    assert bm.get_water_agent_unit("salzsaeure_9") == "ml"
+    assert wc_hcl9.bicarbonate_mg_l == pytest.approx(235.0 - (15.0 * 157.1 / 30.0), abs=0.2)
+    assert wc_hcl9.chloride_mg_l == pytest.approx(28.0 + (15.0 * 91.3 / 30.0), abs=0.2)
+    assert wc_hcl9.sulfate_mg_l == pytest.approx(42.0, abs=0.1)
+    assert wc_hcl9.residual_alkalinity_dh < wc_hcl9.base_residual_alkalinity_dh
+
+    # 2. Sulfuric acid 10% (H2SO4): lowers HCO3/RA (2 eq/mol) and raises Sulfate (SO4--)
+    wc_h2so4 = bm.calculate_water_chemistry(
+        **base_kwargs,
+        additions=[("schwefelsaeure_10", 15.0, "gesamt")],
+    )
+    assert bm.get_water_agent_unit("schwefelsaeure_10") == "ml"
+    assert wc_h2so4.bicarbonate_mg_l == pytest.approx(235.0 - (15.0 * 132.6 / 30.0), abs=0.2)
+    assert wc_h2so4.sulfate_mg_l == pytest.approx(42.0 + (15.0 * 104.4 / 30.0), abs=0.2)
+    assert wc_h2so4.chloride_mg_l == pytest.approx(28.0, abs=0.1)
+
+    # 3. Phosphoric acid 75% (H3PO4): neutral to Cl-/SO4--, ~1.015 eq H+/mol at mash pH ~5.4
+    wc_h3po4 = bm.calculate_water_chemistry(
+        **base_kwargs,
+        additions=[("phosphorsaeure_75", 4.0, "gesamt")],
+    )
+    assert bm.get_water_agent_unit("phosphorsaeure_75") == "ml"
+    assert wc_h3po4.bicarbonate_mg_l == pytest.approx(235.0 - (4.0 * 748.4 / 30.0), abs=0.2)
+    assert wc_h3po4.chloride_mg_l == pytest.approx(28.0, abs=0.1)
+    assert wc_h3po4.sulfate_mg_l == pytest.approx(42.0, abs=0.1)
+    assert wc_h3po4.residual_alkalinity_dh < wc_h3po4.base_residual_alkalinity_dh
+
+    # 4. CaCl2 33% liquid solution: 1.74 mL matches 1.0 g solid dihydrate (Ca & Cl)
+    wc_solid = bm.calculate_water_chemistry(
+        **base_kwargs,
+        additions=[("calciumchlorid", 3.0, "gesamt")],
+    )
+    wc_liquid = bm.calculate_water_chemistry(
+        **base_kwargs,
+        additions=[("calciumchlorid_33", 3.0 * 1.74, "gesamt")],
+    )
+    assert bm.get_water_agent_unit("calciumchlorid") == "g"
+    assert bm.get_water_agent_unit("calciumchlorid_33") == "ml"
+    assert wc_liquid.calcium_mg_l == pytest.approx(wc_solid.calcium_mg_l, abs=0.4)
+    assert wc_liquid.chloride_mg_l == pytest.approx(wc_solid.chloride_mg_l, abs=0.6)
+
+
+def test_water_addition_mash_sparge_split_and_separate_ra() -> None:
+    # Proportional split for gesamt: 18 L mash, 12 L sparge (30 L total) -> 60% / 40%
+    m_amt, s_amt = bm.split_water_addition_amount(
+        agent="salzsaeure_9",
+        effective_amount=10.0,
+        target_water="gesamt",
+        mash_water_l=18.0,
+        sparge_water_l=12.0,
+        total_water_l=30.0,
+    )
+    assert m_amt == pytest.approx(6.0, abs=0.01)
+    assert s_amt == pytest.approx(4.0, abs=0.01)
+
+    # Acidulated malt MUST stay 100% in mash water, never sparge water
+    m_sm, s_sm = bm.split_water_addition_amount(
+        agent="sauermalz",
+        effective_amount=150.0,
+        target_water="gesamt",
+        mash_water_l=18.0,
+        sparge_water_l=12.0,
+        total_water_l=30.0,
+    )
+    assert m_sm == pytest.approx(150.0, abs=0.01)
+    assert s_sm == 0.0
+
+    # Acidifying only Hauptguss drops mash RA/pH while sparge RA stays at base RA
+    wc_mash_only = bm.calculate_water_chemistry(
+        calcium_mg_l=78.0,
+        magnesium_mg_l=19.0,
+        sodium_mg_l=14.0,
+        sulfate_mg_l=42.0,
+        chloride_mg_l=28.0,
+        bicarbonate_mg_l=235.0,
+        additions=[("milchsaeure_80", 4.0, "hauptguss")],
+        total_water_l=30.0,
+        mash_water_l=15.0,
+        sparge_water_l=15.0,
+        beer_color_ebc=7.0,
+    )
+    assert wc_mash_only.residual_alkalinity_dh < wc_mash_only.base_residual_alkalinity_dh - 5.0
+    assert wc_mash_only.sparge_residual_alkalinity_dh == pytest.approx(
+        wc_mash_only.base_residual_alkalinity_dh, abs=0.05
+    )
+
+    # Acidifying only Nachguss leaves mash RA unchanged and lowers sparge RA accurately (no double dilution)
+    wc_sparge_only = bm.calculate_water_chemistry(
+        calcium_mg_l=78.0,
+        magnesium_mg_l=19.0,
+        sodium_mg_l=14.0,
+        sulfate_mg_l=42.0,
+        chloride_mg_l=28.0,
+        bicarbonate_mg_l=235.0,
+        additions=[("salzsaeure_9", 10.0, "nachguss")],
+        total_water_l=30.0,
+        mash_water_l=15.0,
+        sparge_water_l=15.0,
+        beer_color_ebc=7.0,
+    )
+    assert wc_sparge_only.residual_alkalinity_dh == pytest.approx(
+        wc_sparge_only.base_residual_alkalinity_dh, abs=0.05
+    )
+    assert wc_sparge_only.sparge_residual_alkalinity_dh is not None
+    expected_sparge_drop_dh = (10.0 * 157.1 / 15.0) / 21.75
+    assert wc_sparge_only.sparge_residual_alkalinity_dh == pytest.approx(
+        wc_sparge_only.base_residual_alkalinity_dh - expected_sparge_drop_dh, abs=0.1
+    )
+    assert wc_sparge_only.chloride_mg_l == pytest.approx(28.0 + (10.0 * 91.3 / 30.0), abs=0.2)
+
+
+def test_sparge_water_correction_and_pre_boil_plato_with_late_sugar() -> None:
+    wb_base = bm.calculate_water_balance(
+        target_volume_l=20.0,
+        total_grain_kg=4.5,
+        mash_water_ratio_l_per_kg=3.5,
+        boil_time_min=60,
+        evaporation_rate_l_per_h=3.0,
+        trub_loss_l=1.5,
+        underlet_water_l=0.0,
+        grain_absorption_l_per_kg=0.96,
+        cooling_shrinkage_pct=4.0,
+        grain_temp_c=20.0,
+        mash_in_target_temp_c=63.0,
+    )
+    wb_plus2 = bm.calculate_water_balance(
+        target_volume_l=20.0,
+        total_grain_kg=4.5,
+        mash_water_ratio_l_per_kg=3.5,
+        boil_time_min=60,
+        evaporation_rate_l_per_h=3.0,
+        trub_loss_l=1.5,
+        underlet_water_l=0.0,
+        grain_absorption_l_per_kg=0.96,
+        cooling_shrinkage_pct=4.0,
+        grain_temp_c=20.0,
+        mash_in_target_temp_c=63.0,
+        sparge_water_correction_l=2.0,
+    )
+    # +2 L sparge offset adds +2 L to prepared sparge & total water without altering pre-boil volume
+    assert wb_plus2.sparge_water_correction_l == 2.0
+    assert wb_plus2.sparge_water_l == pytest.approx(wb_base.sparge_water_l + 2.0, abs=0.01)
+    assert wb_plus2.total_water_l == pytest.approx(wb_base.total_water_l + 2.0, abs=0.01)
+    assert wb_plus2.pre_boil_volume_l == wb_base.pre_boil_volume_l
+    assert wb_plus2.post_boil_hot_volume_l == wb_base.post_boil_hot_volume_l
+
+    # Dynamic efficiency must not be artificially inflated by HLT/lauter deadspace reserve
+    dyn_base = bm.calculate_dynamic_efficiency(
+        base_efficiency_pct=65.0,
+        efficiency_mode="dynamic",
+        lauter_method="fly_sparge",
+        target_volume_l=20.0,
+        total_grain_kg=4.5,
+        water_balance=wb_base,
+        grain_absorption_l_per_kg=0.96,
+        trub_loss_l=1.5,
+        mash_steps=[{"step_type": "temperatur", "temp_c": 67.0}],
+    )
+    dyn_plus2 = bm.calculate_dynamic_efficiency(
+        base_efficiency_pct=65.0,
+        efficiency_mode="dynamic",
+        lauter_method="fly_sparge",
+        target_volume_l=20.0,
+        total_grain_kg=4.5,
+        water_balance=wb_plus2,
+        grain_absorption_l_per_kg=0.96,
+        trub_loss_l=1.5,
+        mash_steps=[{"step_type": "temperatur", "temp_c": 67.0}],
+    )
+    assert dyn_plus2.predicted_efficiency_pct == dyn_base.predicted_efficiency_pct
+
+    # Pre-boil Plato excludes sugars added during boil/fermentation
+    pre_no_sugar = bm.calculate_expected_pre_boil_plato(
+        target_og_plato=16.0,
+        pre_boil_volume_l=wb_base.pre_boil_volume_l,
+        post_boil_hot_volume_l=wb_base.post_boil_hot_volume_l,
+        target_volume_l=20.0,
+        post_lauter_sugar_extract_kg=0.0,
+    )
+    pre_with_boil_sugar = bm.calculate_expected_pre_boil_plato(
+        target_og_plato=16.0,
+        pre_boil_volume_l=wb_base.pre_boil_volume_l,
+        post_boil_hot_volume_l=wb_base.post_boil_hot_volume_l,
+        target_volume_l=20.0,
+        post_lauter_sugar_extract_kg=0.5,  # 500 g candi sugar added in kettle
+    )
+    assert pre_with_boil_sugar < pre_no_sugar - 1.5
+    assert pre_with_boil_sugar > 10.0
+
+

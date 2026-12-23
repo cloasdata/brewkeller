@@ -62,6 +62,7 @@ function serializeRecipePayload(d: RecipeDetail) {
     evaporation_rate_l_per_h: d.evaporation_rate_l_per_h,
     trub_loss_l: d.trub_loss_l,
     underlet_water_l: d.underlet_water_l,
+    sparge_water_correction_l: d.sparge_water_correction_l ?? 0,
     grain_absorption_l_per_kg: d.grain_absorption_l_per_kg,
     cooling_shrinkage_pct: d.cooling_shrinkage_pct,
     whirlpool_isomerization_min: d.whirlpool_isomerization_min,
@@ -404,7 +405,7 @@ export function RecipeDetailPage() {
       )}
       {tab === "wasser" && (
         <fieldset disabled={effectiveReadOnly} className={effectiveReadOnly ? "opacity-90" : ""}>
-          <WaterTab draft={draft} onChange={handlePatch} />
+          <WaterTab draft={draft} onChange={handlePatch} readOnly={effectiveReadOnly} />
         </fieldset>
       )}
       {tab === "review" && <ReviewPanel review={calc.review} />}

@@ -1416,4 +1416,135 @@ async def test_dynamic_efficiency_mode_decoction_sparge_and_normalized_calibrati
     assert norm_base_sha < actual_sha
 
 
+@pytest.mark.asyncio
+async def test_water_acids_cacl2_solution_sparge_offset_and_pre_boil_plato(
+    client: AsyncTestClient,
+) -> None:
+    """Verify equipment sparge correction, mineral acids, CaCl2 33%, HG/NG split & pre-boil Plato."""
+    # 1. Create equipment with +2.0 L sparge water correction (HLT/lauter deadspace reserve)
+    eq = (
+        await client.post(
+            "/api/equipment",
+            json={
+                "name": "Malzrohr 30 L (+2L NG)",
+                "mash_efficiency_pct": 65.0,
+                "evaporation_rate_l_per_h": 3.0,
+                "trub_loss_l": 1.5,
+                "underlet_water_l": 0.0,
+                "sparge_water_correction_l": 2.0,
+            },
+        )
+    ).json()
+    assert eq["sparge_water_correction_l"] == 2.0
+
+    # 2. Create recipe on that equipment with HCl 9%, CaCl2 33% solution, H2SO4 10% & H3PO4 75%
+    rec = (
+        await client.post(
+            "/api/recipes",
+            json={"name": "Helles Wasser-Test", "equipment_id": eq["id"], "target_volume_l": 20.0},
+        )
+    ).json()
+    assert rec["sparge_water_correction_l"] == 2.0
+    base_wb = rec["calculations"]["water_balance"]
+    assert base_wb["sparge_water_correction_l"] == 2.0
+    assert base_wb["expected_pre_boil_plato"] > 9.0
+
+    updated = (
+        await client.patch(
+            f"/api/recipes/{rec['id']}",
+            json={
+                "malts": [
+                    {
+                        "name": "Pilsner Malz",
+                        "category": "Basismalz",
+                        "share_pct": 100.0,
+                        "amount_kg": 4.2,
+                        "color_ebc": 3.5,
+                    }
+                ],
+                "water_additions": [
+                    {
+                        "agent": "salzsaeure_9",
+                        "amount": 10.0,
+                        "amount_per_10l": 3.0,
+                        "use_ratio_dosage": True,
+                        "target_water": "gesamt",
+                        "notes": "HCl 9%",
+                    },
+                    {
+                        "agent": "calciumchlorid_33",
+                        "amount": 5.0,
+                        "amount_per_10l": 1.5,
+                        "use_ratio_dosage": True,
+                        "target_water": "gesamt",
+                        "notes": "CaCl2 33% flüssig",
+                    },
+                    {
+                        "agent": "phosphorsaeure_75",
+                        "amount": 1.5,
+                        "amount_per_10l": 0.5,
+                        "use_ratio_dosage": False,
+                        "target_water": "hauptguss",
+                        "notes": "Nur HG",
+                    },
+                    {
+                        "agent": "schwefelsaeure_10",
+                        "amount": 4.0,
+                        "amount_per_10l": 1.0,
+                        "use_ratio_dosage": False,
+                        "target_water": "nachguss",
+                        "notes": "Nur NG",
+                    },
+                ],
+            },
+        )
+    ).json()
+
+    eff_adds = updated["calculations"]["water_additions_effective"]
+    assert len(eff_adds) == 4
+    # All four are liquid agents -> unit == "ml"
+    assert all(item["unit"] == "ml" for item in eff_adds)
+    # gesamt items split cleanly across Hauptguss and Nachguss
+    assert eff_adds[0]["mash_amount"] > 0 and eff_adds[0]["sparge_amount"] > 0
+    assert eff_adds[0]["mash_amount"] + eff_adds[0]["sparge_amount"] == pytest.approx(
+        eff_adds[0]["effective_amount"], abs=0.05
+    )
+    assert eff_adds[1]["mash_amount"] > 0 and eff_adds[1]["sparge_amount"] > 0
+    # hauptguss-only & nachguss-only stay strictly in their vessels
+    assert eff_adds[2]["mash_amount"] == 1.5 and eff_adds[2]["sparge_amount"] == 0.0
+    assert eff_adds[3]["mash_amount"] == 0.0 and eff_adds[3]["sparge_amount"] == 4.0
+
+    wc = updated["calculations"]["water_chemistry"]
+    assert wc is not None
+    assert wc["sparge_residual_alkalinity_dh"] is not None
+    assert wc["residual_alkalinity_dh"] < wc["base_residual_alkalinity_dh"]
+
+    # 3. Derive brew from recipe -> inherits sparge_water_correction_l, water additions & pre-boil Plato
+    brew = (
+        await client.post(
+            f"/api/recipes/{rec['id']}/create-brew",
+            json={"name": "Helles Wasser-Sud"},
+        )
+    ).json()
+    assert brew["sparge_water_correction_l"] == 2.0
+    assert brew["calculations"]["water_balance"]["sparge_water_correction_l"] == 2.0
+    assert brew["calculations"]["water_balance"]["expected_pre_boil_plato"] == pytest.approx(
+        brew["calculations"]["brew_day_live"]["expected_pre_boil_plato"], abs=0.01
+    )
+    assert len(brew["calculations"]["water_additions_effective"]) == 4
+
+    # 4. Export & re-import recipe preserves sparge_water_correction_l and new water agents
+    exported = (await client.get(f"/api/recipes/{rec['id']}/export")).json()
+    assert exported["recipe"]["sparge_water_correction_l"] == 2.0
+    imported = (await client.post("/api/recipes/import", json=exported)).json()
+    assert imported["sparge_water_correction_l"] == 2.0
+    assert [w["agent"] for w in imported["water_additions"]] == [
+        "salzsaeure_9",
+        "calciumchlorid_33",
+        "phosphorsaeure_75",
+        "schwefelsaeure_10",
+    ]
+
+
+
 

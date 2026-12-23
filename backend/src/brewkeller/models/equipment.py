@@ -23,6 +23,8 @@ class Equipment(TimestampMixin, Base):
     trub_loss_l: Mapped[float] = mapped_column(Float, nullable=False, default=1.5)
     # Underlet water in the lauter tun below the false bottom (acts as negative sparge water)
     underlet_water_l: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    # Equipment-specific sparge water offset / reserve (e.g. +2 L HLT/lauter deadspace; does not change pre-boil)
+    sparge_water_correction_l: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     grain_absorption_l_per_kg: Mapped[float] = mapped_column(Float, nullable=False, default=0.96)
     mash_tun_volume_l: Mapped[float] = mapped_column(Float, nullable=False, default=30.0)
     boil_kettle_volume_l: Mapped[float] = mapped_column(Float, nullable=False, default=35.0)

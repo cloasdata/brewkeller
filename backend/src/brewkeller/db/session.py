@@ -144,6 +144,7 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
         [
             ("mash_water_ratio_l_per_kg", "FLOAT NOT NULL DEFAULT 3.5"),
             ("lauter_method", "VARCHAR(24) NOT NULL DEFAULT 'fly_sparge'"),
+            ("sparge_water_correction_l", "FLOAT NOT NULL DEFAULT 0.0"),
             ("mash_tun_diameter_cm", "FLOAT"),
             ("mash_tun_height_cm", "FLOAT"),
             ("boil_kettle_diameter_cm", "FLOAT"),
@@ -168,6 +169,7 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
             ("maturation_temp_c", "FLOAT"),
             ("efficiency_mode", "VARCHAR(20) NOT NULL DEFAULT 'manual'"),
             ("lauter_method", "VARCHAR(24) NOT NULL DEFAULT 'fly_sparge'"),
+            ("sparge_water_correction_l", "FLOAT NOT NULL DEFAULT 0.0"),
         ],
     )
 
@@ -203,6 +205,7 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
             ("actual_mid_boil_plato", "FLOAT"),
             ("actual_boil_time_min", "INTEGER"),
             ("actual_top_up_water_l", "FLOAT"),
+            ("sparge_water_correction_l", "FLOAT NOT NULL DEFAULT 0.0"),
         ],
     )
 
