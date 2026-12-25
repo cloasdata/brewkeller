@@ -257,24 +257,36 @@ No Docker, Python, or Node.js installation is required:
 ```bash
 git clone https://github.com/cloasdata/brewkeller.git
 cd brewkeller
+./deploy.sh local
 ```
 
-Create a local `.env` file so QR codes work from smartphones on your Wi-Fi:
+`./deploy.sh local` interactively asks for the host port (default `8000`) and your LAN base URL for QR codes, generates `.env`, and starts the container.
+
+#### Configuring or Changing the Host Port Manually
+
+If port `8000` is already in use on your host (for example by another Uvicorn/API service) or you want to change the port later, edit `.env` in the repository root:
 
 ```env
-BREWKELLER_PORT=8000
+BREWKELLER_PORT=8085
 BREWKELLER_SECRET_KEY=replace-with-a-random-string
-# Use your home server's LAN IP so phones on the same Wi-Fi can scan QR codes:
-BREWKELLER_PUBLIC_BASE_URL=http://192.168.178.50:8000
+# Use your home server's LAN IP and chosen port so phones on the same Wi-Fi can scan QR codes:
+BREWKELLER_PUBLIC_BASE_URL=http://192.168.178.50:8085
 ```
 
-Start the container:
+Then start or recreate the container (no image rebuild is needed when only changing `.env`):
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build   # first run
+# or, when only changing the port in .env later:
+docker compose up -d
 ```
 
-Access BrewKeller at **http://localhost:8000** (or **http://192.168.178.50:8000** from phones/tablets on your LAN).
+Access BrewKeller at **http://localhost:8085** (or **http://192.168.178.50:8085** from phones/tablets on your LAN). Inside the container, BrewKeller continues to listen on port `8000`, so your host's port `8000` remains untouched. If you already run `nginx` on the host, you can optionally forward a subdomain or path to `http://127.0.0.1:8085`.
+
+> **Raspberry Pi / ARM Requirements:**
+> Building the Docker image requires a **64-bit OS (`aarch64` / `arm64`)**. Check your architecture with `uname -m` before installing:
+> - `aarch64` (64-bit Raspberry Pi OS): Supported out of the box. Ensure at least **2–3 GB** of free disk space; the initial `docker compose up -d --build` will take a few minutes on a Raspberry Pi 4.
+> - `armv7l` (32-bit Raspberry Pi OS): Not supported for local Docker builds, as the `node:22-alpine` frontend build stage and native Tailwind CSS v4 binaries require 64-bit ARM.
 
 > **Want PostgreSQL locally too?**  
 > Run `docker compose --profile postgres up -d --build` and set `BREWKELLER_DATABASE_URL=postgresql+asyncpg://brewkeller:brewkeller_secret@postgres:5432/brewkeller` in `.env`.
@@ -333,6 +345,7 @@ git remote set-url origin https://github.com/cloasdata/brewkeller.git
 | :--- | :--- |
 | **Caddy fails to get TLS certificate** | Verify your DNS `A` record matches the VPS IP (`dig +short brew.yourdomain.com`) and ports `80`/`443` are open in both UFW and your VPS provider's cloud firewall. |
 | **`Bind for 0.0.0.0:80 failed: port is already allocated`** | Another reverse proxy already uses ports `80`/`443`. Set `BREWKELLER_PROXY_NETWORK=<proxy_docker_network>` in `.env` so `./deploy.sh` uses `docker-compose.proxy.yml` without the bundled Caddy container, and forward your domain to `brewkeller:8000`. |
+| **`Bind for 0.0.0.0:8000 failed: port is already allocated`** | Another service already uses host port `8000`. Set `BREWKELLER_PORT=8085` (or any free port) and update `BREWKELLER_PUBLIC_BASE_URL` in `.env`, then apply with `docker compose up -d`. |
 | **Domain contains umlauts / non-ASCII characters (IDN)** | Use the Punycode form (`xn--...`) for `BREWKELLER_DOMAIN` and your DNS `A` record. `./deploy.sh vps` automatically converts IDN domains (e.g. `hirtabräu.example.de`) to Punycode. |
 | **`permission denied` on `/var/run/docker.sock`** | Run `sudo usermod -aG docker $USER && newgrp docker` (or log out and back in). `./deploy.sh` also falls back to `sudo docker` automatically. |
 | **QR codes point to `localhost` instead of domain/LAN IP** | Set `BREWKELLER_PUBLIC_BASE_URL=https://brew.yourdomain.com` (or `http://<LAN-IP>:8000`) in `.env` and restart with `./deploy.sh update`. |
