@@ -3,7 +3,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from brewkeller.schemas.validators import validate_image_url
 
 BreweryType = Literal["nano", "micro", "brewpub", "planning", "contract", "regional", "proprietor"]
 
@@ -56,6 +58,11 @@ class BreweryProfileBase(BaseModel):
     logo_data_url: str = ""
     notes: str = ""
 
+    @field_validator("logo_data_url")
+    @classmethod
+    def _check_logo_data_url(cls, value: str) -> str:
+        return validate_image_url(value) or ""
+
 
 class BreweryProfileUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=140)
@@ -74,6 +81,11 @@ class BreweryProfileUpdate(BaseModel):
     openbrewerydb_opt_in: bool | None = None
     logo_data_url: str | None = None
     notes: str | None = None
+
+    @field_validator("logo_data_url")
+    @classmethod
+    def _check_logo_data_url(cls, value: str | None) -> str | None:
+        return validate_image_url(value)
 
 
 class BreweryProfileRead(BreweryProfileBase):

@@ -1,6 +1,7 @@
 """Model Context Protocol (MCP) Streamable HTTP JSON-RPC 2.0 endpoint directly in Litestar."""
 
 import json
+import logging
 from typing import Any, ClassVar
 
 from litestar import Controller, post
@@ -14,6 +15,8 @@ from brewkeller.models import AppSettings, Brew, Hop, Malt, MiscIngredient, Reci
 from brewkeller.schemas import RecipeCreate
 from brewkeller.services import brew_service, recipe_service
 from brewkeller.services import brewing_math as bm
+
+logger = logging.getLogger(__name__)
 
 MCP_PROTOCOL_VERSION = "2025-03-26"
 
@@ -294,9 +297,13 @@ class McpController(Controller):
                 result = await _dispatch_tool(session, tool_name, tool_args)
                 return _jsonrpc_result(req_id, result)
             except (ValueError, KeyError, TypeError) as exc:
+                logger.warning("MCP tool '%s' failed: %s", tool_name, exc)
                 return _jsonrpc_result(
                     req_id,
-                    {"isError": True, "content": [{"type": "text", "text": f"Fehler: {exc}"}]},
+                    {
+                        "isError": True,
+                        "content": [{"type": "text", "text": "Ungültige Tool-Parameter."}],
+                    },
                 )
 
         return _jsonrpc_error(req_id, -32601, f"Methode nicht unterstützt: {method}")

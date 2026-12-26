@@ -17,7 +17,8 @@ services:
     environment:
       BREWKELLER_DATABASE_URL: ${BREWKELLER_DATABASE_URL:-sqlite+aiosqlite:////data/brewkeller.sqlite3}
       BREWKELLER_AUTH_ENABLED: ${BREWKELLER_AUTH_ENABLED:-true}
-      BREWKELLER_SECRET_KEY: ${BREWKELLER_SECRET_KEY:-change-me-in-production-to-a-long-random-secret}
+      # Leave empty to auto-generate and persist a random 256-bit key in /data/.brewkeller_secret_key
+      BREWKELLER_SECRET_KEY: ${BREWKELLER_SECRET_KEY:-}
       BREWKELLER_SEED_DEMO_DATA: ${BREWKELLER_SEED_DEMO_DATA:-false}
       BREWKELLER_PUBLIC_BASE_URL: ${BREWKELLER_PUBLIC_BASE_URL:-}
     volumes:

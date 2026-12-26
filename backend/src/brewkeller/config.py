@@ -29,11 +29,23 @@ class Settings(BaseSettings):
 
     # Authentication (enabled by default – for LAN & VPS)
     auth_enabled: bool = True
-    secret_key: str = "brewkeller-dev-secret-change-in-production-please"
+    # Leave empty to auto-generate & persist a 256-bit key in the data directory (never use a hardcoded default)
+    secret_key: str = ""
     token_expire_hours: int = 24 * 14  # 14 days for convenient use on brew day / mobile devices
+    # Optional first-run setup token required for POST /api/auth/setup when configured
+    setup_token: str = ""
 
     # Public base URL for QR codes (e.g. https://brew.example.com) – empty = current browser origin
     public_base_url: str = ""
+
+    # Optional explicit Host allowlist (empty = automatic local/IP DNS-rebinding guard when auth is disabled)
+    allowed_hosts: list[str] = []
+
+    # OpenAPI (/schema) exposure: None = public only when auth is disabled or debug=True; True/False overrides
+    expose_openapi: bool | None = None
+
+    # Optional base directory restricting local backup target paths (e.g. /data/backups in Docker)
+    backup_base_dir: str = ""
 
     # Optional: directory containing the built frontend (for single-container Docker)
     static_dir: str = ""

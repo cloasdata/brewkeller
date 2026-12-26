@@ -155,6 +155,8 @@ cat <<EOF > /opt/brewkeller/.env
 BREWKELLER_DOMAIN=brew.yourdomain.com
 BREWKELLER_SECRET_KEY=$(openssl rand -hex 32)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
+# Optional: protect initial admin creation on internet-facing VPS
+# BREWKELLER_SETUP_TOKEN=$(openssl rand -hex 16)
 EOF
 
 chmod 600 /opt/brewkeller/.env

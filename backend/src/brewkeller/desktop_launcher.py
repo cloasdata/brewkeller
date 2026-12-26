@@ -320,7 +320,18 @@ def apply_portable_environment(
     if not os.environ.get("BREWKELLER_SECRET_KEY"):
         os.environ["BREWKELLER_SECRET_KEY"] = secrets.token_hex(32)
 
-    host = (host_override or os.environ.get("BREWKELLER_HOST") or DEFAULT_HOST).strip()
+    host = (host_override or os.environ.get("BREWKELLER_HOST") or DEFAULT_HOST).strip() or DEFAULT_HOST
+    if (
+        host not in ("127.0.0.1", "localhost", "::1")
+        and not _parse_bool(os.environ.get("BREWKELLER_AUTH_ENABLED"), False)
+        and not _parse_bool(os.environ.get("BREWKELLER_ALLOW_UNAUTHENTICATED_LAN"), False)
+    ):
+        logging.getLogger(__name__).warning(
+            "BREWKELLER_HOST=%s exposes BrewKeller beyond localhost; enforcing "
+            "BREWKELLER_AUTH_ENABLED=true (set BREWKELLER_ALLOW_UNAUTHENTICATED_LAN=true to override).",
+            host,
+        )
+        os.environ["BREWKELLER_AUTH_ENABLED"] = "true"
     port = (
         port_override
         if port_override is not None

@@ -52,6 +52,7 @@ export interface AuthStatus {
   authenticated: boolean;
   user: UserInfo | null;
   public_base_url: string;
+  setup_token_required?: boolean;
 }
 
 export interface AuthTokenResponse {

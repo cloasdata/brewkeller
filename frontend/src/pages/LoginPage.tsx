@@ -41,6 +41,7 @@ export function LoginPage() {
   const [displayName, setDisplayName] = useState(tr("Braumeister", "Head Brewer"));
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [loadDemoData, setLoadDemoData] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +66,7 @@ export function LoginPage() {
           password,
           display_name: displayName.trim() || username.trim(),
           load_demo_data: loadDemoData,
+          ...(status?.setup_token_required ? { setup_token: setupToken.trim() } : {}),
         });
       } else {
         await login(username.trim(), password);
@@ -124,12 +126,12 @@ export function LoginPage() {
 
       <Field
         label={tr("Passwort", "Password")}
-        hint={isSetup ? tr("Mindestens 6 Zeichen", "At least 6 characters") : undefined}
+        hint={isSetup ? tr("Mindestens 10 Zeichen", "At least 10 characters") : undefined}
       >
         <Input
           required
           type="password"
-          minLength={isSetup ? 6 : 1}
+          minLength={isSetup ? 10 : 1}
           autoComplete={isSetup ? "new-password" : "current-password"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -142,12 +144,30 @@ export function LoginPage() {
             <Input
               required
               type="password"
-              minLength={6}
+              minLength={10}
               autoComplete="new-password"
               value={passwordConfirm}
               onChange={(e) => setPasswordConfirm(e.target.value)}
             />
           </Field>
+
+          {status?.setup_token_required && (
+            <Field
+              label={tr("Setup-Token", "Setup Token")}
+              hint={tr(
+                "Entspricht BREWKELLER_SETUP_TOKEN aus der Server-Konfiguration",
+                "Matches BREWKELLER_SETUP_TOKEN from your server configuration"
+              )}
+            >
+              <Input
+                required
+                type="password"
+                autoComplete="off"
+                value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
+              />
+            </Field>
+          )}
 
           <label className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/30 p-3 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
             <input

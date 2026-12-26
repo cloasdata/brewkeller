@@ -222,13 +222,17 @@ All backend settings can be configured via environment variables (or a `.env` fi
 | :--- | :--- | :--- |
 | `BREWKELLER_DATABASE_URL` | `sqlite+aiosqlite:///./brewkeller.sqlite3` | SQLAlchemy async URL (`sqlite+aiosqlite://`, `postgresql+asyncpg://`, `mysql+aiomysql://`) |
 | `BREWKELLER_AUTH_ENABLED` | `true` | Require login for private endpoints (public landing page, `/p/*`, and `/t/*` remain accessible) |
-| `BREWKELLER_SECRET_KEY` | *(dev default)* | Secret key used to sign JWT tokens — **must be changed in production** |
-| `BREWKELLER_TOKEN_EXPIRE_HOURS` | `336` (14 days) | Session token lifetime |
+| `BREWKELLER_SECRET_KEY` | *(auto-generated)* | Secret key (>= 32 chars) used to sign JWTs & encrypt stored backup credentials. Auto-generated and persisted in `/data/.brewkeller_secret_key` when left empty; known placeholder defaults are rejected on startup |
+| `BREWKELLER_SETUP_TOKEN` | *(unset)* | Optional secret token required during first-run admin creation (`POST /api/auth/setup`) to prevent unauthorized takeover on public VPS instances |
+| `BREWKELLER_TOKEN_EXPIRE_HOURS` | `336` (14 days) | Session token lifetime (tokens are automatically revoked on password or role changes) |
 | `BREWKELLER_PUBLIC_BASE_URL` | *(auto)* | External base URL embedded in generated QR codes & Open Graph metadata (e.g. `https://brew.yourdomain.com`) |
+| `BREWKELLER_ALLOWED_HOSTS` | *(auto)* | Optional JSON array of allowed `Host` headers (when auth is disabled, localhost/LAN IPs are enforced automatically against DNS rebinding) |
+| `BREWKELLER_EXPOSE_OPENAPI` | *(auto)* | Expose `/schema` without login (`false` by default when auth is enabled; `true` in dev/unauthenticated mode) |
+| `BREWKELLER_BACKUP_BASE_DIR` | `/data/backups` *(Docker)* | Optional base directory restricting local backup target paths |
 | `BREWKELLER_SEED_DEMO_DATA` | `false` | Auto-seed sample recipes/brews on empty database startup |
 | `BREWKELLER_STATIC_DIR` | *(unset)* | Path to built `frontend/dist` for single-container serving |
 | `BREWKELLER_CORS_ORIGINS` | `["http://localhost:5173", ...]` | JSON array of allowed CORS origins |
-| `BREWKELLER_HOST` / `BREWKELLER_PORT` | `127.0.0.1` / `8000` | Windows Portable launcher bind address & preferred port (`data\brewkeller.env`) |
+| `BREWKELLER_HOST` / `BREWKELLER_PORT` | `127.0.0.1` / `8000` | Windows Portable launcher bind address & preferred port (`data\brewkeller.env`; non-loopback hosts automatically enforce login unless `BREWKELLER_ALLOW_UNAUTHENTICATED_LAN=true`) |
 | `BREWKELLER_OPEN_BROWSER` | `true` | Automatically open the browser when starting the Windows Portable launcher |
 | `BREWKELLER_TRAY_LANG` | *(auto)* | Override Windows system tray menu language (`de` or `en`) |
 

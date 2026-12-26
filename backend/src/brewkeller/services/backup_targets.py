@@ -9,8 +9,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import os
 import re
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,8 +22,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from brewkeller.config import settings
+
 BACKUP_FILENAME_RE = re.compile(r"^brewkeller_backup_[0-9A-Za-z._-]+\.json(\.gz)?$")
 DEFAULT_TIMEOUT_SEC = 30
+_BLOCKED_METADATA_HOSTS = frozenset(
+    {
+        "169.254.169.254",
+        "169.254.170.2",
+        "metadata",
+        "metadata.google.internal",
+        "metadata.goog",
+        "fd00:ec2::254",
+    }
+)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
 class BackupTargetError(RuntimeError):
@@ -46,6 +61,18 @@ def _resolve_local_dir(path_str: str) -> Path:
     cleaned = (path_str or "").strip()
     if not cleaned:
         raise BackupTargetError("Lokaler Backup-Pfad darf nicht leer sein.")
+    base_dir_setting = (settings.backup_base_dir or "").strip()
+    if base_dir_setting:
+        base = Path(base_dir_setting).expanduser().resolve()
+        candidate = Path(cleaned).expanduser()
+        if not candidate.is_absolute():
+            candidate = base / candidate
+        resolved = candidate.resolve()
+        if resolved != base and base not in resolved.parents:
+            raise BackupTargetError(
+                f"Lokaler Backup-Pfad muss innerhalb von {base} liegen."
+            )
+        return resolved
     return Path(cleaned).expanduser()
 
 
@@ -156,6 +183,73 @@ def _webdav_base_url(cfg: WebDavTargetConfig) -> str:
     return base
 
 
+def _is_blocked_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Block cloud metadata / link-local / unspecified addresses while permitting self-hosted LAN NAS."""
+    if ip_obj.is_link_local or ip_obj.is_unspecified or ip_obj.is_multicast:
+        return True
+    return str(ip_obj) in _BLOCKED_METADATA_HOSTS
+
+
+def _validate_remote_url(url: str) -> urllib.parse.SplitResult:
+    parsed = urllib.parse.urlsplit((url or "").strip())
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise BackupTargetError("Ziel-URL muss mit http:// oder https:// beginnen.")
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        raise BackupTargetError("Ziel-URL enthält keinen gültigen Hostnamen.")
+    if hostname in _BLOCKED_METADATA_HOSTS:
+        raise BackupTargetError("Zugriff auf Cloud-Metadaten-Endpunkte ist nicht zulässig.")
+    try:
+        ip_obj = ipaddress.ip_address(hostname)
+    except ValueError:
+        ip_obj = None
+    if ip_obj is not None:
+        if _is_blocked_ip(ip_obj):
+            raise BackupTargetError("Ziel-IP-Adresse ist aus Sicherheitsgründen blockiert.")
+    else:
+        try:
+            infos = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+            for info in infos:
+                addr_str = info[4][0]
+                try:
+                    resolved_ip = ipaddress.ip_address(addr_str)
+                except ValueError:
+                    continue
+                if _is_blocked_ip(resolved_ip):
+                    raise BackupTargetError("Ziel-Hostname verweist auf eine blockierte Adresse.")
+        except OSError:
+            # DNS resolution errors are surfaced cleanly by urlopen
+            pass
+    return parsed
+
+
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Allow only same-origin redirects and re-validate target URLs to block SSRF / credential leaks."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        orig = urllib.parse.urlsplit(req.full_url)
+        dest = _validate_remote_url(newurl)
+        orig_port = orig.port or (443 if orig.scheme.lower() == "https" else 80)
+        dest_port = dest.port or (443 if dest.scheme.lower() == "https" else 80)
+        if (
+            orig.scheme.lower() != dest.scheme.lower()
+            or (orig.hostname or "").lower() != (dest.hostname or "").lower()
+            or orig_port != dest_port
+        ):
+            raise BackupTargetError(
+                "Cross-Origin-Weiterleitung wurde aus Sicherheitsgründen blockiert."
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _http_request(
     method: str,
     url: str,
@@ -164,9 +258,11 @@ def _http_request(
     data: bytes | None = None,
     timeout: int = DEFAULT_TIMEOUT_SEC,
 ) -> tuple[int, bytes]:
+    _validate_remote_url(url)
+    opener = urllib.request.build_opener(_SameOriginRedirectHandler())
     req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             return int(resp.status), resp.read()
     except urllib.error.HTTPError as exc:
         body = b""
@@ -174,12 +270,15 @@ def _http_request(
             body = exc.read(512)
         except OSError:
             body = b""
-        snippet = body.decode("utf-8", errors="ignore").strip()
+        raw_snippet = body.decode("utf-8", errors="ignore")
+        snippet = " ".join(_HTML_TAG_RE.sub(" ", raw_snippet).split())
         detail = f"HTTP {exc.code} {exc.reason}"
         if snippet:
-            detail = f"{detail}: {snippet[:180]}"
+            detail = f"{detail}: {snippet[:120]}"
         raise BackupTargetError(detail) from exc
     except urllib.error.URLError as exc:
+        if isinstance(exc.reason, BackupTargetError):
+            raise exc.reason from exc
         raise BackupTargetError(f"Verbindungsfehler: {exc.reason}") from exc
     except TimeoutError as exc:
         raise BackupTargetError("Zeitüberschreitung bei der Verbindung.") from exc

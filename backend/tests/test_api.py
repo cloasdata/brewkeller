@@ -1065,7 +1065,7 @@ async def test_braumeister_and_braugeselle_rbac_permissions() -> None:
         geselle_cal = (await auth_client.get("/api/calendar", headers=geselle_hdr)).json()
         assert all(item["kind"] not in ("order_due", "order_reminder") for item in geselle_cal["timeline"])
 
-        # Own password change works for Braugeselle
+        # Own password change works for Braugeselle and rotates the session token
         pw_res = await auth_client.post(
             "/api/auth/change-password",
             headers=geselle_hdr,
@@ -1075,6 +1075,8 @@ async def test_braumeister_and_braugeselle_rbac_permissions() -> None:
             },
         )
         assert pw_res.status_code == 200
+        assert (await auth_client.get("/api/dashboard", headers=geselle_hdr)).status_code == 401
+        geselle_hdr = {"Authorization": f"Bearer {pw_res.json()['access_token']}"}
 
         # 5. Forbidden for Braugeselle: CRM, MCP, JSON export, OpenBreweryDB, user admin & all DB writes
         assert (await auth_client.get("/api/crm/customers", headers=geselle_hdr)).status_code == 403

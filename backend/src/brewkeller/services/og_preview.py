@@ -53,20 +53,36 @@ def _truncate(text: str, max_len: int = 160) -> str:
     return clean[: max_len - 1].rstrip(" ,.;:-") + "…"
 
 
+_VALID_HOST_RE = re.compile(r"^[A-Za-z0-9.\-:\[\]]{1,253}$")
+
+
 def resolve_public_origin(request: Any) -> str:
-    """Resolve the absolute public origin (scheme://host) for Open Graph URLs."""
+    """Resolve a sanitized absolute public origin (scheme://host) for Open Graph URLs."""
     configured = (settings.public_base_url or "").strip().rstrip("/")
     if configured:
         return configured
 
-    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
-    if not proto:
-        proto = getattr(request.url, "scheme", None) or "http"
-    host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    if proto not in ("http", "https"):
+        raw_scheme = str(getattr(request.url, "scheme", None) or "http").lower()
+        proto = raw_scheme if raw_scheme in ("http", "https") else "http"
+
+    def _sanitize_host(candidate: str) -> str:
+        c = (candidate or "").split(",")[0].strip()
+        if not c or "@" in c or "/" in c or "\\" in c or not _VALID_HOST_RE.match(c):
+            return ""
+        allowed = [h.strip().lower() for h in settings.allowed_hosts if h.strip()]
+        if allowed and "*" not in allowed:
+            host_only = c.split(":", 1)[0].lower() if not c.startswith("[") else c.split("]", 1)[0].lstrip("[").lower()
+            if host_only not in allowed:
+                return ""
+        return c
+
+    host = _sanitize_host(request.headers.get("x-forwarded-host", ""))
     if not host:
-        host = request.headers.get("host", "").strip()
+        host = _sanitize_host(request.headers.get("host", ""))
     if not host:
-        host = getattr(request.url, "netloc", None) or "localhost:8000"
+        host = _sanitize_host(str(getattr(request.url, "netloc", None) or "")) or "localhost:8000"
     return f"{proto}://{host}".rstrip("/")
 
 

@@ -3,9 +3,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from brewkeller.schemas.calculations import BrewCalculationsSchema
+from brewkeller.schemas.validators import validate_image_url
 
 OgMode = Literal["target_og", "free_grain"]
 IbuMode = Literal["target_ibu", "grams"]
@@ -200,6 +201,11 @@ class RecipeUpdate(BaseModel):
     version: str | None = None
     is_locked: bool | None = None
     label_image_url: str | None = None
+
+    @field_validator("label_image_url")
+    @classmethod
+    def _check_label_image_url(cls, value: str | None) -> str | None:
+        return validate_image_url(value)
     description: str | None = None
     notes: str | None = None
     equipment_id: int | None = None

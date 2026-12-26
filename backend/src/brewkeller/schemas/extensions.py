@@ -244,7 +244,7 @@ class TastingEntryInput(BaseModel):
     overall_score: int = Field(default=7, ge=1, le=10)
     aroma_notes: str = Field(default="", max_length=300)
     off_flavors: str = Field(default="", max_length=300)
-    notes: str = ""
+    notes: str = Field(default="", max_length=2000)
 
 
 class TastingEntryRead(TastingEntryInput):
@@ -323,7 +323,7 @@ class PublicTastingSubmitInput(BaseModel):
     overall_score: int = Field(default=8, ge=1, le=10)
     aroma_notes: str = Field(default="", max_length=300)
     off_flavors: str = Field(default="", max_length=300)
-    notes: str = ""
+    notes: str = Field(default="", max_length=2000)
 
 
 class PublicBeerVerifyInput(BaseModel):
@@ -339,6 +339,6 @@ class PublicBeerRatingInput(BaseModel):
     mouthfeel_score: int = Field(default=4, ge=1, le=5)
     overall_score: int = Field(default=8, ge=1, le=10)
     aroma_notes: str = Field(default="", max_length=300)
-    notes: str = ""
+    notes: str = Field(default="", max_length=2000)
     qr_key: str = Field(default="", max_length=64)
     challenge_answer: str = Field(default="", max_length=120)

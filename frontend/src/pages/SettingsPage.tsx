@@ -328,10 +328,10 @@ export function SettingsPage() {
   };
 
   const handleResetUserPassword = async (userId: number) => {
-    if (resetPwValue.length < 6) {
+    if (resetPwValue.length < 10) {
       setUserFeedback({
         ok: false,
-        msg: tr("Passwort muss mindestens 6 Zeichen lang sein.", "Password must be at least 6 characters."),
+        msg: tr("Passwort muss mindestens 10 Zeichen lang sein.", "Password must be at least 10 characters."),
       });
       return;
     }
@@ -1167,7 +1167,7 @@ export function SettingsPage() {
                       <Field label={tr("Neues Passwort", "New Password")}>
                         <Input
                           required
-                          minLength={6}
+                          minLength={10}
                           type="password"
                           value={pwForm.new_password}
                           onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
@@ -1176,7 +1176,7 @@ export function SettingsPage() {
                       <Field label={tr("Bestätigen", "Confirm")}>
                         <Input
                           required
-                          minLength={6}
+                          minLength={10}
                           type="password"
                           value={pwForm.confirm}
                           onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })}
@@ -1425,9 +1425,9 @@ export function SettingsPage() {
                         <Field label={tr("Start-Passwort *", "Initial Password *")}>
                           <Input
                             required
-                            minLength={6}
+                            minLength={10}
                             type="password"
-                            placeholder={tr("Mind. 6 Zeichen", "Min. 6 chars")}
+                            placeholder={tr("Mind. 10 Zeichen", "Min. 10 chars")}
                             value={newUserForm.password}
                             onChange={(e) =>
                               setNewUserForm({ ...newUserForm, password: e.target.value })
@@ -1511,7 +1511,7 @@ export function SettingsPage() {
                                       <>
                                         <Input
                                           type="password"
-                                          minLength={6}
+                                          minLength={10}
                                           placeholder={tr("Neues Passwort…", "New password…")}
                                           value={resetPwValue}
                                           onChange={(e) => setResetPwValue(e.target.value)}

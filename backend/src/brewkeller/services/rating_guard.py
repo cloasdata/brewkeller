@@ -16,9 +16,13 @@ if TYPE_CHECKING:
 
 LOT_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_FAILED_ATTEMPTS = 5
+MAX_FAILED_PER_TOKEN = 30
 LOCKOUT_SECONDS = 30 * 60
 MAX_RATINGS_PER_WINDOW = 3
 RATING_WINDOW_SECONDS = 60 * 60
+MAX_TASTING_SUBMISSIONS_PER_IP = 15
+MAX_TASTING_SUBMISSIONS_PER_TOKEN = 200
+MAX_TRACKED_KEYS = 4096
 
 
 def generate_lot_code(brew_number: int) -> str:
@@ -148,8 +152,10 @@ def verify_bottle_challenge(
     if ctype == "custom" and (brew.rating_challenge_answer or "").strip():
         return _norm_code(answer) == _norm_code(brew.rating_challenge_answer), "custom"
 
-    expected_lot = (brew.bottle_lot_code or "").strip() or f"BK-{brew.brew_number:02d}"
-    return _norm_code(answer) == _norm_code(expected_lot), "lot"
+    expected_lot = (brew.bottle_lot_code or "").strip()
+    if not expected_lot:
+        return False, "lot"
+    return hmac.compare_digest(_norm_code(answer), _norm_code(expected_lot)), "lot"
 
 
 @dataclass
@@ -158,33 +164,49 @@ class AttemptStatus:
     attempts_remaining: int
 
 
+def _evict_bounded(store: dict[Any, Any], max_size: int = MAX_TRACKED_KEYS) -> None:
+    while len(store) >= max_size:
+        store.pop(next(iter(store)))
+
+
 class RatingRateLimiter:
-    """In-memory per-(IP, public_token) failed-attempt lockout & rating rate limiter."""
+    """Bounded in-memory per-(IP, public_token) & global per-token failed-attempt lockout & rating limiter."""
 
     def __init__(
         self,
         max_failed: int = MAX_FAILED_ATTEMPTS,
+        max_failed_per_token: int = MAX_FAILED_PER_TOKEN,
         lockout_seconds: int = LOCKOUT_SECONDS,
         max_ratings: int = MAX_RATINGS_PER_WINDOW,
         rating_window_seconds: int = RATING_WINDOW_SECONDS,
     ) -> None:
         self.max_failed = max_failed
+        self.max_failed_per_token = max_failed_per_token
         self.lockout_seconds = lockout_seconds
         self.max_ratings = max_ratings
         self.rating_window_seconds = rating_window_seconds
         self._failures: dict[tuple[str, str], deque[float]] = {}
         self._locked_until: dict[tuple[str, str], float] = {}
+        self._token_failures: dict[str, deque[float]] = {}
+        self._token_locked_until: dict[str, float] = {}
         self._ratings: dict[tuple[str, str], deque[float]] = {}
 
     def reset(self) -> None:
         self._failures.clear()
         self._locked_until.clear()
+        self._token_failures.clear()
+        self._token_locked_until.clear()
         self._ratings.clear()
 
     def _prune(self, key: tuple[str, str], now: float) -> None:
+        _, public_token = key
         if key in self._locked_until and self._locked_until[key] <= now:
             del self._locked_until[key]
             self._failures.pop(key, None)
+        if public_token in self._token_locked_until and self._token_locked_until[public_token] <= now:
+            del self._token_locked_until[public_token]
+            self._token_failures.pop(public_token, None)
+
         q = self._failures.get(key)
         if q is not None:
             cutoff = now - self.lockout_seconds
@@ -192,6 +214,15 @@ class RatingRateLimiter:
                 q.popleft()
             if not q:
                 self._failures.pop(key, None)
+
+        tq = self._token_failures.get(public_token)
+        if tq is not None:
+            cutoff = now - self.lockout_seconds
+            while tq and tq[0] < cutoff:
+                tq.popleft()
+            if not tq:
+                self._token_failures.pop(public_token, None)
+
         rq = self._ratings.get(key)
         if rq is not None:
             rcut = now - self.rating_window_seconds
@@ -204,7 +235,10 @@ class RatingRateLimiter:
         now = time.monotonic()
         key = (client_ip, public_token)
         self._prune(key, now)
-        until = self._locked_until.get(key, 0.0)
+        until = max(
+            self._locked_until.get(key, 0.0),
+            self._token_locked_until.get(public_token, 0.0),
+        )
         if until > now:
             return AttemptStatus(locked_seconds=int(until - now) + 1, attempts_remaining=0)
         failed = len(self._failures.get(key, ()))
@@ -217,8 +251,20 @@ class RatingRateLimiter:
         now = time.monotonic()
         key = (client_ip, public_token)
         self._prune(key, now)
+
+        _evict_bounded(self._failures)
+        _evict_bounded(self._locked_until)
+        _evict_bounded(self._token_failures)
+        _evict_bounded(self._token_locked_until)
+
         q = self._failures.setdefault(key, deque())
         q.append(now)
+        tq = self._token_failures.setdefault(public_token, deque())
+        tq.append(now)
+
+        if len(tq) >= self.max_failed_per_token:
+            self._token_locked_until[public_token] = now + self.lockout_seconds
+            return AttemptStatus(locked_seconds=self.lockout_seconds, attempts_remaining=0)
         if len(q) >= self.max_failed:
             self._locked_until[key] = now + self.lockout_seconds
             return AttemptStatus(locked_seconds=self.lockout_seconds, attempts_remaining=0)
@@ -244,19 +290,62 @@ class RatingRateLimiter:
         key = (client_ip, public_token)
         self._failures.pop(key, None)
         self._locked_until.pop(key, None)
+        _evict_bounded(self._ratings)
         self._ratings.setdefault(key, deque()).append(now)
 
 
+class TastingSubmissionLimiter:
+    """Bounded in-memory rate limiter for public tasting submission endpoints."""
+
+    def __init__(
+        self,
+        max_per_ip: int = MAX_TASTING_SUBMISSIONS_PER_IP,
+        max_per_token: int = MAX_TASTING_SUBMISSIONS_PER_TOKEN,
+        window_seconds: int = RATING_WINDOW_SECONDS,
+    ) -> None:
+        self.max_per_ip = max_per_ip
+        self.max_per_token = max_per_token
+        self.window_seconds = window_seconds
+        self._by_ip: dict[tuple[str, str], deque[float]] = {}
+        self._by_token: dict[str, deque[float]] = {}
+
+    def reset(self) -> None:
+        self._by_ip.clear()
+        self._by_token.clear()
+
+    def _prune(self, store: dict[Any, deque[float]], key: Any, now: float) -> deque[float] | None:
+        q = store.get(key)
+        if q is None:
+            return None
+        cutoff = now - self.window_seconds
+        while q and q[0] < cutoff:
+            q.popleft()
+        if not q:
+            store.pop(key, None)
+            return None
+        return q
+
+    def check_and_record(self, client_ip: str, public_token: str) -> bool:
+        now = time.monotonic()
+        ip_key = (client_ip, public_token)
+        ip_q = self._prune(self._by_ip, ip_key, now)
+        tok_q = self._prune(self._by_token, public_token, now)
+        if ip_q is not None and len(ip_q) >= self.max_per_ip:
+            return False
+        if tok_q is not None and len(tok_q) >= self.max_per_token:
+            return False
+        _evict_bounded(self._by_ip)
+        _evict_bounded(self._by_token)
+        self._by_ip.setdefault(ip_key, deque()).append(now)
+        self._by_token.setdefault(public_token, deque()).append(now)
+        return True
+
+
 def extract_client_ip(request: Any) -> str:
-    """Extract client IP cleanly behind Caddy / reverse proxies or direct connections."""
-    xff = request.headers.get("x-forwarded-for", "")
-    if xff:
-        first = xff.split(",")[0].strip()
-        if first:
-            return first
-    xri = request.headers.get("x-real-ip", "").strip()
-    if xri:
-        return xri
+    """Extract peer client IP from ASGI scope (relying on uvicorn --proxy-headers for trusted proxies).
+
+    Never blindly trusts spoofable X-Forwarded-For / X-Real-IP headers from direct clients.
+    """
     client = getattr(request, "client", None)
     if client and getattr(client, "host", None):
         return str(client.host)
@@ -264,3 +353,4 @@ def extract_client_ip(request: Any) -> str:
 
 
 rating_limiter = RatingRateLimiter()
+tasting_limiter = TastingSubmissionLimiter()

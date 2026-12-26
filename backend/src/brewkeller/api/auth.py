@@ -1,3 +1,5 @@
+import asyncio
+import hmac
 from typing import Any, ClassVar
 
 from litestar import Controller, Request, delete, get, patch, post
@@ -7,6 +9,7 @@ from litestar.exceptions import (
     NotAuthorizedException,
     NotFoundException,
     PermissionDeniedException,
+    TooManyRequestsException,
 )
 from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_409_CONFLICT
 from sqlalchemy import func, select
@@ -29,8 +32,13 @@ from brewkeller.security import (
     create_access_token,
     decode_access_token,
     hash_password,
+    login_limiter,
+    verify_dummy_password,
     verify_password,
 )
+from brewkeller.services.rating_guard import extract_client_ip
+
+_setup_lock = asyncio.Lock()
 
 
 def _extract_bearer_token(request: Request[Any, Any, Any]) -> str | None:
@@ -38,6 +46,10 @@ def _extract_bearer_token(request: Request[Any, Any, Any]) -> str | None:
     if header.lower().startswith("bearer "):
         return header[7:].strip()
     return None
+
+
+def _request_secret_key(request: Request[Any, Any, Any]) -> str | None:
+    return getattr(request.app.state, "secret_key", None)
 
 
 class AuthController(Controller):
@@ -59,15 +71,16 @@ class AuthController(Controller):
         authenticated = not auth_enabled
         token = _extract_bearer_token(request)
         if token:
-            payload = decode_access_token(token)
+            payload = decode_access_token(token, secret_key=_request_secret_key(request))
             if payload and payload.get("sub"):
                 try:
                     uid = int(payload["sub"])
+                    tok_ver = int(payload.get("ver", 1))
                     user = await session.get(User, uid)
-                    if user is not None:
+                    if user is not None and int(user.token_version) == tok_ver:
                         user_read = UserRead.model_validate(user)
                         authenticated = True
-                except ValueError:
+                except (ValueError, TypeError):
                     pass
 
         return AuthStatusResponse(
@@ -76,60 +89,95 @@ class AuthController(Controller):
             authenticated=authenticated,
             user=user_read,
             public_base_url=settings.public_base_url,
+            setup_token_required=bool((settings.setup_token or "").strip()),
         )
 
     @post("/setup", status_code=HTTP_201_CREATED)
     async def setup(
         self,
+        request: Request[Any, Any, Any],
         session: AsyncSession,
         data: AuthSetupRequest,
     ) -> AuthTokenResponse:
-        user_count = int((await session.execute(select(func.count(User.id)))).scalar_one() or 0)
-        if user_count > 0:
-            raise ClientException(
-                detail="Ein Admin-Konto wurde bereits eingerichtet. Bitte normal anmelden.",
-                status_code=HTTP_409_CONFLICT,
+        required_setup_token = (settings.setup_token or "").strip()
+        if required_setup_token:
+            provided = (data.setup_token or "").strip() or request.headers.get("x-setup-token", "").strip()
+            if not provided or not hmac.compare_digest(provided, required_setup_token):
+                raise PermissionDeniedException(
+                    detail="Ungültiger oder fehlender Setup-Token für die Ersteinrichtung."
+                )
+
+        async with _setup_lock:
+            user_count = int((await session.execute(select(func.count(User.id)))).scalar_one() or 0)
+            if user_count > 0:
+                raise ClientException(
+                    detail="Ein Admin-Konto wurde bereits eingerichtet. Bitte normal anmelden.",
+                    status_code=HTTP_409_CONFLICT,
+                )
+
+            username = data.username.strip().lower()
+            user = User(
+                username=username,
+                display_name=data.display_name.strip() or username,
+                password_hash=hash_password(data.password),
+                is_admin=True,
+                role="braumeister",
+                token_version=1,
             )
+            session.add(user)
+            await session.flush()
 
-        username = data.username.strip().lower()
-        user = User(
-            username=username,
-            display_name=data.display_name.strip() or username,
-            password_hash=hash_password(data.password),
-            is_admin=True,
-            role="braumeister",
-        )
-        session.add(user)
-        await session.flush()
+            if data.load_demo_data:
+                await seed_demo_data_if_empty(session)
 
-        if data.load_demo_data:
-            await seed_demo_data_if_empty(session)
-
-        await session.refresh(user)
-        token = create_access_token(
-            user_id=user.id, username=user.username, is_admin=user.is_admin, role=user.role
-        )
-        return AuthTokenResponse(access_token=token, user=UserRead.model_validate(user))
+            await session.refresh(user)
+            token = create_access_token(
+                user_id=user.id,
+                username=user.username,
+                is_admin=user.is_admin,
+                role=user.role,
+                secret_key=_request_secret_key(request),
+                token_version=user.token_version,
+            )
+            return AuthTokenResponse(access_token=token, user=UserRead.model_validate(user))
 
     @post("/login", status_code=HTTP_200_OK)
     async def login(
         self,
+        request: Request[Any, Any, Any],
         session: AsyncSession,
         data: AuthLoginRequest,
     ) -> AuthTokenResponse:
         username = data.username.strip().lower()
+        client_ip = extract_client_ip(request)
+        retry_after = login_limiter.check_retry_after(client_ip, username)
+        if retry_after > 0:
+            raise TooManyRequestsException(
+                detail="Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
         user = (
             await session.execute(select(User).where(User.username == username))
         ).scalar_one_or_none()
-        if user is None or not verify_password(data.password, user.password_hash):
+        if user is None:
+            verify_dummy_password(data.password)
+            login_limiter.record_failure(client_ip, username)
             raise NotAuthorizedException(detail="Benutzername oder Passwort ungültig.")
 
+        if not verify_password(data.password, user.password_hash):
+            login_limiter.record_failure(client_ip, username)
+            raise NotAuthorizedException(detail="Benutzername oder Passwort ungültig.")
+
+        login_limiter.clear_account(client_ip, username)
         effective_role = "braumeister" if (user.role == "braumeister" or user.is_admin) else "braugeselle"
         token = create_access_token(
             user_id=user.id,
             username=user.username,
             is_admin=(effective_role == "braumeister"),
             role=effective_role,
+            secret_key=_request_secret_key(request),
+            token_version=user.token_version,
         )
         return AuthTokenResponse(access_token=token, user=UserRead.model_validate(user))
 
@@ -141,19 +189,40 @@ class AuthController(Controller):
         data: ChangePasswordRequest,
     ) -> dict[str, str]:
         token = _extract_bearer_token(request)
-        payload = decode_access_token(token) if token else None
+        payload = decode_access_token(token, secret_key=_request_secret_key(request)) if token else None
         if not payload or not payload.get("sub"):
             raise NotAuthorizedException(detail="Anmeldung erforderlich.")
 
-        user = await session.get(User, int(payload["sub"]))
-        if user is None:
-            raise NotAuthorizedException(detail="Benutzer nicht gefunden.")
+        try:
+            uid = int(payload["sub"])
+            tok_ver = int(payload.get("ver", 1))
+        except (ValueError, TypeError) as exc:
+            raise NotAuthorizedException(detail="Ungültiges Sitzungstoken.") from exc
+
+        user = await session.get(User, uid)
+        if user is None or int(user.token_version) != tok_ver:
+            raise NotAuthorizedException(detail="Sitzung abgelaufen. Bitte erneut anmelden.")
         if not verify_password(data.current_password, user.password_hash):
             raise ClientException(detail="Aktuelles Passwort ist nicht korrekt.")
 
         user.password_hash = hash_password(data.new_password)
+        user.token_version = int(user.token_version) + 1
         await session.flush()
-        return {"status": "ok", "message": "Passwort erfolgreich geändert."}
+
+        effective_role = "braumeister" if (user.role == "braumeister" or user.is_admin) else "braugeselle"
+        new_token = create_access_token(
+            user_id=user.id,
+            username=user.username,
+            is_admin=(effective_role == "braumeister"),
+            role=effective_role,
+            secret_key=_request_secret_key(request),
+            token_version=user.token_version,
+        )
+        return {
+            "status": "ok",
+            "message": "Passwort erfolgreich geändert.",
+            "access_token": new_token,
+        }
 
     @staticmethod
     def _ensure_braumeister(request: Request[Any, Any, Any]) -> None:
@@ -232,12 +301,14 @@ class AuthController(Controller):
                     )
             user.role = data.role
             user.is_admin = data.role == "braumeister"
+            user.token_version = int(user.token_version) + 1
 
         if data.display_name is not None:
             user.display_name = data.display_name.strip() or user.username
 
         if data.password is not None:
             user.password_hash = hash_password(data.password)
+            user.token_version = int(user.token_version) + 1
 
         await session.flush()
         await session.refresh(user)

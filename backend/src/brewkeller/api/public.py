@@ -31,9 +31,11 @@ from brewkeller.services.og_preview import decode_raster_data_url, load_fallback
 from brewkeller.services.profile_syntax import extract_profile_attributes, strip_profile_syntax
 from brewkeller.services.rating_guard import (
     build_challenge_prompt,
+    effective_challenge_type,
     extract_client_ip,
     is_valid_qr_key,
     rating_limiter,
+    tasting_limiter,
     verify_bottle_challenge,
 )
 
@@ -104,6 +106,10 @@ class PublicController(Controller):
                     continue
                 calc = compute_calculations(b)
                 abv = calc.actual_abv_pct if calc.actual_abv_pct is not None else calc.expected_abv_pct
+                hide_bottled = (
+                    (b.rating_verification_mode or "").strip().lower() == "label_or_qr"
+                    and effective_challenge_type(b) == "bottled_date"
+                )
                 item = PublicLandingBrewItem(
                     public_token=b.public_token,
                     brew_number=b.brew_number,
@@ -116,7 +122,7 @@ class PublicController(Controller):
                     color_ebc_min=calc.color_ebc_min,
                     color_ebc_max=calc.color_ebc_max,
                     brewed_at=b.brewed_at,
-                    bottled_at=b.bottled_at,
+                    bottled_at=None if hide_bottled else b.bottled_at,
                 )
                 if is_ready and len(ready_brews) < 12:
                     ready_brews.append(item)
@@ -287,6 +293,14 @@ class PublicController(Controller):
         is_closed = (brew.rating_verification_mode or "").strip().lower() == "closed"
         unlocked_by_qr = False if is_closed else is_valid_qr_key(brew, qr)
 
+        is_label_challenge = (brew.rating_verification_mode or "label_or_qr").strip().lower() == "label_or_qr"
+        exposed_bottled_at = (
+            None if (is_label_challenge and eff_type == "bottled_date") else brew.bottled_at
+        )
+        exposed_best_before = (
+            None if (is_label_challenge and eff_type == "best_before") else brew.best_before_date
+        )
+
         return PublicBeerProfileRead(
             public_token=brew.public_token,
             brew_number=brew.brew_number,
@@ -299,10 +313,10 @@ class PublicController(Controller):
             brewery_location=brewery.location if brewery else "",
             brewery_logo_url=brewery.logo_data_url if brewery else "",
             brewed_at=brew.brewed_at,
-            bottled_at=brew.bottled_at,
+            bottled_at=exposed_bottled_at,
             planned_bottling_date=planned_bottling_date,
             planned_ready_date=planned_ready_date,
-            best_before_date=brew.best_before_date,
+            best_before_date=exposed_best_before,
             og_plato=og,
             abv_pct=abv,
             kcal_per_100ml=calc.expected_kcal_per_100ml,
@@ -543,6 +557,7 @@ class PublicController(Controller):
     @post("/tastings/{public_token:str}/entries", status_code=HTTP_201_CREATED)
     async def submit_public_tasting_entry(
         self,
+        request: Request[Any, Any, Any],
         session: AsyncSession,
         public_token: str,
         data: PublicTastingSubmitInput,
@@ -556,6 +571,12 @@ class PublicController(Controller):
             raise NotFoundException(detail="Öffentliche Verkostung nicht gefunden.")
         if not ts.allow_public_submissions:
             raise ClientException(detail="Diese Verkostung nimmt aktuell keine neuen Bewertungen an.")
+
+        client_ip = extract_client_ip(request)
+        if not tasting_limiter.check_and_record(client_ip, public_token):
+            raise TooManyRequestsException(
+                detail="Zu viele Bewertungen in kurzer Zeit. Bitte später erneut versuchen."
+            )
 
         code = data.sample_code.strip() or "Probe A"
         # If the sample code is already linked to a brew/beer, copy it automatically (for reveal)

@@ -21,7 +21,7 @@ class UserRead(BaseModel):
 
 class UserCreateRequest(BaseModel):
     username: str = Field(min_length=2, max_length=64)
-    password: str = Field(min_length=6, max_length=128)
+    password: str = Field(min_length=10, max_length=128)
     display_name: str = Field(default="", max_length=120)
     role: UserRole = "braugeselle"
 
@@ -29,14 +29,15 @@ class UserCreateRequest(BaseModel):
 class UserUpdateRequest(BaseModel):
     display_name: str | None = Field(default=None, max_length=120)
     role: UserRole | None = None
-    password: str | None = Field(default=None, min_length=6, max_length=128)
+    password: str | None = Field(default=None, min_length=10, max_length=128)
 
 
 class AuthSetupRequest(BaseModel):
     username: str = Field(min_length=2, max_length=64)
-    password: str = Field(min_length=6, max_length=128)
+    password: str = Field(min_length=10, max_length=128)
     display_name: str = Field(default="Braumeister", max_length=120)
     load_demo_data: bool = True
+    setup_token: str = Field(default="", max_length=256)
 
 
 class AuthLoginRequest(BaseModel):
@@ -46,7 +47,7 @@ class AuthLoginRequest(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
-    new_password: str = Field(min_length=6, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
 
 
 class AuthTokenResponse(BaseModel):
@@ -61,3 +62,4 @@ class AuthStatusResponse(BaseModel):
     authenticated: bool
     user: UserRead | None = None
     public_base_url: str = ""
+    setup_token_required: bool = False

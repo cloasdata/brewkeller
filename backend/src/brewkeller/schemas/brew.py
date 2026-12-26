@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from brewkeller.schemas.calculations import BrewCalculationsSchema
 from brewkeller.schemas.recipe import (
@@ -25,6 +25,7 @@ from brewkeller.schemas.recipe import (
     YeastItemInput,
     YeastItemRead,
 )
+from brewkeller.schemas.validators import validate_image_url
 
 BrewStatus = Literal["geplant", "brautag", "gaerung", "reifung", "abgefuellt", "verbraucht"]
 ReadingType = Literal["plato", "brix", "sg"]
@@ -86,6 +87,11 @@ class BrewUpdate(BaseModel):
     style: str | None = None
     label_image_url: str | None = None
     is_public_profile: bool | None = None
+
+    @field_validator("label_image_url")
+    @classmethod
+    def _check_label_image_url(cls, value: str | None) -> str | None:
+        return validate_image_url(value)
     rating_verification_mode: RatingVerificationMode | None = None
     rating_challenge_type: RatingChallengeType | None = None
     bottle_lot_code: str | None = Field(default=None, max_length=32)

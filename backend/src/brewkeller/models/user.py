@@ -18,3 +18,5 @@ class User(TimestampMixin, Base):
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # Role: braumeister (full read/write admin) | braugeselle (read-only apprentice)
     role: Mapped[str] = mapped_column(String(24), nullable=False, default="braumeister")
+    # Monotonic version incremented on password change / role change to revoke prior JWTs
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)

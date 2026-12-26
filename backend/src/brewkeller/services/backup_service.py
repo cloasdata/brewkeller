@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import gzip
+import io
 import json
+import urllib.parse
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -45,8 +47,55 @@ from brewkeller.services.backup_targets import (
 BACKUP_FORMAT_ID = "brewkeller-backup"
 BACKUP_FORMAT_VERSION = 1
 EXCLUDED_BACKUP_TABLES = frozenset({"backup_config", "backup_runs"})
+MAX_BACKUP_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB compressed upload cap
+MAX_BACKUP_DECOMPRESSED_BYTES = 100 * 1024 * 1024  # 100 MB decompressed JSON cap (gzip-bomb guard)
 
 _backup_run_lock = asyncio.Lock()
+
+
+def _same_origin(url_a: str, url_b: str) -> bool:
+    """Return True if two HTTP(S) URLs share identical scheme, hostname, and effective port."""
+    pa = urllib.parse.urlsplit((url_a or "").strip())
+    pb = urllib.parse.urlsplit((url_b or "").strip())
+    if not pa.scheme or not pa.hostname or not pb.scheme or not pb.hostname:
+        return False
+    sa = pa.scheme.lower()
+    sb = pb.scheme.lower()
+    if sa != sb:
+        return False
+    default_port = 443 if sa == "https" else 80
+    return (pa.hostname.lower(), pa.port or default_port) == (
+        pb.hostname.lower(),
+        pb.port or default_port,
+    )
+
+
+def _decompress_bounded(raw_bytes: bytes) -> bytes:
+    """Safely read raw or gzipped backup bytes with strict size caps against gzip bombs."""
+    if len(raw_bytes) > MAX_BACKUP_UPLOAD_BYTES:
+        raise ValueError(
+            f"Backup-Datei ist zu groß (maximal {MAX_BACKUP_UPLOAD_BYTES // (1024 * 1024)} MB erlaubt)."
+        )
+    if raw_bytes[:2] != b"\x1f\x8b":
+        if len(raw_bytes) > MAX_BACKUP_DECOMPRESSED_BYTES:
+            raise ValueError("Backup-Datei überschreitet die maximal zulässige Größe.")
+        return raw_bytes
+
+    chunks: list[bytes] = []
+    total = 0
+    with gzip.GzipFile(fileobj=io.BytesIO(raw_bytes)) as gz:
+        while True:
+            chunk = gz.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_BACKUP_DECOMPRESSED_BYTES:
+                raise ValueError(
+                    "Entpackte Backup-Datei überschreitet die maximal zulässige Größe "
+                    f"({MAX_BACKUP_DECOMPRESSED_BYTES // (1024 * 1024)} MB)."
+                )
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 # ---------------------------------------------------------------------------
@@ -64,7 +113,7 @@ async def get_or_create_backup_config(session: AsyncSession) -> BackupConfig:
             schedule_weekday=6,
             retention_count=14,
             local_enabled=True,
-            local_path="./backups",
+            local_path=(settings.backup_base_dir or "").strip() or "./backups",
             webdav_enabled=False,
             s3_enabled=False,
             s3_region="auto",
@@ -309,13 +358,10 @@ async def restore_snapshot_bytes(
         raise ValueError("Die hochgeladene Backup-Datei ist leer.")
 
     try:
-        if raw_bytes[:2] == b"\x1f\x8b":
-            decoded_bytes = gzip.decompress(raw_bytes)
-        else:
-            decoded_bytes = raw_bytes
+        decoded_bytes = _decompress_bounded(raw_bytes)
         payload = json.loads(decoded_bytes.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"Backup-Datei konnte nicht gelesen werden: {exc}") from exc
+        raise ValueError("Backup-Datei konnte nicht gelesen werden (ungültiges JSON/GZIP-Archiv).") from exc
 
     if (
         not isinstance(payload, dict)
@@ -426,11 +472,18 @@ def _build_webdav_cfg(
         if override and override.webdav_username is not None
         else cfg.webdav_username
     )
-    password = (
-        override.webdav_password
-        if override and override.webdav_password
-        else decrypt_secret(cfg.webdav_password_enc)
+    url_changed = (
+        override is not None
+        and override.webdav_url is not None
+        and not _same_origin(override.webdav_url, cfg.webdav_url)
     )
+    if override and override.webdav_password:
+        password = override.webdav_password
+    elif url_changed:
+        # Never forward stored WebDAV Basic-Auth credentials to a different host/origin!
+        password = ""
+    else:
+        password = decrypt_secret(cfg.webdav_password_enc)
     remote_path = (
         override.webdav_remote_path
         if override and override.webdav_remote_path is not None
@@ -458,11 +511,18 @@ def _build_s3_cfg(cfg: BackupConfig, override: BackupTestRequest | None = None) 
         if override and override.s3_access_key_id is not None
         else cfg.s3_access_key_id
     )
-    secret_key = (
-        override.s3_secret_access_key
-        if override and override.s3_secret_access_key
-        else decrypt_secret(cfg.s3_secret_access_key_enc)
+    endpoint_changed = (
+        override is not None
+        and override.s3_endpoint_url is not None
+        and not _same_origin(override.s3_endpoint_url, cfg.s3_endpoint_url)
     )
+    if override and override.s3_secret_access_key:
+        secret_key = override.s3_secret_access_key
+    elif endpoint_changed:
+        # Never sign requests to a different S3 endpoint using stored credentials
+        secret_key = ""
+    else:
+        secret_key = decrypt_secret(cfg.s3_secret_access_key_enc)
     path_style = (
         override.s3_path_style
         if override and override.s3_path_style is not None

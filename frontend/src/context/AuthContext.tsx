@@ -16,6 +16,7 @@ interface AuthContextValue {
     password: string;
     display_name: string;
     load_demo_data: boolean;
+    setup_token?: string;
   }) => Promise<void>;
   logout: () => void;
   refreshStatus: () => Promise<void>;
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     password: string;
     display_name: string;
     load_demo_data: boolean;
+    setup_token?: string;
   }) => {
     const res = await apiRequest<AuthTokenResponse>("/api/auth/setup", {
       method: "POST",

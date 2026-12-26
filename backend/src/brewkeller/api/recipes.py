@@ -1,3 +1,4 @@
+import logging
 from typing import Any, ClassVar
 
 from litestar import Controller, delete, get, patch, post
@@ -16,6 +17,8 @@ from brewkeller.schemas import (
     RecipeUpdate,
 )
 from brewkeller.services import brew_service, recipe_service
+
+logger = logging.getLogger(__name__)
 
 
 class RecipesController(Controller):
@@ -73,6 +76,11 @@ class RecipesController(Controller):
         recipe = await session.get(Recipe, recipe_id)
         if recipe is None:
             raise NotFoundException(detail="Rezept nicht gefunden.")
+        if recipe.is_locked:
+            raise ClientException(
+                detail="Dieses Rezept ist gesperrt. Bitte zuerst entsperren, um es zu löschen.",
+                status_code=HTTP_423_LOCKED,
+            )
         await session.delete(recipe)
         await session.flush()
 
@@ -109,5 +117,8 @@ class RecipesController(Controller):
         try:
             recipe = await recipe_service.import_recipe_dict(session, data)
         except (ValueError, TypeError, KeyError) as exc:
-            raise ClientException(detail=f"Import fehlgeschlagen: {exc}") from exc
+            logger.warning("Recipe import failed: %s", exc)
+            raise ClientException(
+                detail="Import fehlgeschlagen: Ungültiges Rezeptformat oder fehlende Pflichtfelder."
+            ) from exc
         return recipe_service.to_recipe_detail(recipe)

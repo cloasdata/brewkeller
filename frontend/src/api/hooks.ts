@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, apiRequest, getAuthToken } from "./client";
+import { ApiError, apiRequest, getAuthToken, setAuthToken } from "./client";
 import type {
   AppSettings,
   BackupConfig,
@@ -470,11 +470,19 @@ export const useResetDemoData = () => {
 
 export const useChangePassword = () =>
   useMutation({
-    mutationFn: (payload: { current_password: string; new_password: string }) =>
-      apiRequest<{ status: string; message: string }>("/api/auth/change-password", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
+    mutationFn: async (payload: { current_password: string; new_password: string }) => {
+      const res = await apiRequest<{ status: string; message: string; access_token?: string }>(
+        "/api/auth/change-password",
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }
+      );
+      if (res.access_token) {
+        setAuthToken(res.access_token);
+      }
+      return res;
+    },
   });
 
 export const useUsers = (enabled = true) =>

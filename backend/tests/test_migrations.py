@@ -290,6 +290,7 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             assert user.username == "master"
             assert user.role == "braumeister"
             assert user.is_admin is True
+            assert user.token_version == 1
 
             # Verify new backup_config table exists and is usable on upgraded legacy DB
             backup_cfg = BackupConfig(local_enabled=True, local_path="./backups")

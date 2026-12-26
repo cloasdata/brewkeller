@@ -118,7 +118,10 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
         inspector,
         tables,
         "users",
-        [("role", "VARCHAR(24) NOT NULL DEFAULT 'braumeister'")],
+        [
+            ("role", "VARCHAR(24) NOT NULL DEFAULT 'braumeister'"),
+            ("token_version", "INTEGER NOT NULL DEFAULT 1"),
+        ],
     )
 
     _add_missing_columns(
