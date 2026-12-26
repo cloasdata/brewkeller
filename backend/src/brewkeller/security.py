@@ -22,6 +22,11 @@ from brewkeller.config import settings
 logger = logging.getLogger(__name__)
 
 MIN_SECRET_KEY_LENGTH = 32
+INSECURE_SECRET_KEY_MESSAGE = (
+    "BREWKELLER_SECRET_KEY is insecure. Set a random key with at least "
+    f"{MIN_SECRET_KEY_LENGTH} characters (for example: openssl rand -hex 32), "
+    "or leave it empty to generate one automatically."
+)
 KNOWN_INSECURE_SECRETS = frozenset(
     {
         "brewkeller-dev-secret-change-in-production-please",
@@ -97,11 +102,7 @@ def resolve_runtime_secret_key(
 
     if raw:
         if auth_enabled and is_insecure_secret_key(raw):
-            raise RuntimeError(
-                "BREWKELLER_SECRET_KEY is insecure (known default placeholder or shorter than "
-                f"{MIN_SECRET_KEY_LENGTH} characters). Set a strong random secret (e.g. "
-                "`openssl rand -hex 32`) or leave it unset to auto-generate a persisted key."
-            )
+            raise RuntimeError(INSECURE_SECRET_KEY_MESSAGE)
         set_active_secret_key(raw)
         return raw
 
@@ -133,8 +134,8 @@ def resolve_runtime_secret_key(
         return ephemeral
 
     raise RuntimeError(
-        "BREWKELLER_SECRET_KEY is not set and no writable data directory is available to persist "
-        "an auto-generated secret. Please set BREWKELLER_SECRET_KEY to a random string (>= 32 chars)."
+        "BREWKELLER_SECRET_KEY is unset and no writable data directory exists. "
+        f"Set BREWKELLER_SECRET_KEY to a random key with at least {MIN_SECRET_KEY_LENGTH} characters."
     )
 
 

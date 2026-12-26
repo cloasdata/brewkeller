@@ -13,7 +13,7 @@ import {
 import type { Hop, Malt, MiscIngredient, WaterProfile, Yeast } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
-import { formatNum } from "../utils/brewing";
+import { formatNum, translateStoredLabel } from "../utils/brewing";
 import {
   BeerColorBadge,
   Button,
@@ -271,8 +271,8 @@ export function IngredientsPage() {
           </h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
-              "Bestände, Preise, Min/Max-Spannen, Zugabelimits und Wasserprofile – filterbar nach Bestand & Lieferant.",
-              "Stock levels, prices, min/max ranges, usage limits, and water profiles – filterable by stock & supplier."
+              "Bestände, Preise, Min/Max-Spannen, Zugabelimits und Wasserprofile, filterbar nach Bestand und Lieferant.",
+              "Stock levels, prices, min/max ranges, usage limits, and water profiles, filterable by stock and supplier."
             )}
           </p>
         </div>
@@ -405,7 +405,9 @@ export function IngredientsPage() {
                           <div className="text-xs text-stone-400">{m.supplier_name}</div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-stone-600 dark:text-stone-300">{m.category}</td>
+                      <td className="px-4 py-3 text-stone-600 dark:text-stone-300">
+                        {translateStoredLabel(m.category, lang)}
+                      </td>
                       <td className="px-4 py-3">
                         <BeerColorBadge
                           ebc={m.color_ebc}
@@ -490,7 +492,7 @@ export function IngredientsPage() {
                         {h.supplier_name || "–"}
                       </td>
                       <td className="px-4 py-3 text-stone-600 dark:text-stone-300">
-                        {h.hop_type} · {h.hop_form}
+                        {translateStoredLabel(h.hop_type, lang)} · {translateStoredLabel(h.hop_form, lang)}
                       </td>
                       <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                         {formatNum(h.alpha_acid_pct, 1)} %
@@ -577,7 +579,7 @@ export function IngredientsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-stone-600 dark:text-stone-300">
-                        {y.yeast_type} · {y.yeast_form}
+                        {translateStoredLabel(y.yeast_type, lang)} · {translateStoredLabel(y.yeast_form, lang)}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">
                         {formatNum(y.attenuation_pct, 0)} %
@@ -658,7 +660,9 @@ export function IngredientsPage() {
                           <div className="text-xs text-stone-400">{m.supplier_name}</div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-stone-600 dark:text-stone-300">{m.category}</td>
+                      <td className="px-4 py-3 text-stone-600 dark:text-stone-300">
+                        {translateStoredLabel(m.category, lang)}
+                      </td>
                       <td className="px-4 py-3 text-right tabular-nums">
                         {formatNum(m.extract_potential_pct, 0)} %
                       </td>

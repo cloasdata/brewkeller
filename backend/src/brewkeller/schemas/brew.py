@@ -316,7 +316,7 @@ class ProfileAttributeSchema(BaseModel):
 
 
 class PublicBeerProfileRead(BaseModel):
-    """Public beer profile for QR codes – excludes private recipe details."""
+    """Public beer profile for QR codes. Excludes private recipe details."""
 
     public_token: str
     brew_number: int
@@ -347,6 +347,8 @@ class PublicBeerProfileRead(BaseModel):
     water_description: str = ""
     tasting_notes: str
     serving_temp_label: str
+    ingredients_summary_de: str = ""
+    ingredients_summary_en: str = ""
     rating_count: int = 0
     avg_overall_score: float | None = None
     # Bottle-in-hand verification status (never exposes expected answer or QR key!)

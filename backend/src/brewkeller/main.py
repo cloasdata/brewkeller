@@ -43,6 +43,7 @@ from brewkeller.db.seed import seed_demo_data_if_empty
 from brewkeller.db.session import DatabaseManager, db_manager
 from brewkeller.models import User
 from brewkeller.security import (
+    INSECURE_SECRET_KEY_MESSAGE,
     decode_access_token,
     is_insecure_secret_key,
     resolve_runtime_secret_key,
@@ -110,13 +111,13 @@ def _enforce_host_guard(request: Request[Any, Any, Any], *, enforce_auth: bool) 
         return
     hostname = _extract_hostname(raw_host)
     if not hostname:
-        raise PermissionDeniedException(detail="Ungültiger Host-Header.")
+        raise PermissionDeniedException(detail="Invalid Host header.")
 
     configured_allowed = [h.strip().lower() for h in settings.allowed_hosts if h.strip()]
     if configured_allowed:
         if "*" in configured_allowed or hostname in configured_allowed:
             return
-        raise PermissionDeniedException(detail="Host-Header nicht zugelassen.")
+        raise PermissionDeniedException(detail="Host header is not allowed.")
 
     if enforce_auth:
         return
@@ -140,7 +141,7 @@ def _enforce_host_guard(request: Request[Any, Any, Any], *, enforce_auth: bool) 
 
     if hostname in trusted_hosts:
         return
-    raise PermissionDeniedException(detail="Unbekannter Host-Header im lokalen Modus blockiert.")
+    raise PermissionDeniedException(detail="Unknown Host header blocked in local mode.")
 
 
 def _enforce_csrf_guard(request: Request[Any, Any, Any]) -> None:
@@ -153,7 +154,7 @@ def _enforce_csrf_guard(request: Request[Any, Any, Any]) -> None:
 
     sec_fetch_site = request.headers.get("sec-fetch-site", "").strip().lower()
     if sec_fetch_site and sec_fetch_site not in ("same-origin", "none"):
-        raise PermissionDeniedException(detail="Cross-Site-Anfrage blockiert.")
+        raise PermissionDeniedException(detail="Cross-site request blocked.")
 
     origin = request.headers.get("origin", "").strip()
     if origin:
@@ -171,7 +172,7 @@ def _enforce_csrf_guard(request: Request[Any, Any, Any]) -> None:
             if pub.scheme and pub.netloc:
                 allowed_origins.add(f"{pub.scheme.lower()}://{pub.netloc.lower()}")
         if origin_norm not in allowed_origins:
-            raise PermissionDeniedException(detail="Cross-Origin-Anfrage blockiert.")
+            raise PermissionDeniedException(detail="Cross-origin request blocked.")
 
     # Reject CORS "simple request" content types on mutating calls (e.g. text/plain JSON smuggling)
     raw_ct = request.headers.get("content-type", "").strip()
@@ -180,7 +181,7 @@ def _enforce_csrf_guard(request: Request[Any, Any, Any]) -> None:
         if media_type in _SIMPLE_CSRF_CONTENT_TYPES:
             raise ClientException(
                 status_code=HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail="Content-Type nicht erlaubt. Bitte application/json verwenden.",
+                detail="Content-Type is not allowed. Use application/json.",
             )
 
 
@@ -243,7 +244,7 @@ def _build_spa_handlers(static_dir: Path) -> list[Any]:
         clean_path: str,
     ) -> File | Response[str]:
         if clean_path == "api" or clean_path.startswith(("api/", "mcp", "schema")):
-            raise NotFoundException(detail="Ressource nicht gefunden.")
+            raise NotFoundException(detail="Resource not found.")
         if clean_path:
             candidate = (root / clean_path).resolve()
             if candidate.is_file() and (root == candidate or root in candidate.parents):
@@ -321,11 +322,7 @@ def create_app(
     )
     configured_secret = (secret_key if secret_key is not None else settings.secret_key).strip()
     if configured_secret and enforce_auth and is_insecure_secret_key(configured_secret):
-        raise RuntimeError(
-            "BREWKELLER_SECRET_KEY is insecure (known default placeholder or shorter than "
-            "32 characters). Set a strong random secret (e.g. `openssl rand -hex 32`) "
-            "or leave it unset to auto-generate a persisted key."
-        )
+        raise RuntimeError(INSECURE_SECRET_KEY_MESSAGE)
     secret_holder: list[str] = [configured_secret]
     if expose_openapi is not None:
         openapi_public = expose_openapi
@@ -349,21 +346,21 @@ def create_app(
         active_secret = secret_holder[0] or getattr(request.app.state, "secret_key", None)
         payload = decode_access_token(token, secret_key=active_secret) if token else None
         if payload is None or not payload.get("sub"):
-            raise NotAuthorizedException(detail="Anmeldung erforderlich.")
+            raise NotAuthorizedException(detail="Sign-in required.")
 
         try:
             user_id = int(payload["sub"])
             token_ver = int(payload.get("ver", 1))
         except (TypeError, ValueError) as exc:
-            raise NotAuthorizedException(detail="Ungültiges Sitzungstoken.") from exc
+            raise NotAuthorizedException(detail="Invalid session token.") from exc
 
         async with manager.session_factory() as auth_session:
             user = await auth_session.get(User, user_id)
 
         if user is None:
-            raise NotAuthorizedException(detail="Benutzerkonto nicht mehr aktiv.")
+            raise NotAuthorizedException(detail="User account is no longer active.")
         if int(user.token_version) != token_ver:
-            raise NotAuthorizedException(detail="Sitzung abgelaufen. Bitte erneut anmelden.")
+            raise NotAuthorizedException(detail="Session expired. Sign in again.")
 
         effective_role = (
             "braumeister"
@@ -378,7 +375,7 @@ def create_app(
             request.method, request.url.path
         ):
             raise PermissionDeniedException(
-                detail="Keine Berechtigung – diese Aktion erfordert die Rolle Braumeister."
+                detail="Access denied. This action requires the Master Brewer role."
             )
 
     def security_headers_after_request(response: Response[Any]) -> Response[Any]:
@@ -436,8 +433,8 @@ def create_app(
         title="BrewKeller API",
         version=settings.app_version,
         description=(
-            "Modern server/client API for Kleiner Brauhelfer "
-            "(Python Litestar + SQLAlchemy 2.0 Async – Auth, MCP, QR Beer Profile & Energy Estimation)."
+            "Self-hosted REST API for BrewKeller. Manages recipes, brews, inventory, "
+            "fermentation logs, public beer profiles, blind tastings, and optional MCP access."
         ),
         render_plugins=[ScalarRenderPlugin(), SwaggerRenderPlugin()],
     )

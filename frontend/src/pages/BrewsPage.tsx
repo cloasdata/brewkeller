@@ -94,7 +94,7 @@ export function BrewsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
-            {tr("Sudauswahl", "Brews")}
+            {tr("Sude", "Brews")}
           </h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
@@ -267,8 +267,8 @@ export function BrewsPage() {
                         if (
                           window.confirm(
                             tr(
-                              `Sud #${b.brew_number} „${b.name}“ wirklich löschen?`,
-                              `Really delete brew #${b.brew_number} "${b.name}"?`
+                              `Sud #${b.brew_number} „${b.name}“ löschen?`,
+                              `Delete brew #${b.brew_number} "${b.name}"?`
                             )
                           )
                         ) {

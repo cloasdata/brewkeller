@@ -84,7 +84,7 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
     if existing_brewery == 0:
         brewery = BreweryProfile(
             name="BrewKeller Hausbrauerei",
-            tagline="Handwerklich gebraut · Kleine Sude, großer Charakter",
+            tagline="Hausbrauerei · Eigene Rezepte und kleine Sude",
             brewer_name="Braumeister",
             location="Deutschland",
             founded_year=2026,
@@ -95,7 +95,7 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
         website_url="https://www.weyermann.de",
         catalog_url="https://www.weyermann.de/de-de/produkte/",
         country="Deutschland",
-        notes="Bamberger Mälzerei – Standard für deutsche & internationale Malze.",
+        notes="Bamberger Mälzerei für deutsche und internationale Malze.",
     )
     sup_hopfen = Supplier(
         name="Hopfen der Welt",
@@ -151,7 +151,7 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
         energy_price_per_unit=2.80,
         thermal_efficiency_pct=55.0,
         energy_cost_per_brew=5.5,
-        notes="50-Liter-Gas-Anlage – 7 L Vorlagewasser im Läuterbottich verhindern Durchplätschern.",
+        notes="50-Liter-Gas-Anlage. 7 L Vorlagewasser im Läuterbottich verhindern Durchplätschern.",
     )
     session.add_all([eq_20l, eq_50l])
 
@@ -248,7 +248,7 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
             RecipeMashStep(name="Einmaischen", step_type="einmaischen", temp_c=55.0, duration_min=0, notes="Langsam schütten und klumpenfrei einrühren", sort_order=0),
             RecipeMashStep(name="Eiweißrast", step_type="temperatur", temp_c=55.0, duration_min=10, notes="Schaumstabilität erhalten", sort_order=1),
             RecipeMashStep(name="Maltoserast", step_type="temperatur", temp_c=63.0, duration_min=35, notes="Schlanker Körper", sort_order=2),
-            RecipeMashStep(name="Verzuckerungsrast", step_type="temperatur", temp_c=72.0, duration_min=20, notes="Jodprobe am Ende!", sort_order=3),
+            RecipeMashStep(name="Verzuckerungsrast", step_type="temperatur", temp_c=72.0, duration_min=20, notes="Jodprobe am Ende", sort_order=3),
             RecipeMashStep(name="Abmaischen", step_type="temperatur", temp_c=78.0, duration_min=5, notes="15 min Läuterruhe einhalten", sort_order=4),
         ],
         water_additions=[
@@ -263,7 +263,7 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
         version="2.0",
         is_locked=False,
         description="Knackig bitteres, trockenes West Coast IPA mit intensiven Zitrus-, Maracuja- und Piniennoten.",
-        notes="Whirlpool bei 80 °C für 15 min halten; Stopfen ab Tag 4 für 4 Tage.",
+        notes="Whirlpool 15 min bei 80 °C halten. Ab Tag 4 für 4 Tage stopfen.",
         equipment_id=eq_20l.id,
         water_profile_id=wp_leitung.id,
         target_volume_l=20.0,
@@ -458,7 +458,7 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
         measured_og_plato=15.6,
         measured_mash_ph=5.36,
         brew_day_notes="Whirlpool bei 80 °C 15 min gehalten.",
-        tasting_notes="Tropische Grapefruit- und Maracuja-Aromen treffen auf eine klare, trockene Bittere.",
+        tasting_notes="Grapefruit- und Maracuja-Aroma, trockener Körper, klare Bittere.",
         malts=[
             BrewMalt(malt_id=m_pale.id, name=m_pale.name, category="Basismalz", share_pct=88.0, amount_kg=4.4, color_ebc=6.5, color_ebc_min=5.5, color_ebc_max=7.5, extract_potential_pct=80.0, max_share_pct=100.0, price_per_kg=2.60, sort_order=0),
             BrewMalt(malt_id=m_muenchner.id, name=m_muenchner.name, category="Basismalz", share_pct=8.0, amount_kg=0.4, color_ebc=22.5, color_ebc_min=20.0, color_ebc_max=25.0, extract_potential_pct=79.0, max_share_pct=100.0, price_per_kg=2.75, sort_order=1),
@@ -506,7 +506,7 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
         planned_volume_l=20.0,
         is_recurring_yearly=True,
         recipe_id=rec_helles.id,
-        notes="16 Wochen Vorlauf – Erinnerung bereits im Oktober zum rechtzeitigen Einbrauen & Kaltlagern!",
+        notes="16 Wochen Vorlauf für Einbrauen und Kaltlagerung ab Oktober.",
     )
     ev_sommer = BrewCalendarEvent(
         title="Gartenfest mit Freunden",
@@ -519,7 +519,7 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
         consumed_volume_l=18.5,
         guests_count=14,
         feedback_rating=5,
-        feedback_notes="Das Helle kam hervorragend an – sehr süffig, beim nächsten Mal gerne 30 L brauen.",
+        feedback_notes="Das Helle kam gut an. Beim nächsten Mal 30 L brauen.",
     )
     tasting = TastingSession(
         title="Vergleichsverkostung Hausbrauerei",

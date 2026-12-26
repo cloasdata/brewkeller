@@ -18,6 +18,9 @@ class ReviewFinding:
     severity: Severity
     title: str
     message: str
+    category_en: str = ""
+    title_en: str = ""
+    message_en: str = ""
 
 
 @dataclass(frozen=True)
@@ -69,9 +72,12 @@ def run_brewing_review(
         findings.append(
             ReviewFinding(
                 category="Schüttung",
+                category_en="Grain Bill",
                 severity="warnung",
                 title="Keine Malze definiert",
+                title_en="No malts defined",
                 message="Füge mindestens ein Basismalz zur Schüttung hinzu.",
+                message_en="Add at least one base malt to the grain bill.",
             )
         )
     else:
@@ -80,18 +86,24 @@ def run_brewing_review(
             findings.append(
                 ReviewFinding(
                     category="Schüttung",
+                    category_en="Grain Bill",
                     severity="warnung",
                     title=f"Schüttungsanteile ergeben {share_sum:.1f} %",
-                    message="Im Modus Ziel-Stammwürze sollten die Malzanteile genau 100 % ergeben.",
+                    title_en=f"Malt shares sum to {share_sum:.1f}%",
+                    message="Im Modus Ziel-Stammwürze müssen die Malzanteile genau 100 % ergeben.",
+                    message_en="In Target OG mode, malt shares must total 100%.",
                 )
             )
         else:
             findings.append(
                 ReviewFinding(
                     category="Schüttung",
+                    category_en="Grain Bill",
                     severity="ok",
                     title="Schüttungsanteile plausibel",
-                    message=f"Alle {len(malts)} Malze sind sauber gewichtet.",
+                    title_en="Grain bill shares valid",
+                    message=f"Alle {len(malts)} Malze sind korrekt gewichtet.",
+                    message_en=f"All {len(malts)} malts are weighted correctly.",
                 )
             )
 
@@ -101,14 +113,21 @@ def run_brewing_review(
             if str(m.get("category", "Basismalz")).lower() == "basismalz"
         )
         if share_sum > 0 and (base_share / share_sum) < 0.55:
+            base_pct = (base_share / share_sum) * 100
             findings.append(
                 ReviewFinding(
                     category="Schüttung",
+                    category_en="Grain Bill",
                     severity="warnung",
                     title="Geringer Basismalz-Anteil (Enzymkraft)",
+                    title_en="Low base malt share (diastatic power)",
                     message=(
-                        f"Nur {(base_share / share_sum) * 100:.0f} % Basismalz. "
-                        "Für sichere Verzuckerung werden mindestens 55–60 % enzymstarke Basismalze empfohlen."
+                        f"Nur {base_pct:.0f} % Basismalz. "
+                        "Für sichere Verzuckerung sind mindestens 55–60 % Basismalz nötig."
+                    ),
+                    message_en=(
+                        f"Only {base_pct:.0f}% base malt. "
+                        "Use at least 55–60% base malt for reliable starch conversion."
                     ),
                 )
             )
@@ -120,9 +139,12 @@ def run_brewing_review(
                 findings.append(
                     ReviewFinding(
                         category="Schüttung",
+                        category_en="Grain Bill",
                         severity="hinweis",
-                        title=f"Max.-Anteil bei {m.get('name')} überschritten",
-                        message=f"Geplant sind {s:.1f} %, empfohlen sind maximal {mx:.0f} %.",
+                        title=f"Höchstanteil bei {m.get('name')} überschritten",
+                        title_en=f"Maximum share exceeded for {m.get('name')}",
+                        message=f"Geplant sind {s:.1f} %, empfohlen sind höchstens {mx:.0f} %.",
+                        message_en=f"Planned share is {s:.1f}%. Recommended maximum is {mx:.0f}%.",
                     )
                 )
 
@@ -131,9 +153,12 @@ def run_brewing_review(
         findings.append(
             ReviewFinding(
                 category="Hopfung",
+                category_en="Hops",
                 severity="warnung",
                 title="Keine Hopfengaben vorhanden",
-                message="Ergänze mindestens eine Bitter- oder Aromahopfengabe.",
+                title_en="No hop additions defined",
+                message="Füge mindestens eine Bitter- oder Aromahopfengabe hinzu.",
+                message_en="Add at least one bittering or aroma hop addition.",
             )
         )
     else:
@@ -149,9 +174,12 @@ def run_brewing_review(
                 findings.append(
                     ReviewFinding(
                         category="Hopfung",
+                        category_en="Hops",
                         severity="hinweis",
                         title=f"IBU-Anteile summieren sich auf {ibu_sum:.0f} %",
-                        message="Die Bittere-Anteile werden automatisch normiert; ideal sind 100 %.",
+                        title_en=f"IBU shares sum to {ibu_sum:.0f}%",
+                        message="Die Bittere-Anteile werden automatisch normiert. Stelle die Summe auf 100 %.",
+                        message_en="Bitterness shares are normalized automatically. Set the total to 100%.",
                     )
                 )
 
@@ -165,36 +193,48 @@ def run_brewing_review(
             findings.append(
                 ReviewFinding(
                     category="Hopfung",
+                    category_en="Hops",
                     severity="warnung",
                     title="Hopfenkochzeit länger als Gesamtkochen",
+                    title_en="Hop boil time exceeds total boil time",
                     message=f"Mindestens eine Hopfengabe kocht länger als {boil_time_min} min.",
+                    message_en=f"At least one hop addition boils longer than {boil_time_min} min.",
                 )
             )
         elif bu_gu_ratio < 0.25 and total_ibu > 0:
             findings.append(
                 ReviewFinding(
                     category="Hopfung",
+                    category_en="Hops",
                     severity="hinweis",
                     title=f"Sehr malzbetonte Balance (BU/GU {bu_gu_ratio:.2f})",
-                    message="Für Weißbier/Bock passend – für Pils oder Pale Ale ggf. Bittere erhöhen.",
+                    title_en=f"Very malt-forward balance (BU/GU {bu_gu_ratio:.2f})",
+                    message="Für Weißbier oder Bock passend. Für Pils oder Pale Ale die Bittere erhöhen.",
+                    message_en="Typical for wheat beer or bock. Increase bitterness for Pilsner or Pale Ale.",
                 )
             )
         elif bu_gu_ratio > 1.15:
             findings.append(
                 ReviewFinding(
                     category="Hopfung",
+                    category_en="Hops",
                     severity="hinweis",
                     title=f"Sehr hohe Bittere (BU/GU {bu_gu_ratio:.2f})",
-                    message="Ausgeprägt herb – prüfe, ob dies zum gewünschten Bierstil passt.",
+                    title_en=f"Very high bitterness (BU/GU {bu_gu_ratio:.2f})",
+                    message="Ausgeprägt herb. Prüfe, ob die Bittere zum gewünschten Bierstil passt.",
+                    message_en="Strongly bitter. Check that this level matches your target beer style.",
                 )
             )
         else:
             findings.append(
                 ReviewFinding(
                     category="Hopfung",
+                    category_en="Hops",
                     severity="ok",
                     title=f"Ausgewogene Hopfung ({total_ibu:.0f} IBU · BU/GU {bu_gu_ratio:.2f})",
+                    title_en=f"Balanced hopping ({total_ibu:.0f} IBU · BU/GU {bu_gu_ratio:.2f})",
                     message="Kochzeiten und Bittere-Stammwürze-Verhältnis sind stimmig.",
+                    message_en="Boil times and bitterness-to-gravity ratio are balanced.",
                 )
             )
 
@@ -203,9 +243,12 @@ def run_brewing_review(
         findings.append(
             ReviewFinding(
                 category="Maischplan",
+                category_en="Mash Schedule",
                 severity="warnung",
                 title="Kein Maischplan hinterlegt",
+                title_en="No mash schedule defined",
                 message="Lege mindestens eine Verzuckerungs- oder Kombirast an.",
+                message_en="Add at least one saccharification or single-infusion rest.",
             )
         )
     else:
@@ -220,36 +263,48 @@ def run_brewing_review(
             findings.append(
                 ReviewFinding(
                     category="Maischplan",
+                    category_en="Mash Schedule",
                     severity="warnung",
                     title="Keine ausreichende Verzuckerungsrast",
-                    message="Zwischen 62 °C und 73 °C sollte mindestens 15–45 min gerastet werden.",
+                    title_en="Insufficient saccharification rest",
+                    message="Raste mindestens 15–45 min zwischen 62 °C und 73 °C.",
+                    message_en="Rest for at least 15–45 min between 62 °C and 73 °C.",
                 )
             )
         elif max_temp > 79.0:
             findings.append(
                 ReviewFinding(
                     category="Maischplan",
+                    category_en="Mash Schedule",
                     severity="warnung",
                     title=f"Temperatur über 78 °C ({max_temp:.1f} °C)",
+                    title_en=f"Temperature above 78 °C ({max_temp:.1f} °C)",
                     message="Über 78–79 °C lösen sich vermehrt Gerbstoffe (Tannine) aus den Spelzen.",
+                    message_en="Temperatures above 78–79 °C extract astringent tannins from grain husks.",
                 )
             )
         elif total_rest < 45:
             findings.append(
                 ReviewFinding(
                     category="Maischplan",
+                    category_en="Mash Schedule",
                     severity="hinweis",
                     title=f"Kurze Gesamtrastzeit ({total_rest} min)",
-                    message="Unbedingt Jodprobe vor dem Abmaischen durchführen.",
+                    title_en=f"Short total rest time ({total_rest} min)",
+                    message="Führe vor dem Abmaischen eine Jodprobe durch.",
+                    message_en="Run an iodine test before mash-out.",
                 )
             )
         else:
             findings.append(
                 ReviewFinding(
                     category="Maischplan",
+                    category_en="Mash Schedule",
                     severity="ok",
                     title=f"Maischplan stimmig ({len(mash_steps)} Rasten · {total_rest} min)",
-                    message="Verzuckerungsbereich und Abmaischtemperatur liegen im optimalen Fenster.",
+                    title_en=f"Mash schedule valid ({len(mash_steps)} rests · {total_rest} min)",
+                    message="Verzuckerungsbereich und Abmaischtemperatur liegen im Zielbereich.",
+                    message_en="Saccharification range and mash-out temperature are in range.",
                 )
             )
 
@@ -265,11 +320,17 @@ def run_brewing_review(
                     findings.append(
                         ReviewFinding(
                             category="Maischplan",
+                            category_en="Mash Schedule",
                             severity="hinweis",
                             title="Dünnmaische vor Dickmaische geplant",
+                            title_en="Thin mash scheduled before thick mash",
                             message=(
-                                "Klassisch wird zuerst Dickmaische gekocht (Enzyme bleiben in der "
-                                "flüssigen Hauptmaische) und erst zuletzt Dünn- oder Läutermaische."
+                                "Koche zuerst Dickmaische, damit Enzyme in der Hauptmaische bleiben. "
+                                "Nutze Dünn- oder Läutermaische erst zum Schluss."
+                            ),
+                            message_en=(
+                                "Boil thick mash first so enzymes remain in the liquid main mash. "
+                                "Use thin or lauter mash for the final pull."
                             ),
                         )
                     )
@@ -287,11 +348,17 @@ def run_brewing_review(
                     findings.append(
                         ReviewFinding(
                             category="Maischplan",
+                            category_en="Mash Schedule",
                             severity="hinweis",
                             title=f"Hoher Teilmaische-Anteil bei „{cs_name}“ ({share_pct:.0f} %)",
+                            title_en=f'High decoction share for "{cs_name}" ({share_pct:.0f}%)',
                             message=(
-                                "Über 55 % Teilmaische kocht einen Großteil der Enzyme ab und "
-                                "erfordert einen ausreichend großen Dekoktionstopf."
+                                "Über 55 % Teilmaische kocht viele Enzyme ab "
+                                "und erfordert einen großen Dekoktionstopf."
+                            ),
+                            message_en=(
+                                "Boiling more than 55% of the mash denatures most enzymes "
+                                "and requires a large decoction kettle."
                             ),
                         )
                     )
@@ -299,12 +366,19 @@ def run_brewing_review(
                     findings.append(
                         ReviewFinding(
                             category="Maischplan",
+                            category_en="Mash Schedule",
                             severity="hinweis",
                             title=f"Dekoktions-Mischtemperatur weicht ab („{cs_name}“)",
+                            title_en=f'Decoction return temperature off target ("{cs_name}")',
                             message=(
-                                f"Mit {share_pct:.0f} % Teilmaische erreicht die Hauptmaische ca. "
-                                f"{est_ret:.1f} °C statt geplant {target_t:.1f} °C. "
-                                "Anteil anpassen oder auf Automatik stellen."
+                                f"Mit {share_pct:.0f} % Teilmaische erreicht die Hauptmaische etwa "
+                                f"{est_ret:.1f} °C statt {target_t:.1f} °C. "
+                                "Passe den Anteil an oder stelle auf Automatik."
+                            ),
+                            message_en=(
+                                f"With a {share_pct:.0f}% pull, the main mash reaches about "
+                                f"{est_ret:.1f} °C instead of {target_t:.1f} °C. "
+                                "Adjust the share or switch to automatic."
                             ),
                         )
                     )
@@ -314,11 +388,17 @@ def run_brewing_review(
         findings.append(
             ReviewFinding(
                 category="Anlage",
+                category_en="Equipment",
                 severity="warnung",
                 title="Maischebottich zu klein",
+                title_en="Mash tun too small",
                 message=(
                     f"Maischevolumen ({mash_volume_l:.1f} L) überschreitet 95 % des "
-                    f"Maischebottichs ({mash_tun_volume_l:.0f} L). Einmaischverhältnis oder Menge reduzieren."
+                    f"Maischebottichs ({mash_tun_volume_l:.0f} L). Reduziere Einmaischverhältnis oder Menge."
+                ),
+                message_en=(
+                    f"Mash volume ({mash_volume_l:.1f} L) exceeds 95% of mash tun capacity "
+                    f"({mash_tun_volume_l:.0f} L). Reduce mash ratio or batch volume."
                 ),
             )
         )
@@ -326,11 +406,17 @@ def run_brewing_review(
         findings.append(
             ReviewFinding(
                 category="Anlage",
+                category_en="Equipment",
                 severity="warnung",
                 title="Überkochgefahr in der Sudpfanne",
+                title_en="Boil-over risk in boil kettle",
                 message=(
                     f"Pfannevoll ({pre_boil_volume_l:.1f} L) liegt über 90 % der Sudpfanne "
-                    f"({boil_kettle_volume_l:.0f} L). Weniger als 10 % Freibord."
+                    f"({boil_kettle_volume_l:.0f} L). Es bleiben weniger als 10 % Freibord."
+                ),
+                message_en=(
+                    f"Pre-boil volume ({pre_boil_volume_l:.1f} L) exceeds 90% of boil kettle capacity "
+                    f"({boil_kettle_volume_l:.0f} L), leaving under 10% headspace."
                 ),
             )
         )
@@ -338,11 +424,17 @@ def run_brewing_review(
         findings.append(
             ReviewFinding(
                 category="Anlage",
+                category_en="Equipment",
                 severity="hinweis",
                 title="Kein Nachguss mehr durch hohes Vorlagewasser",
+                title_en="No sparge water left due to high underlet volume",
                 message=(
                     f"Durch {underlet_water_l:.1f} L Vorlagewasser sinkt der Nachguss auf {sparge_water_l:.1f} L. "
-                    "Prüfe das Hauptguss-Verhältnis, um die Ausbeute nicht zu verlieren."
+                    "Prüfe das Hauptguss-Verhältnis für eine gute Ausbeute."
+                ),
+                message_en=(
+                    f"With {underlet_water_l:.1f} L underlet water, sparge water drops to {sparge_water_l:.1f} L. "
+                    "Check your mash water ratio to protect efficiency."
                 ),
             )
         )
@@ -351,20 +443,32 @@ def run_brewing_review(
         and mash_water_ratio_l_per_kg is not None
         and recommended_mash_water_ratio_l_per_kg is not None
     ):
-        evap_hint = (
+        evap_hint_de = (
             f" und {evaporation_rate_l_per_h:.1f} L/h Verdampfung"
+            if evaporation_rate_l_per_h is not None and evaporation_rate_l_per_h >= 4.0
+            else ""
+        )
+        evap_hint_en = (
+            f" and {evaporation_rate_l_per_h:.1f} L/h evaporation"
             if evaporation_rate_l_per_h is not None and evaporation_rate_l_per_h >= 4.0
             else ""
         )
         findings.append(
             ReviewFinding(
                 category="Anlage",
+                category_en="Equipment",
                 severity="hinweis",
                 title=f"Maische recht dick (1 : {mash_water_ratio_l_per_kg:.1f} L/kg)",
+                title_en=f"Mash is quite thick (1 : {mash_water_ratio_l_per_kg:.1f} L/kg)",
                 message=(
-                    f"Bei dieser Schüttungsmenge{evap_hint} empfiehlt sich ein dünneres Einmaischen "
-                    f"(Richtwert ca. 1 : {recommended_mash_water_ratio_l_per_kg:.1f} L/kg) gegen Anbrennen "
-                    "und für saubereres Rühren & Läutern."
+                    f"Bei dieser Schüttung{evap_hint_de} empfiehlt sich ein dünneres Einmaischen "
+                    f"(Richtwert 1 : {recommended_mash_water_ratio_l_per_kg:.1f} L/kg) gegen Anbrennen "
+                    "und für leichteres Rühren und Läutern."
+                ),
+                message_en=(
+                    f"For this grain bill{evap_hint_en}, use a thinner mash "
+                    f"(around 1 : {recommended_mash_water_ratio_l_per_kg:.1f} L/kg) to prevent scorching "
+                    "and improve stirring and lautering."
                 ),
             )
         )
@@ -375,20 +479,29 @@ def run_brewing_review(
             findings.append(
                 ReviewFinding(
                     category="Wasser",
+                    category_en="Water",
                     severity="ok",
                     title=f"Maische-pH optimal ({estimated_mash_ph:.2f})",
-                    message=f"Restalkalität liegt bei {water_ra_dh:.1f} °dH – ideal für Enzymarbeit & Geschmack.",
+                    title_en=f"Mash pH in range ({estimated_mash_ph:.2f})",
+                    message=f"Restalkalität liegt bei {water_ra_dh:.1f} °dH. Gut für Enzymarbeit und Geschmack.",
+                    message_en=f"Residual alkalinity is {water_ra_dh:.1f} °dH. Suitable for enzymes and flavor.",
                 )
             )
         elif estimated_mash_ph > 5.65:
             findings.append(
                 ReviewFinding(
                     category="Wasser",
+                    category_en="Water",
                     severity="warnung",
                     title=f"Maische-pH zu hoch ({estimated_mash_ph:.2f})",
+                    title_en=f"Mash pH too high ({estimated_mash_ph:.2f})",
                     message=(
                         f"Restalkalität ({water_ra_dh:.1f} °dH) ist für {color_ebc:.0f} EBC zu hoch. "
-                        "Mit Säure (z. B. Milchsäure, Phosphor-, Salz- oder Schwefelsäure) oder Sauermalz auf pH 5,3–5,5 absenken."
+                        "Senke den pH-Wert mit Säure oder Sauermalz auf 5,3–5,5."
+                    ),
+                    message_en=(
+                        f"Residual alkalinity ({water_ra_dh:.1f} °dH) is too high for {color_ebc:.0f} EBC. "
+                        "Lower mash pH to 5.3–5.5 with food-grade acid or acidulated malt."
                     ),
                 )
             )
@@ -396,18 +509,24 @@ def run_brewing_review(
             findings.append(
                 ReviewFinding(
                     category="Wasser",
+                    category_en="Water",
                     severity="hinweis",
                     title=f"Maische-pH recht niedrig ({estimated_mash_ph:.2f})",
-                    message="Prüfe die Säurezugabe – unter pH 5,2 kann die Beta-Amylase gebremst werden.",
+                    title_en=f"Mash pH quite low ({estimated_mash_ph:.2f})",
+                    message="Prüfe die Säurezugabe. Unter pH 5,2 arbeitet die Beta-Amylase langsamer.",
+                    message_en="Check your acid addition. Below pH 5.2, beta-amylase activity slows down.",
                 )
             )
         if calcium_mg_l is not None and calcium_mg_l < 40.0:
             findings.append(
                 ReviewFinding(
                     category="Wasser",
+                    category_en="Water",
                     severity="hinweis",
                     title=f"Wenig Calcium ({calcium_mg_l:.0f} mg/L)",
+                    title_en=f"Low calcium ({calcium_mg_l:.0f} mg/L)",
                     message="Für Enzymstabilität und Hefeklärung sind 40–100 mg/L Calcium vorteilhaft.",
+                    message_en="Target 40–100 mg/L calcium for enzyme stability and yeast flocculation.",
                 )
             )
 
@@ -416,9 +535,12 @@ def run_brewing_review(
         findings.append(
             ReviewFinding(
                 category="Hefe",
+                category_en="Yeast",
                 severity="warnung",
                 title="Keine Hefe zugeordnet",
-                message="Wähle eine passende Hefe, um EVG, Alkoholgehalt und Anstellmenge zu berechnen.",
+                title_en="No yeast assigned",
+                message="Wähle eine Hefe, um Vergärungsgrad, Alkoholgehalt und Anstellmenge zu berechnen.",
+                message_en="Select a yeast to calculate attenuation, ABV, and pitching rate.",
             )
         )
     else:
@@ -428,14 +550,22 @@ def run_brewing_review(
         factor = (1.0 if is_lager else 0.5) * (1.3 if og_plato >= 14.5 else 1.0)
         recommended_units = max(0.5, round((target_volume_l / 10.0) * factor, 1))
         if total_units + 0.15 < recommended_units:
+            type_de = "untergärig" if is_lager else "obergärig"
+            type_en = "lager" if is_lager else "ale"
             findings.append(
                 ReviewFinding(
                     category="Hefe",
+                    category_en="Yeast",
                     severity="hinweis",
                     title="Mögliches Underpitching",
+                    title_en="Possible underpitching",
                     message=(
                         f"Geplant: {total_units:.1f} Einheiten für {target_volume_l:.0f} L bei {og_plato:.1f} °P. "
-                        f"Empfohlen ({'UG' if is_lager else 'OG'}): ca. {recommended_units:.1f} Einheiten."
+                        f"Empfohlen ({type_de}): etwa {recommended_units:.1f} Einheiten."
+                    ),
+                    message_en=(
+                        f"Planned: {total_units:.1f} units for {target_volume_l:.0f} L at {og_plato:.1f} °P. "
+                        f"Recommended ({type_en}): about {recommended_units:.1f} units."
                     ),
                 )
             )
@@ -443,9 +573,12 @@ def run_brewing_review(
             findings.append(
                 ReviewFinding(
                     category="Hefe",
+                    category_en="Yeast",
                     severity="ok",
                     title="Hefemenge passend",
-                    message=f"{total_units:.1f} Einheiten reichen für {target_volume_l:.0f} L sauber aus.",
+                    title_en="Yeast pitching rate sufficient",
+                    message=f"{total_units:.1f} Einheiten reichen für {target_volume_l:.0f} L aus.",
+                    message_en=f"{total_units:.1f} units are sufficient for {target_volume_l:.0f} L.",
                 )
             )
 
@@ -454,9 +587,12 @@ def run_brewing_review(
         findings.append(
             ReviewFinding(
                 category="Abfüllung",
+                category_en="Packaging",
                 severity="warnung",
                 title=f"Sehr hohe Karbonisierung ({target_co2_g_l:.1f} g/L CO₂)",
-                message="Über 7,5 g/L besteht bei Standard-Bierflaschen erhöhte Berstgefahr! Nur druckfeste Flaschen/Kegs verwenden.",
+                title_en=f"Very high carbonation ({target_co2_g_l:.1f} g/L CO₂)",
+                message="Über 7,5 g/L besteht bei Standard-Bierflaschen erhöhte Berstgefahr. Nutze nur druckfeste Flaschen oder Kegs.",
+                message_en="Above 7.5 g/L, standard beer bottles can burst. Use pressure-rated bottles or kegs only.",
             )
         )
 
@@ -467,11 +603,17 @@ def run_brewing_review(
             findings.append(
                 ReviewFinding(
                     category="Brautag",
+                    category_en="Brew Day",
                     severity="hinweis",
-                    title=f"SHA-Abweichung ({actual_efficiency_pct:.1f} % vs. {target_efficiency_pct:.1f} %)",
+                    title=f"Ausbeute-Abweichung ({actual_efficiency_pct:.1f} % vs. {target_efficiency_pct:.1f} %)",
+                    title_en=f"Efficiency deviation ({actual_efficiency_pct:.1f}% vs. {target_efficiency_pct:.1f}%)",
                     message=(
-                        "Prüfe Schrotbild, Läutergeschwindigkeit oder passe die Standard-Ausbeute "
-                        "deiner Brauanlage für zukünftige Sude an."
+                        "Prüfe Schrotbild und Läutergeschwindigkeit, oder passe die Standard-Ausbeute "
+                        "deiner Brauanlage für künftige Sude an."
+                    ),
+                    message_en=(
+                        "Check your grain crush and lautering speed, or adjust the default efficiency "
+                        "of your equipment for future brews."
                     ),
                 )
             )

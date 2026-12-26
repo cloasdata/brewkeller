@@ -92,10 +92,16 @@ class CalendarController(Controller):
                     kind="event",
                     date=ev.event_date,
                     title=ev.title,
+                    title_en=ev.title,
                     subtitle=(
                         f"Sud #{ev.brew_number} {ev.brew_name}"
                         if ev.brew_name
                         else (f"Rezept: {ev.recipe_name}" if ev.recipe_name else ev.event_type)
+                    ),
+                    subtitle_en=(
+                        f"Brew #{ev.brew_number} {ev.brew_name}"
+                        if ev.brew_name
+                        else (f"Recipe: {ev.recipe_name}" if ev.recipe_name else ev.event_type)
                     ),
                     status=ev.event_type,
                     link_path=f"/sude/{ev.brew_id}" if ev.brew_id else (f"/rezepte/{ev.recipe_id}" if ev.recipe_id else None),
@@ -105,12 +111,16 @@ class CalendarController(Controller):
                 )
             )
             if ev.lead_time_weeks > 0:
+                wk_de = "Woche" if ev.lead_time_weeks == 1 else "Wochen"
+                wk_en = "week" if ev.lead_time_weeks == 1 else "weeks"
                 rem = CalendarTimelineItem(
                     id=f"event-rem-{ev.id}",
                     kind="brew_reminder",
                     date=ev.brew_reminder_date,
-                    title=f"Brau-Start für „{ev.title}“",
-                    subtitle=f"{ev.lead_time_weeks} Wochen Vorlauf bis {ev.event_date.strftime('%d.%m.%Y')}",
+                    title=f"Braustart für „{ev.title}“",
+                    title_en=f'Start brewing for "{ev.title}"',
+                    subtitle=f"{ev.lead_time_weeks} {wk_de} Vorlauf bis {ev.event_date.strftime('%d.%m.%Y')}",
+                    subtitle_en=f"{ev.lead_time_weeks} {wk_en} lead time before {ev.event_date.isoformat()}",
                     status="erledigt"
                     if (ev.brew_status in ("brautag", "gaerung", "reifung", "abgefuellt", "verbraucht"))
                     else "erinnerung",
@@ -130,18 +140,28 @@ class CalendarController(Controller):
             fp = calc.fermentation_plan
             ferm_temp_str = f"{fp.effective_fermentation_temp_c:g} °C"
             mat_temp_str = f"{fp.effective_maturation_temp_c:g} °C"
+            ferm_days_de = "Tag" if fp.effective_fermentation_days == 1 else "Tage"
+            ferm_days_en = "day" if fp.effective_fermentation_days == 1 else "days"
+            mat_days_de = "Tag" if fp.effective_maturation_days == 1 else "Tage"
+            mat_days_en = "day" if fp.effective_maturation_days == 1 else "days"
 
             if b.brewed_at:
-                prefix = "Geplanter Brautag" if b.status == "geplant" else "Brautag"
+                prefix_de = "Geplanter Brautag" if b.status == "geplant" else "Brautag"
+                prefix_en = "Planned Brew Day" if b.status == "geplant" else "Brew Day"
                 timeline.append(
                     CalendarTimelineItem(
                         id=f"brew-day-{b.id}",
                         kind="brew_day",
                         date=b.brewed_at.date(),
-                        title=f"{prefix}: #{b.brew_number} {b.name}",
+                        title=f"{prefix_de}: #{b.brew_number} {b.name}",
+                        title_en=f"{prefix_en}: #{b.brew_number} {b.name}",
                         subtitle=(
                             f"{b.style or 'Sud'} · {b.target_volume_l:.0f} L · "
-                            f"Gärung {fp.effective_fermentation_days} T @ {ferm_temp_str}"
+                            f"Gärung {fp.effective_fermentation_days} {ferm_days_de} bei {ferm_temp_str}"
+                        ),
+                        subtitle_en=(
+                            f"{b.style or 'Brew'} · {b.target_volume_l:.0f} L · "
+                            f"Fermentation {fp.effective_fermentation_days} {ferm_days_en} at {ferm_temp_str}"
                         ),
                         status=b.status,
                         link_path=f"/sude/{b.id}",
@@ -159,9 +179,14 @@ class CalendarController(Controller):
                         kind="brew_bottling",
                         date=bottling_date,
                         title=f"Abgefüllt: #{b.brew_number} {b.name}",
+                        title_en=f"Packaged: #{b.brew_number} {b.name}",
                         subtitle=(
                             f"{(b.bottled_volume_l or b.target_volume_l):.1f} L · "
-                            f"Reifung {fp.effective_maturation_days} T @ {mat_temp_str}"
+                            f"Reifung {fp.effective_maturation_days} {mat_days_de} bei {mat_temp_str}"
+                        ),
+                        subtitle_en=(
+                            f"{(b.bottled_volume_l or b.target_volume_l):.1f} L · "
+                            f"Maturation {fp.effective_maturation_days} {mat_days_en} at {mat_temp_str}"
                         ),
                         status=b.status,
                         link_path=f"/sude/{b.id}",
@@ -177,8 +202,12 @@ class CalendarController(Controller):
                         kind="brew_bottling",
                         date=bottling_date,
                         title=f"Geplante Abfüllung: #{b.brew_number} {b.name}",
+                        title_en=f"Planned Packaging: #{b.brew_number} {b.name}",
                         subtitle=(
                             f"Nach {fp.effective_fermentation_days} Tagen Hauptgärung bei {ferm_temp_str}"
+                        ),
+                        subtitle_en=(
+                            f"After {fp.effective_fermentation_days} {ferm_days_en} primary fermentation at {ferm_temp_str}"
                         ),
                         status=b.status,
                         link_path=f"/sude/{b.id}",
@@ -189,16 +218,22 @@ class CalendarController(Controller):
 
             if bottling_date is not None and fp.effective_maturation_days > 0:
                 ready_date = bottling_date + timedelta(days=fp.effective_maturation_days)
-                ready_prefix = "Trinkreif" if b.bottled_at else "Voraussichtlich trinkreif"
+                ready_prefix_de = "Trinkreif" if b.bottled_at else "Voraussichtlich trinkreif"
+                ready_prefix_en = "Ready to Drink" if b.bottled_at else "Expected Ready"
                 timeline.append(
                     CalendarTimelineItem(
                         id=f"brew-ready-{b.id}",
                         kind="brew_ready",
                         date=ready_date,
-                        title=f"{ready_prefix}: #{b.brew_number} {b.name}",
+                        title=f"{ready_prefix_de}: #{b.brew_number} {b.name}",
+                        title_en=f"{ready_prefix_en}: #{b.brew_number} {b.name}",
                         subtitle=(
-                            f"+{fp.effective_maturation_days} Tage Reifung bei {mat_temp_str} "
+                            f"+{fp.effective_maturation_days} {mat_days_de} Reifung bei {mat_temp_str} "
                             f"(ab Abfüllung {bottling_date.strftime('%d.%m.%Y')})"
+                        ),
+                        subtitle_en=(
+                            f"+{fp.effective_maturation_days} {mat_days_en} maturation at {mat_temp_str} "
+                            f"(from packaging {bottling_date.isoformat()})"
                         ),
                         status=b.status,
                         link_path=f"/sude/{b.id}",
@@ -212,13 +247,16 @@ class CalendarController(Controller):
             if o.status == "storniert":
                 continue
             cust_name = o.customer.name if o.customer else (o.customer_name_fallback or "Kunde")
+            cust_name_en = o.customer.name if o.customer else (o.customer_name_fallback or "Customer")
             timeline.append(
                 CalendarTimelineItem(
                     id=f"order-{o.id}",
                     kind="order_due",
                     date=o.due_date,
                     title=f"Bestellung: {o.title}",
+                    title_en=f"Order: {o.title}",
                     subtitle=f"{cust_name} · {o.quantity_l:.0f} {o.unit_label}",
+                    subtitle_en=f"{cust_name_en} · {o.quantity_l:.0f} {o.unit_label}",
                     status=o.status,
                     link_path="/crm",
                     volume_l=o.quantity_l,
@@ -226,13 +264,17 @@ class CalendarController(Controller):
                 )
             )
             if o.lead_time_weeks > 0 and o.status in ("offen", "in_planung"):
+                wk_de = "Woche" if o.lead_time_weeks == 1 else "Wochen"
+                wk_en = "week" if o.lead_time_weeks == 1 else "weeks"
                 o_rem_date = o.due_date - timedelta(weeks=o.lead_time_weeks)
                 o_rem = CalendarTimelineItem(
                     id=f"order-rem-{o.id}",
                     kind="order_reminder",
                     date=o_rem_date,
                     title=f"Brauen für Bestellung „{o.title}“ ({cust_name})",
-                    subtitle=f"{o.lead_time_weeks} Wochen Vorlauf bis {o.due_date.strftime('%d.%m.%Y')}",
+                    title_en=f'Brew for order "{o.title}" ({cust_name_en})',
+                    subtitle=f"{o.lead_time_weeks} {wk_de} Vorlauf bis {o.due_date.strftime('%d.%m.%Y')}",
+                    subtitle_en=f"{o.lead_time_weeks} {wk_en} lead time before {o.due_date.isoformat()}",
                     status=o.status,
                     link_path=f"/rezepte/{o.recipe_id}" if o.recipe_id else "/crm",
                     volume_l=o.quantity_l,
@@ -272,7 +314,7 @@ class CalendarController(Controller):
     ) -> CalendarEventRead:
         ev = await session.get(BrewCalendarEvent, event_id)
         if ev is None:
-            raise NotFoundException(detail="Kalender-Eintrag nicht gefunden.")
+            raise NotFoundException(detail="Calendar event not found.")
         for k, v in data.model_dump(exclude_unset=True).items():
             setattr(ev, k, v)
         await session.flush()
@@ -288,6 +330,6 @@ class CalendarController(Controller):
     async def delete_event(self, session: AsyncSession, event_id: int) -> None:
         ev = await session.get(BrewCalendarEvent, event_id)
         if ev is None:
-            raise NotFoundException(detail="Kalender-Eintrag nicht gefunden.")
+            raise NotFoundException(detail="Calendar event not found.")
         await session.delete(ev)
         await session.flush()

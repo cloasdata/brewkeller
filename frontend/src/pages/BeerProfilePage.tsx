@@ -17,7 +17,7 @@ import { useBrew, useBrewery, useRecipe, useUpdateBrew } from "../api/hooks";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
 import type { BrewDetail, RecipeDetail } from "../api/types";
-import { ebcToHex, formatDate, formatNum } from "../utils/brewing";
+import { buildBrewIngredientsSummary, ebcToHex, formatDate, formatNum } from "../utils/brewing";
 import { extractProfileAttributes, stripProfileSyntax } from "../utils/profileSyntax";
 import { Button, Modal } from "../components/ui/primitives";
 
@@ -62,7 +62,7 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
   const { id } = useParams();
   const numId = Number(id);
   const { status } = useAuth();
-  const { tr } = useI18n();
+  const { lang, tr } = useI18n();
   const { data: brewery } = useBrewery();
   const brewQuery = useBrew(mode === "brew" ? numId : 0);
   const recipeQuery = useRecipe(mode === "recipe" ? numId : 0);
@@ -131,9 +131,10 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
   const descriptionText =
     stripProfileSyntax(brew?.tasting_notes || recipe?.description || "") ||
     tr(
-      `Handwerklich gebrautes ${entity.style || "Bier"} mit ${bitter.label.toLowerCase()}er Hopfenbittere und ${carbLabel.toLowerCase()}er Rezenz.`,
-      `Craft-brewed ${entity.style || "beer"} with ${bitter.label.toLowerCase()} hop bitterness and ${carbLabel.toLowerCase()} carbonation.`
+      `${entity.style || "Handwerklich gebrautes Bier"}: Hopfenbittere ${bitter.label.toLowerCase()}, Rezenz ${carbLabel.toLowerCase()}.`,
+      `Craft-brewed ${entity.style || "beer"}. Bitterness: ${bitter.label.toLowerCase()}. Carbonation: ${carbLabel.toLowerCase()}.`
     );
+  const ingredientsSummary = buildBrewIngredientsSummary(entity, lang);
 
   const profileAttributes = extractProfileAttributes([
     entity.notes,
@@ -267,7 +268,7 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
               <div className="font-bold uppercase tracking-wider text-stone-700">
                 {tr("Bier-Steckbrief", "Beer Profile")}
               </div>
-              {brew && <div>{tr(`Sud #${brew.brew_number}`, `Batch #${brew.brew_number}`)}</div>}
+              {brew && <div>{tr(`Sud #${brew.brew_number}`, `Brew #${brew.brew_number}`)}</div>}
               {brew?.brewed_at && (
                 <div>
                   {brew.status === "geplant"
@@ -486,10 +487,8 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
                 {brewery?.location ? ` · ${brewery.location}` : ""}
               </div>
               <div>
-                {tr(
-                  "Zutaten: Brauwasser, Gersten-/Weizenmalz, Hopfen, Hefe · Unfiltriert & handwerklich gebraut",
-                  "Ingredients: Brewing water, barley/wheat malt, hops, yeast · Unfiltered & craft-brewed"
-                )}
+                {tr("Zutaten", "Ingredients")}: {ingredientsSummary} ·{" "}
+                {tr("Handwerklich gebraut", "Craft-brewed")}
               </div>
             </div>
             {brew?.is_public_profile && brew.public_token && (
@@ -534,8 +533,8 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
           <div className="space-y-4">
             <p className="text-xs text-stone-500 dark:text-stone-400">
               {tr(
-                "Der QR-Code fürs Flaschenetikett schaltet Bewertungen direkt beim Scannen frei. Der normale Link ohne QR-Parameter verlangt die Flaschen-Prüfung (Lot-Code / MHD).",
-                "The bottle-label QR code unlocks ratings directly when scanned. The plain web link without the QR key requires the bottle-label challenge (Lot / Best Before)."
+                "Der Flaschen-QR-Code erlaubt Bewertungen direkt nach dem Scannen. Über den normalen Link müssen Gäste zuerst den Etiketten-Code oder das MHD eingeben.",
+                "Scanning the bottle QR code opens the rating form directly. Guests opening the plain link must verify the bottle label code or best-before date first."
               )}
             </p>
 
@@ -566,8 +565,8 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
                   )}
                 </strong>
                 {tr(
-                  "Ausgelassen ideal für öffentliche Links; aktiviert für direkte Bewertungs-Links an Freunde.",
-                  "Leave unchecked for public links; check to send a direct rating link to friends."
+                  "Deaktiviert für öffentliche Links. Aktiviert für direkte Bewertungs-Links an Freunde.",
+                  "Leave unchecked for public links. Check this box to send a direct rating link to friends."
                 )}
               </span>
             </label>
@@ -588,7 +587,7 @@ export function BeerProfilePage({ mode }: { mode: "brew" | "recipe" }) {
                 </strong>
                 {tr(
                   "Wenn deaktiviert, ist der Link nicht öffentlich abrufbar.",
-                  "When disabled, the public link returns not found."
+                  "When disabled, visitors cannot open the public link."
                 )}
               </span>
             </label>

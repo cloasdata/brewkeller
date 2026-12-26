@@ -2,7 +2,7 @@
 .SYNOPSIS
     BrewKeller Deployment & GitHub Helper for Windows (PowerShell).
 .DESCRIPTION
-    Simplifies local Docker deployment, backups, updates, and clean GitHub pushes.
+    Runs local Docker deployment, backups, updates, and GitHub pushes.
 .EXAMPLE
     .\deploy.ps1 -Mode local
     .\deploy.ps1 -Mode push -RepoUrl "https://github.com/cloasdata/brewkeller.git"
@@ -41,7 +41,7 @@ function Get-LanIp {
 switch ($Mode) {
     "local" {
         if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-            throw "Docker Desktop is required for Docker deployment. Install Docker Desktop or use .\start.ps1 for native local dev."
+            throw "Docker Desktop is required for Docker deployment. Install Docker Desktop or use .\start.ps1 for local development."
         }
         if (-not (Test-Path $EnvFile)) {
             $lanIp = Get-LanIp
@@ -66,7 +66,7 @@ switch ($Mode) {
         Write-Host "Pulling latest changes from GitHub..." -ForegroundColor Cyan
         git pull --ff-only
         docker compose up -d --build
-        Write-Host "BrewKeller updated cleanly." -ForegroundColor Green
+        Write-Host "BrewKeller update complete." -ForegroundColor Green
     }
 
     "backup" {
@@ -118,9 +118,9 @@ switch ($Mode) {
         $remotes = git remote 2>$null
         if ($remotes -contains "origin") {
             git push -u origin main
-            Write-Host "Pushed cleanly to GitHub (origin/main)." -ForegroundColor Green
+            Write-Host "Pushed commits to origin/main." -ForegroundColor Green
         } else {
-            Write-Host "No 'origin' remote configured yet. Re-run with: .\deploy.ps1 -Mode push -RepoUrl https://github.com/cloasdata/brewkeller.git" -ForegroundColor Yellow
+            Write-Host "No 'origin' remote is configured. Re-run with: .\deploy.ps1 -Mode push -RepoUrl https://github.com/cloasdata/brewkeller.git" -ForegroundColor Yellow
         }
     }
 }

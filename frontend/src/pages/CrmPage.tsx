@@ -91,8 +91,8 @@ export function CrmPage() {
         </h1>
         <p className="text-sm text-stone-500 dark:text-stone-400">
           {tr(
-            "Du kannst das optionale CRM jederzeit aktivieren, um Kontakte (Freunde, Vereine, Gastronomie) und Bestellungen zu verwalten – automatisch verknüpft mit deinem Braukalender.",
-            "You can enable the optional CRM anytime to manage contacts (friends, clubs, hospitality) and orders – automatically linked with your Brew Calendar."
+            "Aktiviere das optionale CRM, um Kontakte (Freunde, Vereine, Gastronomie) und Bestellungen zu verwalten. Alle Termine erscheinen automatisch im Braukalender.",
+            "Enable the optional CRM to manage contacts (friends, clubs, hospitality) and orders. All dates appear automatically in your Brew Calendar."
           )}
         </p>
         <Button onClick={() => updateSettings.mutate({ crm_enabled: true })}>
@@ -202,8 +202,8 @@ export function CrmPage() {
           </h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
-              "Einfache Kontakt- und Bestellverwaltung – alle Liefertermine erscheinen automatisch im Braukalender.",
-              "Simple contact and order management – all due dates appear automatically in the Brew Calendar."
+              "Einfache Kontakt- und Bestellverwaltung. Alle Liefertermine erscheinen automatisch im Braukalender.",
+              "Simple contact and order management. All due dates appear automatically in the Brew Calendar."
             )}
           </p>
         </div>
@@ -285,7 +285,7 @@ export function CrmPage() {
                             to={`/sude/${o.brew_id}`}
                             className="text-amber-700 dark:text-amber-400 hover:underline font-medium"
                           >
-                            {tr(`Sud #${o.brew_number}`, `Batch #${o.brew_number}`)} {o.brew_name}
+                            {tr(`Sud #${o.brew_number}`, `Brew #${o.brew_number}`)} {o.brew_name}
                           </Link>
                         ) : (
                           o.recipe_name || "–"

@@ -3,7 +3,7 @@ import { GripVertical, Plus, Search } from "lucide-react";
 import { useHops, useMalts, useMiscIngredients, useYeasts } from "../../api/hooks";
 import type { Hop, Malt, MiscIngredient, Yeast } from "../../api/types";
 import { useI18n } from "../../context/I18nContext";
-import { formatNum } from "../../utils/brewing";
+import { formatNum, translateStoredLabel } from "../../utils/brewing";
 import { BeerColorBadge, Card, Input } from "../ui/primitives";
 
 export type DraggedIngredientPayload =
@@ -19,7 +19,7 @@ interface Props {
 }
 
 export function IngredientPalette({ onQuickAdd }: Props) {
-  const { tr } = useI18n();
+  const { tr, lang } = useI18n();
   const [tab, setTab] = useState<"malt" | "hop" | "yeast" | "misc">("malt");
   const [q, setQ] = useState("");
   const { data: malts = [] } = useMalts();
@@ -99,7 +99,7 @@ export function IngredientPalette({ onQuickAdd }: Props) {
                     <div className="min-w-0">
                       <div className="font-medium text-stone-900 dark:text-stone-100 truncate">{m.name}</div>
                       <div className="text-[10px] text-stone-400">
-                        {m.category} · {tr("Lager", "Stock")} {formatNum(m.stock_kg, 1)} kg
+                        {translateStoredLabel(m.category, lang)} · {tr("Lager", "Stock")} {formatNum(m.stock_kg, 1)} kg
                       </div>
                     </div>
                   </div>
@@ -162,7 +162,7 @@ export function IngredientPalette({ onQuickAdd }: Props) {
                     <div className="min-w-0">
                       <div className="font-medium text-stone-900 dark:text-stone-100 truncate">{y.name}</div>
                       <div className="text-[10px] text-stone-400">
-                        {y.yeast_type} · {tr("EVG", "Att.")} {y.attenuation_pct} %
+                        {translateStoredLabel(y.yeast_type, lang)} · {tr("EVG", "Att.")} {y.attenuation_pct} %
                       </div>
                     </div>
                   </div>
@@ -192,7 +192,7 @@ export function IngredientPalette({ onQuickAdd }: Props) {
                     <div className="min-w-0">
                       <div className="font-medium text-stone-900 dark:text-stone-100 truncate">{m.name}</div>
                       <div className="text-[10px] text-stone-400">
-                        {m.category} · {formatNum(m.stock_amount, 0)} {m.unit}
+                        {translateStoredLabel(m.category, lang)} · {formatNum(m.stock_amount, 0)} {m.unit}
                       </div>
                     </div>
                   </div>

@@ -161,7 +161,7 @@ async def build_og_metadata(
         )
         extra = strip_profile_syntax(brew.tasting_notes) or strip_profile_syntax(brew.water_description)
         if extra:
-            description = _truncate(f"{metrics} — {extra}", 220)
+            description = _truncate(f"{metrics} · {extra}", 220)
         else:
             description = _truncate(
                 f"{metrics} · Bier-Steckbrief Sud #{brew.brew_number} von {brewery_name}",
@@ -179,7 +179,7 @@ async def build_og_metadata(
             description=description,
             url=f"{origin}/p/{brew.public_token}",
             image_url=image_url,
-            image_alt=f"{brew.name} – {brewery_name}",
+            image_alt=f"{brew.name} · {brewery_name}",
             site_name=brewery_name,
         )
 
@@ -199,7 +199,7 @@ async def build_og_metadata(
         date_str = ts.tasted_at.strftime("%d.%m.%Y")
         loc_part = f" · {ts.location.strip()}" if ts.location.strip() else ""
         description = _truncate(
-            f"{mode_label} am {date_str}{loc_part}. Bewerte die Bierproben direkt per Smartphone – ohne Anmeldung.",
+            f"{mode_label} am {date_str}{loc_part}. Bewerte die Bierproben direkt per Smartphone ohne Anmeldung.",
             200,
         )
         return OgMeta(
@@ -217,7 +217,7 @@ async def build_og_metadata(
         if app_settings.landing_show_brewery and brewery is not None:
             tagline = brewery.tagline.strip()
             title = (
-                f"{brewery_name} – {tagline}"
+                f"{brewery_name}: {tagline}"
                 if tagline
                 else f"{brewery_name} · Hausbrauerei & Bier-Steckbriefe"
             )
@@ -246,15 +246,15 @@ async def build_og_metadata(
             description = _truncate(
                 " · ".join(parts)
                 if parts
-                else f"Willkommen bei {brewery_name} – handwerklich gebraute Biere & digitale Steckbriefe.",
+                else f"Willkommen bei {brewery_name}: Handwerklich gebraute Biere und digitale Steckbriefe.",
                 220,
             )
             site_name = brewery_name
         else:
-            title = "BrewKeller – Open-Source Brau-Workbench"
+            title = "BrewKeller: Open-Source Brau-Workbench"
             description = (
-                "Unabhängige Self-Hosted Brau-Workbench für Rezepte, Sude, Braukalender, "
-                "Blindverkostungen & QR-Bier-Steckbriefe."
+                "Selbst-gehostete Brau-Workbench für Rezepte, Sude, Braukalender, "
+                "Blindverkostungen und QR-Bier-Steckbriefe."
             )
             site_name = "BrewKeller"
 

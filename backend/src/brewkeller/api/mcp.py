@@ -23,74 +23,74 @@ MCP_PROTOCOL_VERSION = "2025-03-26"
 MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "list_recipes",
-        "description": "Listet alle Braurezepte in BrewKeller (optional gefiltert nach Suchbegriff).",
+        "description": "List all brewing recipes in BrewKeller. Optionally filter by search text.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "search": {"type": "string", "description": "Optionaler Suchbegriff (Name/Stil)"},
+                "search": {"type": "string", "description": "Optional search query matching name or style"},
             },
         },
     },
     {
         "name": "get_recipe",
-        "description": "Liefert ein einzelnes Rezept inklusive aller Zutaten, Rasten, Berechnungen und Review.",
+        "description": "Get one recipe with ingredients, mash steps, calculations, and technical review.",
         "inputSchema": {
             "type": "object",
-            "properties": {"recipe_id": {"type": "integer", "description": "ID des Rezepts"}},
+            "properties": {"recipe_id": {"type": "integer", "description": "Recipe ID"}},
             "required": ["recipe_id"],
         },
     },
     {
         "name": "create_recipe",
-        "description": "Legt ein neues Braurezept in BrewKeller an.",
+        "description": "Create a new brewing recipe in BrewKeller.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "name": {"type": "string", "description": "Name des Rezepts"},
-                "style": {"type": "string", "description": "Bierstil (z. B. West Coast IPA, Helles)"},
-                "target_volume_l": {"type": "number", "description": "Ausschlagmenge in Litern (Standard 20)"},
-                "target_og_plato": {"type": "number", "description": "Ziel-Stammwürze in °P (Standard 12.5)"},
-                "target_ibu": {"type": "number", "description": "Ziel-Bittere in IBU (Standard 28)"},
-                "notes": {"type": "string", "description": "Notizen zum Rezept"},
+                "name": {"type": "string", "description": "Recipe name"},
+                "style": {"type": "string", "description": "Beer style (for example West Coast IPA or Helles)"},
+                "target_volume_l": {"type": "number", "description": "Target batch volume in liters (default 20)"},
+                "target_og_plato": {"type": "number", "description": "Target original gravity in Plato (default 12.5)"},
+                "target_ibu": {"type": "number", "description": "Target bitterness in IBU (default 28)"},
+                "notes": {"type": "string", "description": "Recipe notes"},
             },
             "required": ["name"],
         },
     },
     {
         "name": "list_brews",
-        "description": "Listet alle Sude (optional gefiltert nach Status: geplant, brautag, gaerung, reifung, abgefuellt, verbraucht).",
+        "description": "List all brews. Optionally filter by status: geplant, brautag, gaerung, reifung, abgefuellt, or verbraucht.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "status": {"type": "string", "description": "Optionaler Sud-Status"},
+                "status": {"type": "string", "description": "Optional brew status filter"},
             },
         },
     },
     {
         "name": "get_brew",
-        "description": "Liefert Details, Messwerte, Gärverlauf, Energiebedarf und Berechnungen eines Suds.",
+        "description": "Get brew details, measurements, fermentation log, energy estimate, and calculations.",
         "inputSchema": {
             "type": "object",
-            "properties": {"brew_id": {"type": "integer", "description": "ID des Suds"}},
+            "properties": {"brew_id": {"type": "integer", "description": "Brew ID"}},
             "required": ["brew_id"],
         },
     },
     {
         "name": "list_inventory",
-        "description": "Zeigt das Rohstofflager (Malze, Hopfen, Hefen, Weitere Zutaten), optional nur leere/niedrige Bestände.",
+        "description": "List ingredients in stock (malts, hops, yeasts, and other ingredients). Optionally filter to low stock.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "low_stock_only": {
                     "type": "boolean",
-                    "description": "Wenn true, nur Rohstoffe mit leerem oder niedrigem Bestand zurückgeben",
+                    "description": "When true, return only empty or low-stock ingredients",
                 },
             },
         },
     },
     {
         "name": "brew_calculators",
-        "description": "Führt Braurechner aus: 'refractometer', 'carbonation' oder 'energy'.",
+        "description": "Run a brewing calculator: refractometer, carbonation, or energy.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -98,7 +98,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                     "type": "string",
                     "enum": ["refractometer", "carbonation", "energy"],
                 },
-                "params": {"type": "object", "description": "Parameter für den gewählten Rechner"},
+                "params": {"type": "object", "description": "Input parameters for the selected calculator"},
             },
             "required": ["calculator"],
         },
@@ -146,7 +146,7 @@ async def _dispatch_tool(
     if name == "get_recipe":
         recipe = await session.get(Recipe, int(arguments["recipe_id"]))
         if recipe is None:
-            return {"isError": True, "content": [{"type": "text", "text": "Rezept nicht gefunden."}]}
+            return {"isError": True, "content": [{"type": "text", "text": "Recipe not found."}]}
         return _tool_text(recipe_service.to_recipe_detail(recipe).model_dump(mode="json"))
 
     if name == "create_recipe":
@@ -172,7 +172,7 @@ async def _dispatch_tool(
     if name == "get_brew":
         brew = await session.get(Brew, int(arguments["brew_id"]))
         if brew is None:
-            return {"isError": True, "content": [{"type": "text", "text": "Sud nicht gefunden."}]}
+            return {"isError": True, "content": [{"type": "text", "text": "Brew not found."}]}
         return _tool_text(brew_service.to_brew_detail(brew).model_dump(mode="json"))
 
     if name == "list_inventory":
@@ -249,9 +249,9 @@ async def _dispatch_tool(
                 thermal_efficiency_pct=float(params.get("thermal_efficiency_pct", 85.0)),
             )
             return _tool_text(res.__dict__)
-        return {"isError": True, "content": [{"type": "text", "text": f"Unbekannter Rechner: {calc_type}"}]}
+        return {"isError": True, "content": [{"type": "text", "text": f"Unknown calculator: {calc_type}."}]}
 
-    return {"isError": True, "content": [{"type": "text", "text": f"Unbekanntes Tool: {name}"}]}
+    return {"isError": True, "content": [{"type": "text", "text": f"Unknown tool: {name}."}]}
 
 
 class McpController(Controller):
@@ -267,7 +267,7 @@ class McpController(Controller):
         app_settings = (await session.execute(select(AppSettings).limit(1))).scalar_one_or_none()
         if app_settings is None or not app_settings.mcp_enabled:
             raise PermissionDeniedException(
-                detail="Die MCP-Schnittstelle ist deaktiviert. Bitte zuerst unter Einstellungen explizit aktivieren."
+                detail="MCP endpoint is disabled. Enable MCP in Settings before calling /mcp."
             )
 
         req_id = data.get("id")
@@ -302,8 +302,13 @@ class McpController(Controller):
                     req_id,
                     {
                         "isError": True,
-                        "content": [{"type": "text", "text": "Ungültige Tool-Parameter."}],
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Invalid tool parameters. Check required fields and value types in tools/list.",
+                            }
+                        ],
                     },
                 )
 
-        return _jsonrpc_error(req_id, -32601, f"Methode nicht unterstützt: {method}")
+        return _jsonrpc_error(req_id, -32601, f"Unsupported JSON-RPC method: {method}.")

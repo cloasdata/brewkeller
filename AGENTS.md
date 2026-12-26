@@ -1,4 +1,4 @@
-# BrewKeller — Agent & Contributor Guide
+# BrewKeller: Agent & Contributor Guide
 
 This file is the canonical engineering reference for human contributors and AI coding agents working on **BrewKeller**.
 
@@ -41,13 +41,13 @@ frontend/src/
 1. **English Code, Bilingual UI:**
    - All source code, identifiers, comments, docstrings, OpenAPI tags, scripts, and docs MUST be written in **English**.
    - All React UI text MUST support both German and English via `useI18n()` (`dict` + `tr(de, en)`).
-   - Keep existing API JSON field names and enum string literals backwards-compatible unless performing a planned migration.
+   - Keep existing API JSON field names and enum string literals backwards-compatible unless doing a planned migration.
 2. **Database Agnosticism & Production Data Preservation:**
    - All models inherit from `Base` (`backend/src/brewkeller/db/base.py`).
-   - Avoid SQLite-only or Postgres-only SQL functions; verify new schemas work with both `sqlite+aiosqlite` and `postgresql+asyncpg` (covered automatically by CI).
+   - Avoid SQLite-only or Postgres-only SQL functions. Check that new schemas work with both `sqlite+aiosqlite` and `postgresql+asyncpg` (covered automatically by CI).
    - **Live production databases exist:** Never drop/reset user data on upgrade. Every new column or table MUST include a portable, idempotent incremental migration in `backend/src/brewkeller/db/session.py` (`_ensure_incremental_columns`) with safe defaults and coverage in `backend/tests/test_migrations.py`.
 3. **Brewing Physics Integrity (`services/brewing_math.py`):**
-   - Preserve dual calculation modes: `target_og` ↔ `free_grain` and `target_ibu` ↔ `grams` (with seamless value carry-over on mode switches).
+   - Preserve dual calculation modes: `target_og` ↔ `free_grain` and `target_ibu` ↔ `grams` (with automatic value carry-over on mode switches).
    - Underlet water (`underlet_water_l`) acts as negative sparge water in mash/sparge balance.
    - Whirlpool hops account for stand time and temperature isomerization (`whirlpool_temp_c`).
    - Every math change MUST include unit tests in `backend/tests/test_brewing_math.py`.
@@ -57,7 +57,7 @@ frontend/src/
    - **Locked Recipes (`is_locked=True`)** reject mutations with HTTP `423 Locked` (except unlocking via `{"is_locked": false}`).
    - **MCP Endpoint (`/mcp`)** stays disabled by default (`AppSettings.mcp_enabled=False` → `403 Forbidden`) until explicitly enabled by the user.
 5. **Theming & Printing:**
-   - Primary buttons and active sidebar items MUST use palette CSS variables (`var(--bk-primary)`, `var(--bk-primary-fg)`, `var(--bk-sidebar-*)`) — never hardcode brand colors.
+   - Primary buttons and active sidebar items MUST use palette CSS variables (`var(--bk-primary)`, `var(--bk-primary-fg)`, `var(--bk-sidebar-*)`). Never hardcode brand colors.
    - Always pair light-mode text/backgrounds with readable `dark:` classes.
    - Printable routes (`/sude/:id/bericht`, `/sude/:id/steckbrief`, `/verkostungen/:id/zettel`) must stay high-contrast light-on-white under `@media print` and hide interactive controls with `print:hidden`.
 
@@ -87,3 +87,23 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs `backend`, `frontend`, and a
 - Never commit `.env`, `*.sqlite3`, `.venv/`, `node_modules/`, or `frontend/dist/`.
 - Keep commits focused with clear English commit messages.
 - Update `docs/DEPLOYMENT.md` or `README.md` whenever adding new environment variables (`BREWKELLER_*`) or deployment requirements.
+
+## 6. Copy & Technical Writing Rules (ASD-STE100 & Anti-Slop)
+
+All documentation, UI strings, backend messages, and scripts MUST follow these five rules:
+
+1. **Verifiable Facts Only (No Hardcoded Claims or Absolutes):**
+   - Never hardcode unverified product claims (such as static allergen/ingredient lists or "unfiltered"), absolute promises ("zero data loss", "never overwritten"), or OS-specific dev commands in production error messages.
+   - Derive public beer profile ingredients dynamically from actual brew ingredients without exposing weights, percentages, or recipe secrets.
+2. **Strict Language Boundaries & Full Bilingual Parity:**
+   - Keep backend code, OpenAPI metadata, MCP schemas, `.env.example`, and scripts in English.
+   - Localize every user-facing string in both German and English (`useI18n()`, bilingual backend fields, or frontend enum maps). Never expose untranslated German acronyms (`SHA`, `T`), raw backend enums (`success`, `Basismalz`), or raw Python exceptions to end users.
+3. **One Canonical Term per Concept:**
+   - Use one fixed term across UI, backend, and docs: `Sud`/`Brew` (reserve `Batch Volume` for volume only), `Brauanlage`/`Equipment`, `Braumeister`/`Master Brewer`, `Peilhilfe`/`Dipstick`, `Anmelden`/`Sign in`, `Seitenleiste`/`Sidebar`, `Einrichtungsassistent`/`Setup Wizard`, `Wiederherstellen`/`Restore`.
+   - Use direct `du` in German UI text and active imperative in English.
+4. **ASD-STE100 Clarity (Short Active Sentences, No Semicolons):**
+   - Keep procedural sentences at or under 20 words (one action per sentence) and descriptive sentences at or under 25 words.
+   - Prefer active voice, split clauses with periods instead of semicolons (`;`), avoid noun stacks longer than three words, and spell out ambiguous abbreviations (`T`, `ca.`, `ggf.`, `Pkg`, `WCF`).
+5. **Anti-Slop Hygiene (No Em Dashes, Buzzwords, Shouting, or Filler):**
+   - Do not use em dashes (`—`), ALL-CAPS emphasis, exclamation marks on neutral notices, generic CTAs (`Get Started`), decorative emojis/arrows in controls (`✨`, `→`), straw-man setups, or empty AI vocabulary (`modern`, `seamless`, `cleanly`, metaphorical `unlock`, `showcase`, `ideal`).
+   - Preserve authentic brewing terminology and specific technical detail instead of over-sterilizing copy.

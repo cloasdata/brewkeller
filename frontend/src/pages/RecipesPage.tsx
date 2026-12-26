@@ -134,7 +134,7 @@ export function RecipesPage() {
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
               "Eigene Braurezepte entwickeln, anpassen und jederzeit für neue Sude verwenden.",
-              "Develop and refine your brewing recipes and launch new batches anytime."
+              "Develop and refine your brewing recipes and start new brews anytime."
             )}
           </p>
         </div>
@@ -215,7 +215,7 @@ export function RecipesPage() {
                     </Link>
                     <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
                       {r.style || tr("Kein Stil", "No style")} · {r.brew_count}{" "}
-                      {r.brew_count === 1 ? tr("Sud", "batch") : tr("Sude", "batches")}{" "}
+                      {r.brew_count === 1 ? tr("Sud", "brew") : tr("Sude", "brews")}{" "}
                       {tr("gebraut", "brewed")}
                     </p>
                   </div>
@@ -270,7 +270,7 @@ export function RecipesPage() {
               <div className="flex items-center justify-between border-t border-stone-100 dark:border-stone-800 px-5 py-3">
                 {!isReadOnly ? (
                   <Button size="sm" onClick={() => openBrewFromRecipe(r)}>
-                    <Beer className="h-3.5 w-3.5" /> {tr("Sud brauen", "Brew Batch")}
+                    <Beer className="h-3.5 w-3.5" /> {tr("Sud brauen", "Start Brew")}
                   </Button>
                 ) : (
                   <span className="text-xs text-stone-400">
@@ -393,15 +393,15 @@ export function RecipesPage() {
         open={Boolean(brewModalRecipe)}
         title={tr(
           `Neuen Sud aus „${brewModalRecipe?.name ?? ""}“ brauen`,
-          `Brew New Batch from "${brewModalRecipe?.name ?? ""}"`
+          `Start New Brew from "${brewModalRecipe?.name ?? ""}"`
         )}
         onClose={() => setBrewModalRecipe(null)}
       >
         <form onSubmit={handleStartBrew} className="space-y-4">
           <p className="text-xs text-stone-500">
             {tr(
-              "Alle Verhältnis-Angaben (%, Zielbittere, g/L, Päckchen/20 L, Wasserzusätze pro 10 L) werden automatisch auf deine Zielmenge und Brauanlage skaliert.",
-              "All ratio-based settings (%, target IBU, g/L, packs/20 L, water additions per 10 L) are automatically scaled to your target batch volume and equipment."
+              "BrewKeller skaliert alle Verhältnis-Angaben (%, Zielbittere, g/L, Päckchen/20 L, Wasserzusätze pro 10 L) automatisch auf deine Zielmenge und Brauanlage.",
+              "BrewKeller automatically scales all ratio-based settings (%, target IBU, g/L, packs/20 L, water additions per 10 L) to your target volume and equipment."
             )}
           </p>
           <Field label={tr("Sudname", "Brew Name")}>

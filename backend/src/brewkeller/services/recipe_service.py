@@ -191,7 +191,7 @@ async def create_recipe(session: AsyncSession, payload: RecipeCreate) -> Recipe:
                 step_type="temperatur",
                 temp_c=72.0,
                 duration_min=20,
-                notes="Alpha-Amylase – Jodprobe am Ende!",
+                notes="Alpha-Amylase, Jodprobe am Ende",
                 sort_order=2,
             ),
             RecipeMashStep(
@@ -872,7 +872,7 @@ async def import_recipe_dict(session: AsyncSession, payload: dict[str, Any]) -> 
     """Imports a recipe from `.brewkeller.json` (or legacy `.brewforge.json`) and links inventory."""
     raw = payload.get("recipe", payload)
     if not isinstance(raw, dict) or not str(raw.get("name", "")).strip():
-        raise ValueError("Ungültiges Rezept-JSON: 'name' fehlt.")
+        raise ValueError("Invalid recipe JSON: 'name' field is missing.")
 
     eq = (
         await session.execute(

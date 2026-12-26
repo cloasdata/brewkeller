@@ -290,8 +290,8 @@ export function DetailsAndCostsTab<T extends BrewableEntity>({
             <CardHeader
               title={tr("QR-Code & Öffentlicher Bier-Steckbrief", "QR Code & Public Beer Profile")}
               subtitle={tr(
-                "Scannbar auf Flaschenetikett oder Zapfhahn – ohne Login und ohne Rezeptgeheimnisse",
-                "Scannable on bottle labels or tap handles – no login required and keeps recipe details private"
+                "Scannbar auf Flaschenetikett oder Zapfhahn ohne Anmeldung und ohne Rezeptgeheimnisse",
+                "Scannable on bottle labels or tap handles without sign-in. Keeps recipe details private."
               )}
               action={
                 !readOnly ? (
@@ -325,8 +325,8 @@ export function DetailsAndCostsTab<T extends BrewableEntity>({
                 <div className="space-y-3 min-w-0 flex-1">
                   <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
                     {tr(
-                      "Der Flaschen-QR-Code schaltet Bewertungen direkt beim Scannen frei. Über den normalen Link ohne QR-Parameter greift dagegen automatisch deine Flaschen-Prüfung (Etiketten-Code / MHD).",
-                      "Scanning the bottle QR code automatically unlocks ratings. Regular web links without the QR key require your configured bottle label challenge (Lot / Best Before)."
+                      "Der Flaschen-QR-Code erlaubt Bewertungen direkt nach dem Scannen. Über den normalen Link müssen Gäste zuerst den Etiketten-Code oder das MHD eingeben.",
+                      "Scanning the bottle QR code opens the rating form directly. Guests opening the plain link must verify the bottle label code or best-before date first."
                     )}
                   </p>
                   <div className="rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 px-3 py-2 text-xs font-mono text-stone-600 dark:text-stone-300 truncate">
@@ -422,8 +422,8 @@ export function DetailsAndCostsTab<T extends BrewableEntity>({
                   {brew.rating_verification_mode === "closed" && (
                     <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
                       {tr(
-                        "Bewertung derzeit geschlossen: Gäste können den Steckbrief lesen, aber noch nicht bewerten (auch nicht per QR-Scan). Ideal, bis der Sud abgefüllt ist – deine Etiketten- & QR-Einstellungen bleiben gespeichert.",
-                        "Ratings currently closed: Guests can still read the Beer Profile, but cannot submit ratings (even via QR scan). Ideal until the batch is bottled — your label & QR settings remain saved."
+                        "Bewertungen sind pausiert. Gäste sehen den Steckbrief, können aber nicht bewerten (auch nicht per QR-Scan). Deine Etiketten- und QR-Einstellungen bleiben gespeichert.",
+                        "Ratings are paused. Guests can read the Beer Profile, but cannot submit ratings (even via QR scan). Your label and QR settings remain saved."
                       )}
                     </div>
                   )}
@@ -499,8 +499,8 @@ export function DetailsAndCostsTab<T extends BrewableEntity>({
                     <Field
                       label={tr("Mindesthaltbarkeitsdatum (MHD)", "Best Before Date")}
                       hint={tr(
-                        "Optional – kann dynamisch als Etiketten-Prüfung genutzt werden",
-                        "Optional — can be used dynamically as the label challenge"
+                        "Optional: Kann dynamisch als Etiketten-Prüfung genutzt werden",
+                        "Optional: Use dynamically as the bottle label challenge"
                       )}
                     >
                       <Input

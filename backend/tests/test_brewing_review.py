@@ -64,4 +64,5 @@ def test_review_flags_thick_mash_with_high_evaporation() -> None:
         evaporation_rate_l_per_h=6.5,
     )
     assert any("Maische recht dick" in f.title for f in review.findings)
+    assert all(f.title_en and f.message_en and f.category_en for f in review.findings)
 

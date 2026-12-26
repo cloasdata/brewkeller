@@ -51,6 +51,108 @@ def _serving_temp_label(style: str, abv_pct: float) -> str:
     return "8–10 °C"
 
 
+def _build_ingredients_summary(brew: Brew) -> tuple[str, str]:
+    """Derive general ingredient and allergen categories without exposing recipe amounts."""
+    items_de: list[str] = ["Brauwasser"]
+    items_en: list[str] = ["Brewing water"]
+
+    has_barley = False
+    has_wheat = False
+    has_rye = False
+    has_spelt = False
+    has_oats = False
+    has_corn = False
+    has_rice = False
+    has_buckwheat = False
+    has_other_malt = False
+
+    for m in brew.malts:
+        text = f"{m.name} {m.category}".lower()
+        matched_non_barley = False
+        if any(k in text for k in ("weizen", "wheat")):
+            has_wheat = True
+            matched_non_barley = True
+        if any(k in text for k in ("roggen", "rye")):
+            has_rye = True
+            matched_non_barley = True
+        if any(k in text for k in ("dinkel", "spelt")):
+            has_spelt = True
+            matched_non_barley = True
+        if any(k in text for k in ("hafer", "oat")):
+            has_oats = True
+            matched_non_barley = True
+        if any(k in text for k in ("mais", "corn", "maize")):
+            has_corn = True
+            matched_non_barley = True
+        if any(k in text for k in ("reis", "rice")):
+            has_rice = True
+            matched_non_barley = True
+        if any(k in text for k in ("buchweizen", "buckwheat")):
+            has_buckwheat = True
+            matched_non_barley = True
+
+        if any(k in text for k in ("gerste", "barley")):
+            has_barley = True
+        elif not matched_non_barley:
+            if any(
+                k in text
+                for k in (
+                    "pils",
+                    "münch",
+                    "munich",
+                    "wiener",
+                    "vienna",
+                    "pale",
+                    "maris",
+                    "cara",
+                    "crystal",
+                    "röst",
+                    "roast",
+                    "black",
+                    "chocolate",
+                    "melanoid",
+                    "sauer",
+                    "acidulated",
+                    "amber",
+                    "biscuit",
+                    "abbey",
+                    "malz",
+                    "malt",
+                )
+            ):
+                has_barley = True
+            else:
+                has_other_malt = True
+
+    grain_pairs = [
+        (has_barley, "Gerstenmalz", "barley malt"),
+        (has_wheat, "Weizenmalz", "wheat malt"),
+        (has_rye, "Roggenmalz", "rye malt"),
+        (has_spelt, "Dinkelmalz", "spelt malt"),
+        (has_oats, "Hafer", "oats"),
+        (has_corn, "Mais", "corn"),
+        (has_rice, "Reis", "rice"),
+        (has_buckwheat, "Buchweizen", "buckwheat"),
+        (has_other_malt, "Malz", "malt"),
+    ]
+    for present, de_name, en_name in grain_pairs:
+        if present:
+            items_de.append(de_name)
+            items_en.append(en_name)
+
+    if brew.hops:
+        items_de.append("Hopfen")
+        items_en.append("hops")
+    if brew.yeasts:
+        items_de.append("Hefe")
+        items_en.append("yeast")
+    if brew.miscs:
+        items_de.append("weitere Zutaten")
+        items_en.append("other ingredients")
+
+    return ", ".join(items_de), ", ".join(items_en)
+
+
 class PublicController(Controller):
     """Public endpoints without login (QR beer profile & guest tasting ratings)."""
 
@@ -164,7 +266,7 @@ class PublicController(Controller):
                     )
         fallback = load_fallback_logo()
         if fallback is None:
-            raise NotFoundException(detail="Vorschaubild nicht verfügbar.")
+            raise NotFoundException(detail="Preview image not available.")
         raw, mime = fallback
         return Response(
             content=raw,
@@ -183,7 +285,7 @@ class PublicController(Controller):
             await session.execute(select(Brew).where(Brew.public_token == public_token))
         ).scalar_one_or_none()
         if brew is None or not brew.is_public_profile:
-            raise NotFoundException(detail="Öffentlicher Bier-Steckbrief nicht gefunden oder deaktiviert.")
+            raise NotFoundException(detail="Public beer profile not found or disabled.")
 
         if brew.label_image_url:
             decoded = decode_raster_data_url(brew.label_image_url)
@@ -210,7 +312,7 @@ class PublicController(Controller):
 
         fallback = load_fallback_logo()
         if fallback is None:
-            raise NotFoundException(detail="Vorschaubild nicht verfügbar.")
+            raise NotFoundException(detail="Preview image not available.")
         raw, mime = fallback
         return Response(
             content=raw,
@@ -230,7 +332,7 @@ class PublicController(Controller):
             await session.execute(select(Brew).where(Brew.public_token == public_token))
         ).scalar_one_or_none()
         if brew is None or not brew.is_public_profile:
-            raise NotFoundException(detail="Öffentlicher Bier-Steckbrief nicht gefunden oder deaktiviert.")
+            raise NotFoundException(detail="Public beer profile not found or disabled.")
 
         brewery = (
             await session.execute(select(BreweryProfile).order_by(BreweryProfile.id.asc()).limit(1))
@@ -301,6 +403,8 @@ class PublicController(Controller):
             None if (is_label_challenge and eff_type == "best_before") else brew.best_before_date
         )
 
+        ingredients_de, ingredients_en = _build_ingredients_summary(brew)
+
         return PublicBeerProfileRead(
             public_token=brew.public_token,
             brew_number=brew.brew_number,
@@ -308,7 +412,7 @@ class PublicController(Controller):
             style=brew.style,
             status=brew.status,  # type: ignore[arg-type]
             label_image_url=brew.label_image_url,
-            brewery_name=brewery.name if brewery else "Hausbrauerei",
+            brewery_name=brewery.name if brewery else "BrewKeller",
             brewery_tagline=brewery.tagline if brewery else "",
             brewery_location=brewery.location if brewery else "",
             brewery_logo_url=brewery.logo_data_url if brewery else "",
@@ -331,6 +435,8 @@ class PublicController(Controller):
             water_description=strip_profile_syntax(brew.water_description),
             tasting_notes=strip_profile_syntax(brew.tasting_notes),
             serving_temp_label=_serving_temp_label(brew.style, abv),
+            ingredients_summary_de=ingredients_de,
+            ingredients_summary_en=ingredients_en,
             rating_count=rating_count,
             avg_overall_score=avg_overall,
             rating_verification_mode=brew.rating_verification_mode,  # type: ignore[arg-type]
@@ -355,18 +461,19 @@ class PublicController(Controller):
             await session.execute(select(Brew).where(Brew.public_token == public_token))
         ).scalar_one_or_none()
         if brew is None or not brew.is_public_profile:
-            raise NotFoundException(detail="Öffentlicher Bier-Steckbrief nicht gefunden oder deaktiviert.")
+            raise NotFoundException(detail="Public beer profile not found or disabled.")
         if (brew.rating_verification_mode or "").strip().lower() == "closed":
             raise PermissionDeniedException(
-                detail="Bewertungen sind für diesen Sud derzeit geschlossen."
+                detail="Ratings are closed for this brew."
             )
 
         client_ip = extract_client_ip(request)
         status_before = rating_limiter.get_status(client_ip, brew.public_token)
         if status_before.locked_seconds > 0:
             mins = max(1, (status_before.locked_seconds + 59) // 60)
+            unit = "minute" if mins == 1 else "minutes"
             raise TooManyRequestsException(
-                detail=f"Zu viele Fehlversuche. Bitte in ca. {mins} Minute(n) erneut versuchen.",
+                detail=f"Too many failed attempts. Try again in {mins} {unit}.",
                 extra={
                     "attempts_remaining": 0,
                     "locked_seconds": status_before.locked_seconds,
@@ -375,7 +482,7 @@ class PublicController(Controller):
 
         if not rating_limiter.check_rating_quota(client_ip, brew.public_token):
             raise TooManyRequestsException(
-                detail="Du hast dieses Bier kürzlich bereits bewertet. Bitte später erneut versuchen."
+                detail="You already rated this brew recently. Try again later."
             )
 
         ok, reason = verify_bottle_challenge(brew, data.qr_key, data.challenge_answer)
@@ -383,8 +490,9 @@ class PublicController(Controller):
             after = rating_limiter.record_failure(client_ip, brew.public_token)
             if after.locked_seconds > 0:
                 mins = max(1, (after.locked_seconds + 59) // 60)
+                unit = "minute" if mins == 1 else "minutes"
                 raise TooManyRequestsException(
-                    detail=f"Zu viele Fehlversuche – Bewertungen für ca. {mins} Minute(n) gesperrt.",
+                    detail=f"Too many failed attempts. Ratings locked for {mins} {unit}.",
                     extra={
                         "attempts_remaining": 0,
                         "locked_seconds": after.locked_seconds,
@@ -392,11 +500,13 @@ class PublicController(Controller):
                 )
             if reason == "qr_only":
                 raise PermissionDeniedException(
-                    detail="Bewertungen sind für diesen Sud nur per QR-Code-Scan direkt von der Flasche möglich.",
+                    detail="Scan the QR code on the bottle to rate this brew.",
                     extra={"attempts_remaining": after.attempts_remaining, "locked_seconds": 0},
                 )
+            rem = after.attempts_remaining
+            attempt_word = "attempt" if rem == 1 else "attempts"
             raise PermissionDeniedException(
-                detail=f"Etiketten-Prüfung nicht korrekt. Noch {after.attempts_remaining} Versuch(e) übrig.",
+                detail=f"Bottle label check failed. {rem} {attempt_word} remaining.",
                 extra={"attempts_remaining": after.attempts_remaining, "locked_seconds": 0},
             )
 
@@ -415,18 +525,19 @@ class PublicController(Controller):
             await session.execute(select(Brew).where(Brew.public_token == public_token))
         ).scalar_one_or_none()
         if brew is None or not brew.is_public_profile:
-            raise NotFoundException(detail="Öffentlicher Bier-Steckbrief nicht gefunden oder deaktiviert.")
+            raise NotFoundException(detail="Public beer profile not found or disabled.")
         if (brew.rating_verification_mode or "").strip().lower() == "closed":
             raise PermissionDeniedException(
-                detail="Bewertungen sind für diesen Sud derzeit geschlossen."
+                detail="Ratings are closed for this brew."
             )
 
         client_ip = extract_client_ip(request)
         status_before = rating_limiter.get_status(client_ip, brew.public_token)
         if status_before.locked_seconds > 0:
             mins = max(1, (status_before.locked_seconds + 59) // 60)
+            unit = "minute" if mins == 1 else "minutes"
             raise TooManyRequestsException(
-                detail=f"Zu viele Fehlversuche. Bitte in ca. {mins} Minute(n) erneut versuchen.",
+                detail=f"Too many failed attempts. Try again in {mins} {unit}.",
                 extra={
                     "attempts_remaining": 0,
                     "locked_seconds": status_before.locked_seconds,
@@ -435,7 +546,7 @@ class PublicController(Controller):
 
         if not rating_limiter.check_rating_quota(client_ip, brew.public_token):
             raise TooManyRequestsException(
-                detail="Du hast dieses Bier kürzlich bereits bewertet. Bitte später erneut versuchen."
+                detail="You already rated this brew recently. Try again later."
             )
 
         ok, reason = verify_bottle_challenge(brew, data.qr_key, data.challenge_answer)
@@ -443,8 +554,9 @@ class PublicController(Controller):
             after = rating_limiter.record_failure(client_ip, brew.public_token)
             if after.locked_seconds > 0:
                 mins = max(1, (after.locked_seconds + 59) // 60)
+                unit = "minute" if mins == 1 else "minutes"
                 raise TooManyRequestsException(
-                    detail=f"Zu viele Fehlversuche – Bewertungen für ca. {mins} Minute(n) gesperrt.",
+                    detail=f"Too many failed attempts. Ratings locked for {mins} {unit}.",
                     extra={
                         "attempts_remaining": 0,
                         "locked_seconds": after.locked_seconds,
@@ -452,11 +564,13 @@ class PublicController(Controller):
                 )
             if reason == "qr_only":
                 raise PermissionDeniedException(
-                    detail="Bewertungen sind für diesen Sud nur per QR-Code-Scan direkt von der Flasche möglich.",
+                    detail="Scan the QR code on the bottle to rate this brew.",
                     extra={"attempts_remaining": after.attempts_remaining, "locked_seconds": 0},
                 )
+            rem = after.attempts_remaining
+            attempt_word = "attempt" if rem == 1 else "attempts"
             raise PermissionDeniedException(
-                detail=f"Etiketten-Prüfung nicht korrekt. Noch {after.attempts_remaining} Versuch(e) übrig.",
+                detail=f"Bottle label check failed. {rem} {attempt_word} remaining.",
                 extra={"attempts_remaining": after.attempts_remaining, "locked_seconds": 0},
             )
 
@@ -505,7 +619,7 @@ class PublicController(Controller):
         )
         return {
             "status": "ok",
-            "message": "Vielen Dank für deine Bewertung!",
+            "message": "Rating saved.",
             "rating_count": len(scores),
             "avg_overall_score": round(sum(scores) / len(scores), 1) if scores else None,
         }
@@ -522,7 +636,7 @@ class PublicController(Controller):
             )
         ).scalar_one_or_none()
         if ts is None or not ts.allow_public_submissions:
-            raise NotFoundException(detail="Öffentliche Verkostung nicht gefunden oder geschlossen.")
+            raise NotFoundException(detail="Public tasting not found or closed.")
 
         brewery = (
             await session.execute(select(BreweryProfile).order_by(BreweryProfile.id.asc()).limit(1))
@@ -568,14 +682,14 @@ class PublicController(Controller):
             )
         ).scalar_one_or_none()
         if ts is None:
-            raise NotFoundException(detail="Öffentliche Verkostung nicht gefunden.")
+            raise NotFoundException(detail="Public tasting not found.")
         if not ts.allow_public_submissions:
-            raise ClientException(detail="Diese Verkostung nimmt aktuell keine neuen Bewertungen an.")
+            raise ClientException(detail="This tasting session is closed to new submissions.")
 
         client_ip = extract_client_ip(request)
         if not tasting_limiter.check_and_record(client_ip, public_token):
             raise TooManyRequestsException(
-                detail="Zu viele Bewertungen in kurzer Zeit. Bitte später erneut versuchen."
+                detail="Too many submissions in a short time. Try again later."
             )
 
         code = data.sample_code.strip() or "Probe A"
@@ -603,6 +717,6 @@ class PublicController(Controller):
 
         return {
             "status": "ok",
-            "message": f"Bewertung für {code} gespeichert – Prost!",
+            "message": f"Rating saved for {code}.",
             "entry_id": entry.id,
         }

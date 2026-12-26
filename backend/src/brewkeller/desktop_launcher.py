@@ -151,7 +151,7 @@ def render_default_env_file(secret_key: str) -> str:
         "# work from smartphones on the same Wi-Fi (example: http://192.168.178.50:8000)\n"
         "# BREWKELLER_PUBLIC_BASE_URL=\n"
         "\n"
-        "# Optional: force tray menu language (de or en); empty = follow Windows language\n"
+        "# Optional: set tray menu language (de or en). Leave empty to follow Windows\n"
         "# BREWKELLER_TRAY_LANG=\n"
     )
 
@@ -253,11 +253,11 @@ def get_tray_strings(language: str) -> dict[str, str]:
             "started_title": "BrewKeller gestartet",
             "started_body": "Erreichbar unter {url}. Klick auf das Symbol öffnet die App.",
             "started_port_fallback": (
-                "Port {preferred} war belegt – läuft stattdessen auf {url}."
+                "Port {preferred} ist belegt. BrewKeller läuft auf {url}."
             ),
             "copied_title": "Adresse kopiert",
             "copied_body": "{url} wurde in die Zwischenablage kopiert.",
-            "error_title": "BrewKeller – Startfehler",
+            "error_title": "BrewKeller: Startfehler",
             "error_body": (
                 "BrewKeller konnte nicht gestartet werden:\n\n{error}\n\n"
                 "Details stehen im Protokoll:\n{log_file}"
@@ -275,11 +275,11 @@ def get_tray_strings(language: str) -> dict[str, str]:
         "started_title": "BrewKeller Started",
         "started_body": "Running at {url}. Click the tray icon to open the app.",
         "started_port_fallback": (
-            "Port {preferred} was busy — running on {url} instead."
+            "Port {preferred} is in use. BrewKeller is running on {url}."
         ),
         "copied_title": "Address Copied",
         "copied_body": "Copied {url} to the clipboard.",
-        "error_title": "BrewKeller — Startup Error",
+        "error_title": "BrewKeller: Startup Error",
         "error_body": (
             "BrewKeller failed to start:\n\n{error}\n\n"
             "See the log file for details:\n{log_file}"
@@ -327,7 +327,7 @@ def apply_portable_environment(
         and not _parse_bool(os.environ.get("BREWKELLER_ALLOW_UNAUTHENTICATED_LAN"), False)
     ):
         logging.getLogger(__name__).warning(
-            "BREWKELLER_HOST=%s exposes BrewKeller beyond localhost; enforcing "
+            "BREWKELLER_HOST=%s exposes BrewKeller beyond localhost. Enforcing "
             "BREWKELLER_AUTH_ENABLED=true (set BREWKELLER_ALLOW_UNAUTHENTICATED_LAN=true to override).",
             host,
         )
@@ -820,7 +820,7 @@ def _run_with_tray(
         server.should_exit = True
         server_thread.join(timeout=6.0)
         _remove_runtime_info(paths.runtime_file)
-        logger.info("BrewKeller stopped cleanly.")
+        logger.info("BrewKeller stopped.")
 
 
 def _run_headless(
@@ -866,7 +866,7 @@ def _run_headless(
         return 0
     finally:
         _remove_runtime_info(paths.runtime_file)
-        logger.info("BrewKeller stopped cleanly.")
+        logger.info("BrewKeller stopped.")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -925,18 +925,18 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
             if existing_url:
                 for _ in range(10):
                     if probe_health(existing_url, timeout=0.6):
-                        logger.info("Existing instance active at %s — opening browser.", existing_url)
+                        logger.info("Existing instance is active at %s. Opening browser.", existing_url)
                         if not args.no_browser:
                             webbrowser.open(existing_url)
                         return 0
                     time.sleep(0.3)
-            logger.info("Another instance holds the startup lock; exiting duplicate launch.")
+            logger.info("Another instance holds the startup lock. Exiting duplicate launch.")
             return 0
 
         actual_port = find_available_port(config.host, config.port)
         if actual_port != config.port:
             logger.warning(
-                "Configured port %d is already in use; falling back to port %d.",
+                "Configured port %d is already in use. Falling back to port %d.",
                 config.port,
                 actual_port,
             )
@@ -949,7 +949,7 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
             try:
                 return _run_with_tray(paths, config, actual_port, settings.app_version)
             except ImportError:
-                logger.warning("pystray/Pillow not available; falling back to console mode.")
+                logger.warning("pystray/Pillow not available. Falling back to console mode.")
                 return _run_headless(paths, config, actual_port, settings.app_version)
         return _run_headless(paths, config, actual_port, settings.app_version)
 

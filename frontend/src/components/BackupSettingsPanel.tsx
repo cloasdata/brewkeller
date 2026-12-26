@@ -119,7 +119,7 @@ export function BackupSettingsPanel() {
           dateStyle: "short",
           timeStyle: "short",
         })
-      : "—";
+      : "–";
 
   const timeValue = `${String(scheduleHour).padStart(2, "0")}:${String(scheduleMinute).padStart(2, "0")}`;
 
@@ -262,8 +262,8 @@ export function BackupSettingsPanel() {
     if (!file) return;
     const confirmed = window.confirm(
       tr(
-        `ACHTUNG: Die Wiederherstellung aus „${file.name}“ überschreibt ALLE aktuellen Rezepte, Sude, Rohstoffe, Anlagen, Verkostungen und Benutzerdaten! Fortfahren?`,
-        `WARNING: Restoring from "${file.name}" will overwrite ALL current recipes, brews, ingredients, equipment, tastings, and users! Continue?`
+        `Die Wiederherstellung aus „${file.name}“ überschreibt alle aktuellen Rezepte, Sude, Rohstoffe, Anlagen, Verkostungen und Benutzerdaten. Möchtest du fortfahren?`,
+        `Restoring from "${file.name}" replaces all current recipes, brews, ingredients, equipment, tastings, and users. Continue?`
       )
     );
     if (!confirmed) return;
@@ -285,8 +285,8 @@ export function BackupSettingsPanel() {
   async function handleRestoreLocal(filename: string) {
     const confirmed = window.confirm(
       tr(
-        `ACHTUNG: Lokales Backup „${filename}“ wirklich wiederherstellen? Alle aktuellen Daten werden überschrieben!`,
-        `WARNING: Really restore local backup "${filename}"? All current data will be overwritten!`
+        `Lokales Backup „${filename}“ wiederherstellen? Dies überschreibt alle aktuellen Daten.`,
+        `Restore local backup "${filename}"? This replaces all current data.`
       )
     );
     if (!confirmed) return;
@@ -332,8 +332,8 @@ export function BackupSettingsPanel() {
         <CardHeader
           title={tr("Automatisches Backup & Wiederherstellung", "Automated Backup & Restore")}
           subtitle={tr(
-            "Datenbank-unabhängige Voll-Snapshots (.json.gz) für SQLite, PostgreSQL & MariaDB — direkt in BrewKeller geplant",
-            "Database-agnostic full snapshots (.json.gz) for SQLite, PostgreSQL & MariaDB — scheduled inside BrewKeller"
+            "Datenbank-unabhängige Voll-Snapshots (.json.gz) für SQLite, PostgreSQL und MariaDB, direkt in BrewKeller geplant",
+            "Database-agnostic full snapshots (.json.gz) for SQLite, PostgreSQL, and MariaDB, scheduled in BrewKeller"
           )}
           action={
             <div className="flex flex-wrap items-center gap-2">
@@ -355,7 +355,7 @@ export function BackupSettingsPanel() {
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="h-4 w-4" />
-                {tr("Restore aus Datei", "Restore from File")}
+                {tr("Aus Datei wiederherstellen", "Restore from File")}
               </Button>
               <input
                 ref={fileInputRef}
@@ -592,7 +592,7 @@ export function BackupSettingsPanel() {
                       }}
                       placeholder={
                         config?.webdav_password_set && !clearWebdavPassword
-                          ? "•••••••• (gespeichert)"
+                          ? tr("•••••••• (gespeichert)", "•••••••• (saved)")
                           : ""
                       }
                       autoComplete="new-password"
@@ -615,7 +615,7 @@ export function BackupSettingsPanel() {
 
                 <Field
                   label={tr("Unterordner (optional)", "Subfolder (optional)")}
-                  hint="z. B. BrewKeller/Backups"
+                  hint={tr("z. B. BrewKeller/Backups", "Example: BrewKeller/Backups")}
                 >
                   <Input
                     value={webdavRemotePath}
@@ -720,7 +720,7 @@ export function BackupSettingsPanel() {
                       }}
                       placeholder={
                         config?.s3_secret_access_key_set && !clearS3Secret
-                          ? "•••••••• (gespeichert)"
+                          ? tr("•••••••• (gespeichert)", "•••••••• (saved)")
                           : ""
                       }
                       autoComplete="new-password"
@@ -872,7 +872,7 @@ export function BackupSettingsPanel() {
                         onClick={() => handleRestoreLocal(f.filename)}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        {tr("Restore", "Restore")}
+                        {tr("Wiederherstellen", "Restore")}
                       </Button>
                     </div>
                   </div>
@@ -901,6 +901,20 @@ export function BackupSettingsPanel() {
                       : run.status === "partial"
                         ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300"
                         : "bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300";
+                  const statusLabel =
+                    run.status === "success"
+                      ? tr("Erfolgreich", "Success")
+                      : run.status === "partial"
+                        ? tr("Teilweise", "Partial")
+                        : tr("Fehlgeschlagen", "Failed");
+                  const triggerLabel =
+                    run.trigger === "manual"
+                      ? tr("Manuell", "Manual")
+                      : run.trigger === "scheduled"
+                        ? tr("Geplant", "Scheduled")
+                        : run.trigger === "restore"
+                          ? tr("Wiederherstellung", "Restore")
+                          : run.trigger;
                   return (
                     <div key={run.id} className="py-2.5 space-y-1 text-xs">
                       <div className="flex items-center justify-between gap-2">
@@ -908,13 +922,13 @@ export function BackupSettingsPanel() {
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusClass}`}
                           >
-                            {run.status}
+                            {statusLabel}
                           </span>
                           <span className="rounded bg-stone-100 dark:bg-stone-800 px-1.5 py-0.5 text-[10px] text-stone-600 dark:text-stone-300">
-                            {run.trigger}
+                            {triggerLabel}
                           </span>
                           <span className="font-mono text-stone-700 dark:text-stone-200 truncate">
-                            {run.filename || "—"}
+                            {run.filename || "–"}
                           </span>
                         </div>
                         <span className="text-stone-400 shrink-0">
@@ -932,7 +946,12 @@ export function BackupSettingsPanel() {
                                 : "text-rose-600 dark:text-rose-400"
                             }
                           >
-                            {t.target}: {t.status}
+                            {t.target === "local" ? tr("Lokal", "Local") : t.target}:{" "}
+                            {t.status === "success"
+                              ? tr("OK", "OK")
+                              : t.status === "failed"
+                                ? tr("Fehler", "Failed")
+                                : tr("Übersprungen", "Skipped")}
                             {t.pruned > 0 ? ` (-${t.pruned})` : ""}
                           </span>
                         ))}

@@ -60,7 +60,7 @@ export function TastingsPage() {
   });
 
   const [entryForm, setEntryForm] = useState({
-    sample_code: "Probe A",
+    sample_code: tr("Probe A", "Sample A"),
     brew_id: "",
     beer_name: "",
     beer_style: "",
@@ -147,12 +147,12 @@ export function TastingsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
-            {tr("Verkostungsberichte", "Tasting Reports")}
+            {dict.nav.tastings}
           </h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
-              "Strukturierte Verkostungen für eigene Sude & Vergleichsbiere – offen oder als Blindverkostung mit späterer Auflösung.",
-              "Structured tastings for your own brews & commercial benchmarks – open or blind with a reveal toggle."
+              "Strukturierte Verkostungen für eigene Sude und Vergleichsbiere. Offen oder als Blindverkostung mit späterer Auflösung.",
+              "Structured tastings for your own brews and commercial benchmarks. Run them open or blind with a reveal toggle."
             )}
           </p>
         </div>
@@ -276,8 +276,8 @@ export function TastingsPage() {
                               if (
                                 window.confirm(
                                   tr(
-                                    `Verkostung „${s.title}“ wirklich löschen?`,
-                                    `Really delete tasting "${s.title}"?`
+                                    `Verkostung „${s.title}“ löschen?`,
+                                    `Delete tasting "${s.title}"?`
                                   )
                                 )
                               ) {
@@ -305,10 +305,10 @@ export function TastingsPage() {
                       <tr className="border-b border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-800/60 text-left text-xs font-semibold text-stone-500 dark:text-stone-400">
                         <th className="px-5 py-2.5">{tr("Probe / Bier", "Sample / Beer")}</th>
                         <th className="px-3 py-2.5">{tr("Verkoster", "Taster")}</th>
-                        <th className="px-3 py-2.5 text-center">{tr("Optik", "Appear.")}</th>
+                        <th className="px-3 py-2.5 text-center">{tr("Optik", "Appearance")}</th>
                         <th className="px-3 py-2.5 text-center">{tr("Aroma", "Aroma")}</th>
-                        <th className="px-3 py-2.5 text-center">{tr("Geschm.", "Flavor")}</th>
-                        <th className="px-3 py-2.5 text-center">{tr("Mundg.", "Mouthf.")}</th>
+                        <th className="px-3 py-2.5 text-center">{tr("Geschmack", "Flavor")}</th>
+                        <th className="px-3 py-2.5 text-center">{tr("Mundgefühl", "Mouthfeel")}</th>
                         <th className="px-3 py-2.5 text-center">{tr("Gesamt", "Overall")}</th>
                         <th className="px-3 py-2.5 text-right">{tr("Punkte", "Points")}</th>
                         <th className="px-4 py-2.5">{tr("Notizen & Fehlaromen", "Notes & Off-Flavors")}</th>
@@ -339,7 +339,7 @@ export function TastingsPage() {
                                       ? e.sample_code
                                       : `${e.beer_name || e.sample_code}${
                                           e.brew_number
-                                            ? ` (${tr(`Sud #${e.brew_number}`, `Batch #${e.brew_number}`)})`
+                                            ? ` (${tr(`Sud #${e.brew_number}`, `Brew #${e.brew_number}`)})`
                                             : ""
                                         }`}
                                   </div>
@@ -451,7 +451,7 @@ export function TastingsPage() {
               </strong>
               {tr(
                 "Biernamen und Sudnummern bleiben verborgen (nur Proben-Codes wie „Probe A“ sichtbar), bis du die Verkostung per Klick auflöst.",
-                'Beer names and batch numbers stay hidden (only sample codes like "Sample A" are shown) until you click Reveal.'
+                'Beer names and brew numbers stay hidden (only sample codes like "Sample A" are shown) until you click Reveal.'
               )}
             </span>
           </label>
@@ -532,7 +532,7 @@ export function TastingsPage() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-            <Field label={tr("Optik (1–5)", "Appear. (1–5)")}>
+            <Field label={tr("Optik (1–5)", "Appearance (1–5)")}>
               <Input
                 type="number"
                 min={1}
@@ -550,7 +550,7 @@ export function TastingsPage() {
                 onChange={(e) => setEntryForm({ ...entryForm, aroma_score: Number(e.target.value) })}
               />
             </Field>
-            <Field label={tr("Geschm. (1–5)", "Flavor (1–5)")}>
+            <Field label={tr("Geschmack (1–5)", "Flavor (1–5)")}>
               <Input
                 type="number"
                 min={1}
@@ -559,7 +559,7 @@ export function TastingsPage() {
                 onChange={(e) => setEntryForm({ ...entryForm, taste_score: Number(e.target.value) })}
               />
             </Field>
-            <Field label={tr("Mundg. (1–5)", "Mouthf. (1–5)")}>
+            <Field label={tr("Mundgefühl (1–5)", "Mouthfeel (1–5)")}>
               <Input
                 type="number"
                 min={1}
@@ -643,13 +643,13 @@ export function TastingsPage() {
             <div className="space-y-4">
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 {tr(
-                  "Gäste können diesen QR-Code mit dem Smartphone scannen und ihre Bewertung ohne Login abgeben.",
-                  "Guests can scan this QR code with their smartphone and submit their rating without logging in."
+                  "Gäste können diesen QR-Code mit dem Smartphone scannen und ihre Bewertung ohne Anmeldung abgeben.",
+                  "Guests can scan this QR code with their smartphone and submit their rating without signing in."
                 )}
                 {qrSession.is_blind && !qrSession.is_revealed
                   ? tr(
-                      " Im Blindmodus sehen Gäste ausschließlich die Proben-Codes (z. B. Probe A) – keine Biernamen.",
-                      " In blind mode, guests only see the sample codes (e.g. Sample A) – no beer names."
+                      " Im Blindmodus sehen Gäste nur die Proben-Codes (z. B. Probe A) und keine Biernamen.",
+                      " In blind mode, guests see only the sample codes (e.g. Sample A) and no beer names."
                     )
                   : ""}
               </p>

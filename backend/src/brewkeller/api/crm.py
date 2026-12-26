@@ -23,7 +23,7 @@ def _to_order_read(o: Order) -> OrderRead:
         id=o.id,
         customer_id=o.customer_id,
         customer_name_fallback=o.customer_name_fallback,
-        customer_name=o.customer.name if o.customer else (o.customer_name_fallback or "Unbekannt"),
+        customer_name=o.customer.name if o.customer else (o.customer_name_fallback or "Unknown"),
         title=o.title,
         recipe_id=o.recipe_id,
         brew_id=o.brew_id,
@@ -66,7 +66,7 @@ class CrmController(Controller):
     ) -> CustomerRead:
         cust = await session.get(Customer, customer_id)
         if cust is None:
-            raise NotFoundException(detail="Kunde nicht gefunden.")
+            raise NotFoundException(detail="Customer not found.")
         for k, v in data.model_dump(exclude_unset=True).items():
             setattr(cust, k, v)
         await session.flush()
@@ -77,7 +77,7 @@ class CrmController(Controller):
     async def delete_customer(self, session: AsyncSession, customer_id: int) -> None:
         cust = await session.get(Customer, customer_id)
         if cust is None:
-            raise NotFoundException(detail="Kunde nicht gefunden.")
+            raise NotFoundException(detail="Customer not found.")
         await session.delete(cust)
         await session.flush()
 
@@ -101,7 +101,7 @@ class CrmController(Controller):
     ) -> OrderRead:
         order = await session.get(Order, order_id)
         if order is None:
-            raise NotFoundException(detail="Bestellung nicht gefunden.")
+            raise NotFoundException(detail="Order not found.")
         for k, v in data.model_dump(exclude_unset=True).items():
             setattr(order, k, v)
         await session.flush()
@@ -113,6 +113,6 @@ class CrmController(Controller):
     async def delete_order(self, session: AsyncSession, order_id: int) -> None:
         order = await session.get(Order, order_id)
         if order is None:
-            raise NotFoundException(detail="Bestellung nicht gefunden.")
+            raise NotFoundException(detail="Order not found.")
         await session.delete(order)
         await session.flush()

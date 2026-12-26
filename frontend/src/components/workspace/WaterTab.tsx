@@ -23,7 +23,7 @@ interface Props<T extends BrewableEntity> {
 }
 
 export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly = false }: Props<T>) {
-  const { dict, tr } = useI18n();
+  const { lang, dict, tr } = useI18n();
   const { data: profiles = [] } = useWaterProfiles();
   const wc = draft.calculations.water_chemistry;
   const wb = draft.calculations.water_balance;
@@ -78,7 +78,8 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
             </Field>
             {wc && (
               <div className="rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-4 py-2.5 text-sm text-sky-900 dark:text-sky-200">
-                {tr("Geschmacksprofil", "Flavor Balance")}: <strong>{wc.balance_label}</strong> (SO₄:Cl ={" "}
+                {tr("Geschmacksprofil", "Flavor Balance")}:{" "}
+                <strong>{lang === "en" ? wc.balance_label_en || wc.balance_label : wc.balance_label}</strong> (SO₄:Cl ={" "}
                 <span className="tabular-nums">{formatNum(wc.sulfate_to_chloride_ratio, 2)}</span>)
               </div>
             )}
@@ -212,8 +213,8 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
         <CardHeader
           title={tr("Wasserbeschreibung für den Bier-Steckbrief", "Water Description for Beer Profile")}
           subtitle={tr(
-            "Beschreibe dein Brauwasser in eigenen Worten für den Steckbrief – das technische SO₄:Cl-Profil wird dort nicht automatisch übernommen",
-            "Describe your brewing water in your own words for the Beer Profile — the technical SO₄:Cl label is not copied automatically"
+            "Beschreibe dein Brauwasser in eigenen Worten für den Steckbrief. Das technische SO₄:Cl-Profil wird dort nicht automatisch übernommen.",
+            "Describe your brewing water in your own words for the Beer Profile. The technical SO₄:Cl label is not copied automatically."
           )}
           action={<ProfileFieldBadge label={tr("Steckbrief", "Profile")} />}
         />
@@ -297,8 +298,8 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
         <CardHeader
           title={tr("Wasseraufbereitung (Säuren & Brausalze)", "Water Treatment (Acids & Brewing Salts)")}
           subtitle={tr(
-            "Milch-, Salz-, Phosphor- & Schwefelsäure sowie Brausalze & CaCl₂-Lösung 33 % – mit automatischer Aufteilung auf Haupt- und Nachguss",
-            "Lactic, hydrochloric, phosphoric & sulfuric acids plus brewing salts & 33% CaCl₂ solution — automatically split into mash and sparge water"
+            "Milch-, Salz-, Phosphor- und Schwefelsäure sowie Brausalze und CaCl₂-Lösung 33 % mit automatischer Aufteilung auf Haupt- und Nachguss",
+            "Lactic, hydrochloric, phosphoric, and sulfuric acids plus brewing salts and 33% CaCl₂ solution, split into mash and sparge water"
           )}
           action={
             !readOnly ? (
@@ -454,8 +455,8 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
               <span>
                 <strong>{tr("Hinweis zu Mineralsäuren:", "Mineral Acid Safety:")}</strong>{" "}
                 {tr(
-                  "Nur in Lebensmittelqualität (E 507 HCl, E 338 H₃PO₄, E 513 H₂SO₄) verwenden. Schutzbrille & Handschuhe tragen – immer die Säure ins Wasser geben, niemals Wasser in die Säure.",
-                  "Use food-grade acids only (E 507 HCl, E 338 H₃PO₄, E 513 H₂SO₄). Wear goggles & gloves — always add acid to water, never water to acid."
+                  "Verwende nur Säuren in Lebensmittelqualität (E 507 HCl, E 338 H₃PO₄, E 513 H₂SO₄). Trage Schutzbrille und Handschuhe. Gib immer Säure ins Wasser. Gib niemals Wasser in die Säure.",
+                  "Use food-grade acids only (E 507 HCl, E 338 H₃PO₄, E 513 H₂SO₄). Wear goggles and gloves. Always add acid to water. Never add water to acid."
                 )}
               </span>
             </div>
@@ -564,8 +565,8 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                         <span>
                           {tr(
-                            "Nachguss-RA ist erhöht (> 4 °dH) – leichtes Ansäuern verhindert Gerbstoff-Auslaugung beim Läutern.",
-                            "Sparge RA is elevated (> 4 °dH) — light acidification prevents tannin extraction while lautering."
+                            "Nachguss-Restalkalität ist erhöht (> 4 °dH). Leichtes Ansäuern verhindert Gerbstoff-Auslaugung beim Läutern.",
+                            "Sparge residual alkalinity is high (> 4 °dH). Light acidification prevents tannin extraction during lautering."
                           )}
                         </span>
                       </div>

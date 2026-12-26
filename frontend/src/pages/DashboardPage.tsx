@@ -15,7 +15,7 @@ import { formatDate, formatNum, statusBadgeStyle } from "../utils/brewing";
 import { BeerColorBadge, Card, CardHeader, KpiTile } from "../components/ui/primitives";
 
 export function DashboardPage() {
-  const { dict, tr } = useI18n();
+  const { dict, tr, lang } = useI18n();
   const { data, isLoading, isError } = useDashboard();
   const { data: calendar } = useCalendar();
 
@@ -29,8 +29,10 @@ export function DashboardPage() {
   if (isError || !data) {
     return (
       <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-        {tr("Backend nicht erreichbar. Starte BrewKeller mit", "Backend unreachable. Start BrewKeller with")}{" "}
-        <code className="font-mono">.\start.ps1</code>.
+        {tr(
+          "Der BrewKeller-Server ist nicht erreichbar. Prüfe den Serverstatus und lade die Seite neu.",
+          "Cannot reach the BrewKeller server. Check the server status and reload the page."
+        )}
       </div>
     );
   }
@@ -111,11 +113,16 @@ export function DashboardPage() {
               <Bell className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="text-xs space-y-0.5">
                 <div className="font-bold text-amber-950 dark:text-amber-200">
-                  {tr("Braukalender-Erinnerung", "Brew Calendar Reminder")}: {calendar.active_reminders[0].title}
+                  {tr("Braukalender-Erinnerung", "Brew Calendar Reminder")}:{" "}
+                  {lang === "en"
+                    ? calendar.active_reminders[0].title_en || calendar.active_reminders[0].title
+                    : calendar.active_reminders[0].title}
                 </div>
                 <div className="text-stone-600 dark:text-stone-300">
-                  {tr("Brau-Start ab", "Brew start from")} {formatDate(calendar.active_reminders[0].date)} ·{" "}
-                  {calendar.active_reminders[0].subtitle}
+                  {tr("Braustart ab", "Brew start from")} {formatDate(calendar.active_reminders[0].date)} ·{" "}
+                  {lang === "en"
+                    ? calendar.active_reminders[0].subtitle_en || calendar.active_reminders[0].subtitle
+                    : calendar.active_reminders[0].subtitle}
                   {calendar.active_reminders.length > 1
                     ? ` (+${calendar.active_reminders.length - 1} ${tr("weitere", "more")})`
                     : ""}
@@ -156,8 +163,8 @@ export function DashboardPage() {
                     formatter={(val: number, name: string) => [
                       `${val} %`,
                       name === "efficiency_pct"
-                        ? tr("Ist-SHA", "Actual Eff.")
-                        : tr("Ziel-SHA", "Target Eff."),
+                        ? tr("Ist-Ausbeute", "Actual")
+                        : tr("Ziel-Ausbeute", "Target"),
                     ]}
                   />
                   <Bar dataKey="target_efficiency_pct" fill="var(--bk-chart-target)" radius={[4, 4, 0, 0]} />
@@ -193,11 +200,14 @@ export function DashboardPage() {
                     <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
                     <div className="truncate">
                       <div className="font-medium text-stone-900 dark:text-stone-100 truncate">{item.name}</div>
-                      <div className="text-xs text-stone-500 dark:text-stone-400">{item.category}</div>
+                      <div className="text-xs text-stone-500 dark:text-stone-400">
+                        {lang === "en" ? item.category_en || item.category : item.category}
+                      </div>
                     </div>
                   </div>
                   <span className="font-semibold text-rose-700 dark:text-rose-400 tabular-nums whitespace-nowrap">
-                    {formatNum(item.stock, item.unit === "kg" ? 2 : 0)} {item.unit}
+                    {formatNum(item.stock, item.unit === "kg" ? 2 : 0)}{" "}
+                    {lang === "en" ? item.unit_en || item.unit : item.unit}
                   </span>
                 </div>
               ))

@@ -15,7 +15,7 @@ class Supplier(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
     website_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
     catalog_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
-    country: Mapped[str] = mapped_column(String(60), nullable=False, default="Deutschland")
+    country: Mapped[str] = mapped_column(String(60), nullable=False, default="Germany")
     email: Mapped[str] = mapped_column(String(160), nullable=False, default="")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
@@ -40,6 +40,6 @@ class BreweryProfile(TimestampMixin, Base):
     founded_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     openbrewerydb_id: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     openbrewerydb_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    # Base64 data URL (PNG/SVG/WebP/JPG) or image URL – database-agnostic
+    # Base64 data URL (PNG/SVG/WebP/JPG) or image URL (database-agnostic)
     logo_data_url: Mapped[str] = mapped_column(Text, nullable=False, default="")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")

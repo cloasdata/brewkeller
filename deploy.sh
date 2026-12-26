@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# BrewKeller — One-Command Deployment, Update & Backup Script (Linux / macOS)
+# BrewKeller: One-Command Deployment, Update & Backup Script (Linux / macOS)
 #
 # Usage:
 #   ./deploy.sh vps       # Production Linux VPS (Docker + PostgreSQL 16 + Caddy HTTPS)
@@ -140,7 +140,7 @@ pull_latest_repo() {
   fi
 
   if ! command -v git >/dev/null 2>&1 || [ ! -d "$ROOT_DIR/.git" ]; then
-    [ "$strict" = "true" ] && error "Not a Git repository; cannot pull updates."
+    [ "$strict" = "true" ] && error "This folder is not a Git repository. Clone the repository with Git to enable updates."
     return 0
   fi
 
@@ -163,7 +163,7 @@ pull_latest_repo() {
 
   after_hash="$(run_git hash-object "$ROOT_DIR/deploy.sh" 2>/dev/null || true)"
   if [ -n "$before_hash" ] && [ "$before_hash" != "$after_hash" ]; then
-    info "deploy.sh was updated; re-running with the latest version..."
+    info "Updated deploy.sh. Restarting with the new version..."
     BREWKELLER_SKIP_PULL=1 exec bash "$ROOT_DIR/deploy.sh" "$MODE"
   fi
 }
@@ -191,10 +191,10 @@ ensure_docker() {
     DOCKER_CMD=(docker)
   elif command -v sudo >/dev/null 2>&1 && sudo docker info >/dev/null 2>&1; then
     DOCKER_CMD=(sudo docker)
-    warn "Docker socket requires elevated permissions in this session; using 'sudo docker'."
+    warn "Docker requires elevated permissions in this session. Running with 'sudo docker'."
     warn "Tip: Run 'sudo usermod -aG docker \$USER && newgrp docker' to use Docker without sudo."
   else
-    error "Cannot connect to the Docker daemon. Ensure Docker is running and your user has permission (sudo usermod -aG docker \$USER && newgrp docker)."
+    error "Cannot connect to the Docker daemon. Start Docker and add your user to the docker group: sudo usermod -aG docker \$USER && newgrp docker"
   fi
 
   if ! "${DOCKER_CMD[@]}" compose version >/dev/null 2>&1; then
@@ -223,7 +223,7 @@ migrate_legacy_brewforge_env() {
     return 0
   fi
 
-  info "Detected existing BrewForge .env — migrating safely to BrewKeller (zero data loss)..."
+  info "Detected legacy BrewForge .env. Creating a backup and migrating configuration to BrewKeller..."
   local ts
   ts="$(date +%Y-%m-%d_%H%M%S)"
   cp "$ENV_FILE" "${ENV_FILE}.brewforge.bak.${ts}"
@@ -336,7 +336,7 @@ ensure_proxy_network() {
   proxy_net="$(get_env_var "BREWKELLER_PROXY_NETWORK" | tr -d '[:space:]')"
   [ -n "$proxy_net" ] || return 0
   if ! "${DOCKER_CMD[@]}" network inspect "$proxy_net" >/dev/null 2>&1; then
-    error "External proxy Docker network '${proxy_net}' (from BREWKELLER_PROXY_NETWORK in .env) does not exist. Check 'docker network ls'."
+    error "Docker network '${proxy_net}' from BREWKELLER_PROXY_NETWORK does not exist. Run 'docker network ls' to check available networks."
   fi
 }
 
@@ -354,7 +354,7 @@ cmd_vps() {
     [ -n "$cleaned_domain" ] || error "Domain cannot be empty."
 
     if ! domain="$(to_punycode "$cleaned_domain")"; then
-      error "Domain '${cleaned_domain}' contains non-ASCII characters (umlauts), and neither idn2, node, nor python3 is installed to convert it to Punycode. Install python3 or idn2, or enter the Punycode domain (xn--...) directly."
+      error "Domain '${cleaned_domain}' contains non-ASCII characters, and idn2, node, and python3 are missing. Install python3 or idn2, or enter the Punycode domain (xn--...) directly."
     fi
     if has_non_ascii "$cleaned_domain"; then
       display_domain="$cleaned_domain"
@@ -421,7 +421,7 @@ EOF
   run_compose up -d --build --remove-orphans
 
   domain="$(get_env_var "BREWKELLER_DOMAIN")"
-  ok "BrewKeller VPS stack is up!"
+  ok "BrewKeller VPS stack is running."
   echo ""
   echo "  URL          : https://${domain}"
   if [ -n "$display_domain" ]; then
@@ -473,7 +473,7 @@ EOF
   local port
   port="$(get_env_var "BREWKELLER_PORT")"
   port="${port:-8000}"
-  ok "BrewKeller is running!"
+  ok "BrewKeller is running."
   echo ""
   echo "  Local URL    : http://localhost:${port}"
   echo "  Health check : http://localhost:${port}/api/health"
@@ -493,7 +493,7 @@ cmd_update() {
   fi
   info "Rebuilding stack (${compose_file})..."
   run_compose up -d --build --remove-orphans
-  ok "BrewKeller updated cleanly."
+  ok "BrewKeller update complete."
 }
 
 cmd_backup() {

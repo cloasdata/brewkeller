@@ -179,9 +179,11 @@ export function PublicBeerProfilePage() {
   const descriptionText =
     profile.tasting_notes.trim() ||
     tr(
-      `Handwerklich gebrautes ${profile.style || "Bier"} mit ${bitter.label.toLowerCase()}er Hopfenbittere und ${carbLabel.toLowerCase()}er Rezenz.`,
-      `Craft-brewed ${profile.style || "beer"} with ${bitter.label.toLowerCase()} hop bitterness and ${carbLabel.toLowerCase()} carbonation.`
+      `${profile.style || "Handwerklich gebrautes Bier"}: Hopfenbittere ${bitter.label.toLowerCase()}, Rezenz ${carbLabel.toLowerCase()}.`,
+      `Craft-brewed ${profile.style || "beer"}. Bitterness: ${bitter.label.toLowerCase()}. Carbonation: ${carbLabel.toLowerCase()}.`
     );
+  const ingredientsSummary =
+    lang === "en" ? profile.ingredients_summary_en : profile.ingredients_summary_de;
 
   return (
     <div className="min-h-screen bg-stone-100 dark:bg-stone-950 py-6 px-4 print:bg-white print:p-0">
@@ -247,7 +249,7 @@ export function PublicBeerProfilePage() {
                 <div className="font-bold uppercase tracking-wider text-stone-700 dark:text-stone-200">
                   {tr("Bier-Steckbrief", "Beer Profile")}
                 </div>
-                <div>{tr(`Sud #${profile.brew_number}`, `Batch #${profile.brew_number}`)}</div>
+                <div>{tr(`Sud #${profile.brew_number}`, `Brew #${profile.brew_number}`)}</div>
                 {profile.brewed_at && (
                   <div>
                     {profile.status === "geplant"
@@ -471,10 +473,10 @@ export function PublicBeerProfilePage() {
                 {profile.brewery_location ? ` · ${profile.brewery_location}` : ""}
               </span>
               <span>
-                {tr(
-                  "Unfiltriert & handwerklich gebraut · Bereitgestellt über BrewKeller",
-                  "Unfiltered & craft-brewed · Powered by BrewKeller"
-                )}
+                {ingredientsSummary
+                  ? `${tr("Zutaten", "Ingredients")}: ${ingredientsSummary} · `
+                  : ""}
+                {tr("Handwerklich gebraut · BrewKeller", "Craft-brewed · BrewKeller")}
               </span>
             </footer>
           </div>
@@ -532,21 +534,21 @@ export function PublicBeerProfilePage() {
                         ? isNotBottledYet
                           ? tr(
                               "Dieser Sud ist noch nicht abgefüllt.",
-                              "This batch has not been bottled yet."
+                              "This brew is not packaged yet."
                             )
                           : tr(
                               "Bewertungen sind für diesen Sud vorübergehend deaktiviert.",
-                              "Ratings are temporarily paused for this batch."
+                              "Ratings are paused for this brew."
                             )
                         : canShowRatingForm
                           ? tr(
-                              "Gib dem Brauer direkt Feedback – ohne Anmeldung.",
-                              "Give the brewer direct feedback – no login required."
+                              "Gib dem Brauer direkt Feedback ohne Anmeldung.",
+                              "Give the brewer direct feedback without signing in."
                             )
                           : isQrOnly
                             ? tr(
-                                "Geschützt: Bewertung nur durch Scannen des Flaschen-QR-Codes.",
-                                "Protected: Rating unlocked by scanning the bottle QR code."
+                                "Geschützt: Scanne den Flaschen-QR-Code zum Bewerten.",
+                                "Protected: Scan the bottle QR code to rate."
                               )
                             : tr(
                                 "Flaschen-Prüfung aktiv: Erst Code vom Etikett prüfen, dann bewerten.",
@@ -578,24 +580,24 @@ export function PublicBeerProfilePage() {
                   <p className="leading-relaxed">
                     {isNotBottledYet
                       ? tr(
-                          `Bewertung derzeit geschlossen – dieser Sud befindet sich noch in der Entstehung bzw. Reifung.${
+                          `Bewertungen sind geschlossen. Dieser Sud wird noch gebraut oder reift noch.${
                             profile.planned_ready_date
-                              ? ` Voraussichtlich trinkreif ab ca. ${formatDate(profile.planned_ready_date)}.`
+                              ? ` Voraussichtlich trinkreif ab ${formatDate(profile.planned_ready_date)}.`
                               : profile.planned_bottling_date
-                                ? ` Geplante Abfüllung ca. ${formatDate(profile.planned_bottling_date)}.`
+                                ? ` Geplante Abfüllung am ${formatDate(profile.planned_bottling_date)}.`
                                 : ""
-                          } Sobald das Bier abgefüllt ist, wird die Bewertung hier freigeschaltet.`,
-                          `Ratings currently closed — this batch is still being brewed or conditioning.${
+                          } Sobald der Sud abgefüllt ist, öffnet hier die Bewertung.`,
+                          `Ratings are closed. This brew is still in production or conditioning.${
                             profile.planned_ready_date
                               ? ` Expected ready around ${formatDate(profile.planned_ready_date)}.`
                               : profile.planned_bottling_date
-                                ? ` Planned bottling around ${formatDate(profile.planned_bottling_date)}.`
+                                ? ` Planned packaging around ${formatDate(profile.planned_bottling_date)}.`
                                 : ""
-                          } Once bottled, ratings will open here.`
+                          } Ratings open here once the brew is packaged.`
                         )
                       : tr(
-                          "Bewertung derzeit geschlossen – die Brauerei hat Bewertungen für diesen Sud vorübergehend pausiert. Der Steckbrief bleibt weiterhin einsehbar.",
-                          "Ratings currently closed — the brewery has temporarily paused ratings for this batch. The beer profile remains viewable."
+                          "Bewertungen sind pausiert. Die Brauerei hat Bewertungen für diesen Sud vorübergehend geschlossen. Der Steckbrief bleibt sichtbar.",
+                          "Ratings are paused. The brewery closed ratings for this brew temporarily. You can still view the profile."
                         )}
                   </p>
                 </div>
@@ -604,8 +606,8 @@ export function PublicBeerProfilePage() {
                   <QrCode className="h-5 w-5 text-stone-400 shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
                     {tr(
-                      "Für diesen Sud sind Bewertungen ausschließlich durch Scannen des QR-Codes direkt auf der Flasche freigeschaltet.",
-                      "For this batch, ratings are exclusively unlocked by scanning the QR code printed directly on the bottle."
+                      "Um diesen Sud zu bewerten, scanne den QR-Code auf der Flasche.",
+                      "To rate this brew, scan the QR code on the bottle."
                     )}
                   </p>
                 </div>
@@ -641,8 +643,12 @@ export function PublicBeerProfilePage() {
                               `Locked (~${Math.max(1, Math.ceil(profile.rating_locked_seconds / 60))} min)`
                             )
                           : tr(
-                              `${profile.rating_attempts_remaining} Versuch(e) übrig`,
-                              `${profile.rating_attempts_remaining} attempt(s) left`
+                              `${profile.rating_attempts_remaining} ${
+                                profile.rating_attempts_remaining === 1 ? "Versuch" : "Versuche"
+                              } übrig`,
+                              `${profile.rating_attempts_remaining} ${
+                                profile.rating_attempts_remaining === 1 ? "attempt" : "attempts"
+                              } left`
                             )}
                       </span>
                     </div>

@@ -74,8 +74,8 @@ export function SuppliersPage() {
           </h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
-              "Mälzereien, Hopfenhändler und Braushops verwalten (inkl. Shop- & Katalog-URLs für spätere Preis- oder Datenabgleiche).",
-              "Manage maltsters, hop merchants, and homebrew shops (incl. shop & catalog URLs for future price or catalog lookups)."
+              "Mälzereien, Hopfenhändler und Braushops verwalten, mit Shop- und Katalog-URLs für spätere Preis- oder Datenabgleiche.",
+              "Manage maltsters, hop merchants, and homebrew shops, with shop and catalog URLs for future price or catalog lookups."
             )}
           </p>
         </div>
@@ -140,8 +140,8 @@ export function SuppliersPage() {
                           if (
                             window.confirm(
                               tr(
-                                `Lieferant "${s.name}" wirklich löschen?`,
-                                `Really delete supplier "${s.name}"?`
+                                `Lieferant „${s.name}“ löschen?`,
+                                `Delete supplier "${s.name}"?`
                               )
                             )
                           ) {

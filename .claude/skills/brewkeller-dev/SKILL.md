@@ -19,7 +19,7 @@ Follow these concrete workflows whenever extending or modifying BrewKeller.
 3. **Controller (`backend/src/brewkeller/api/`):**
    - Use Litestar `Controller` with concise English OpenAPI `tags`.
    - Register new controllers in `backend/src/brewkeller/main.py` (`route_handlers`).
-   - If the route should be accessible without authentication (like `/api/public/*`), explicitly verify whether `PUBLIC_PREFIXES` in `main.py` applies; private routes stay protected automatically.
+   - If the route should be accessible without authentication (like `/api/public/*`), check whether `PUBLIC_PREFIXES` in `main.py` applies. Private routes stay protected automatically.
 4. **Tests (`backend/tests/`):**
    - Add an end-to-end API test in `backend/tests/test_api.py` covering CRUD, validation, and security boundaries (e.g. recipe lock, blind tasting redaction, auth).
 
@@ -41,9 +41,9 @@ Follow these concrete workflows whenever extending or modifying BrewKeller.
 3. **Multi-Palette & Dark Mode Styling:**
    - Reuse primitives from `frontend/src/components/ui/primitives.tsx` (`Card`, `CardHeader`, `Button`, `Input`, `Select`, `Field`, `Modal`, `KpiTile`, `BeerColorBadge`).
    - Use palette variables (`bg-[var(--bk-primary)]`, `text-[var(--bk-primary-fg)]`, `var(--bk-accent)`) instead of hardcoded brand hex colors.
-   - Always verify readability in both Light and Dark modes (`dark:` variants on custom text/borders/surfaces).
+   - Always check readability in both Light and Dark modes (`dark:` variants on custom text/borders/surfaces).
 4. **Routing & Navigation:**
-   - Register protected routes inside `ProtectedAppShell` in `frontend/src/App.tsx`; public QR routes go outside `ProtectedAppShell`.
+   - Register protected routes inside `ProtectedAppShell` in `frontend/src/App.tsx`. Public QR routes go outside `ProtectedAppShell`.
    - Add navigation items to the appropriate workflow group (`overview`, `brewing`, `inventory`, `sales`) in `frontend/src/components/Layout.tsx`.
 
 ## 4. Pre-Commit Verification Checklist

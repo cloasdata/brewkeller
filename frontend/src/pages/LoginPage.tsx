@@ -15,7 +15,6 @@ import {
   LogIn,
   MapPin,
   Moon,
-  Sparkles,
   Sun,
   UserPlus,
 } from "lucide-react";
@@ -38,7 +37,7 @@ export function LoginPage() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [showAllArchive, setShowAllArchive] = useState(false);
   const [username, setUsername] = useState(isSetup ? "braumeister" : "");
-  const [displayName, setDisplayName] = useState(tr("Braumeister", "Head Brewer"));
+  const [displayName, setDisplayName] = useState(tr("Braumeister", "Master Brewer"));
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [setupToken, setSetupToken] = useState("");
@@ -108,7 +107,7 @@ export function LoginPage() {
           required
           autoFocus
           autoComplete="username"
-          placeholder={tr("z. B. braumeister", "e.g. brewmaster")}
+          placeholder={tr("z. B. braumeister", "e.g. masterbrewer")}
           value={username}
           onChange={(e) => setUsername(e.target.value)}
         />
@@ -117,7 +116,7 @@ export function LoginPage() {
       {isSetup && (
         <Field label={tr("Anzeigename", "Display Name")}>
           <Input
-            placeholder={tr("z. B. Max Braumeister", "e.g. Max Brewmaster")}
+            placeholder={tr("z. B. Max Braumeister", "e.g. Max Master Brewer")}
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
           />
@@ -184,8 +183,8 @@ export function LoginPage() {
                 )}
               </strong>
               {tr(
-                "Ideal zum sofortigen Ausprobieren – kann jederzeit in den Einstellungen gelöscht oder neu geladen werden.",
-                "Great for trying everything right away – can be deleted or reloaded anytime in Settings."
+                "Lädt Beispieldaten zum Ausprobieren. Du kannst sie in den Einstellungen jederzeit löschen oder neu laden.",
+                "Loads sample data to test BrewKeller. You can delete or reload it anytime in Settings."
               )}
             </span>
           </label>
@@ -196,7 +195,7 @@ export function LoginPage() {
         {isSetup ? (
           <>
             <UserPlus className="h-4 w-4" />{" "}
-            {tr("Konto anlegen & starten", "Create account & get started")}
+            {tr("Admin-Konto anlegen", "Create Admin Account")}
           </>
         ) : (
           <>
@@ -246,12 +245,12 @@ export function LoginPage() {
             <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
               {isSetup
                 ? tr(
-                    "Ersteinrichtung – Admin-Konto für deine Brauerei anlegen",
-                    "Initial Setup – Create the admin account for your brewery"
+                    "Ersteinrichtung: Admin-Konto für deine Brauerei anlegen",
+                    "Initial Setup: Create the Master Brewer account for your brewery"
                   )
                 : tr(
-                    "Bitte melde dich an, um auf deine Rezepte & Sude zuzugreifen",
-                    "Please sign in to access your recipes & brews"
+                    "Melde dich an, um auf deine Rezepte und Sude zuzugreifen",
+                    "Sign in to access your recipes and brews"
                   )}
             </p>
           </div>
@@ -265,7 +264,7 @@ export function LoginPage() {
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
             >
-              <Github className="h-3.5 w-3.5" /> BrewKeller on GitHub
+              <Github className="h-3.5 w-3.5" /> {tr("BrewKeller auf GitHub", "BrewKeller on GitHub")}
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>
@@ -331,7 +330,7 @@ export function LoginPage() {
               }}
             >
               <LogIn className="h-3.5 w-3.5" />
-              {tr("Brauer-Login", "Brewer Login")}
+              {tr("Anmelden", "Sign in")}
             </Button>
           </div>
         </div>
@@ -348,14 +347,14 @@ export function LoginPage() {
                 className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl object-contain border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 p-1.5 shrink-0"
               />
               <div className="flex-1 space-y-2.5 min-w-0">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-3 py-0.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
-                  <Beer className="h-3.5 w-3.5 text-[var(--bk-accent)]" />
-                  {tr("Handwerkliche Brauerei", "Craft Brewery")}
-                  {brewery?.founded_year ? ` · ${tr("Seit", "Est.")} ${brewery.founded_year}` : ""}
-                </div>
                 <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-stone-900 dark:text-stone-100">
                   {brewery?.name || "BrewKeller"}
                 </h1>
+                {brewery?.founded_year && (
+                  <div className="text-xs font-medium text-stone-500 dark:text-stone-400">
+                    {tr("Seit", "Est.")} {brewery.founded_year}
+                  </div>
+                )}
                 {brewery?.tagline && (
                   <p className="text-sm sm:text-base text-stone-600 dark:text-stone-300">
                     {brewery.tagline}
@@ -396,7 +395,7 @@ export function LoginPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-[var(--bk-accent)]" />
+                    <Beer className="h-4 w-4 text-[var(--bk-accent)]" />
                     {tr("Aktuell & Abgefüllt", "On Tap & Packaged")}
                   </h2>
                   <span className="text-xs text-stone-500 dark:text-stone-400">
@@ -616,14 +615,14 @@ export function LoginPage() {
                 </div>
                 <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">
                   {tr(
-                    "Betrieben mit BrewKeller – der selbst-gehosteten Brau-Workbench",
-                    "Powered by BrewKeller — the Self-Hosted Brewing Workbench"
+                    "BrewKeller: Selbst-gehostete Brau-Workbench",
+                    "BrewKeller: Self-Hosted Brewing Workbench"
                   )}
                 </h2>
                 <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
                   {tr(
-                    "BrewKeller ist eine offene, moderne Client/Server-Software für Hobby-, Vereins- und Kleinbrauer – mit Rezeptentwicklung, Brauphysik, Maisch- & Wasserplanung, Braukalender, Blindverkostungen und QR-Bier-Steckbriefen. Der interne Bereich ist geschützt; den kompletten Quellcode findest du auf GitHub.",
-                    "BrewKeller is an open-source Client/Server workbench for homebrewers, brew clubs, and nanobreweries — featuring recipe design, brewing physics, mash & water chemistry, seasonal calendar, blind tastings, and public QR beer profiles. The brewer workspace is private; grab the full source code on GitHub."
+                    "BrewKeller ist eine Open-Source-Software für Hobby-, Vereins- und Kleinbrauer. Sie umfasst Rezeptplanung, Brauphysik, Maisch- und Wasserplanung, Braukalender, Blindverkostungen und QR-Bier-Steckbriefe. Der interne Bereich ist geschützt. Den Quellcode findest du auf GitHub.",
+                    "BrewKeller is open-source brewing software for homebrewers, brew clubs, and nanobreweries. It covers recipe design, brewing math, mash and water chemistry, scheduling, blind tastings, and QR beer profiles. The workspace requires a sign-in. The source code is available on GitHub."
                   )}
                 </p>
               </div>
@@ -645,7 +644,7 @@ export function LoginPage() {
                   }}
                 >
                   <Lock className="h-3.5 w-3.5" />
-                  {tr("Zum Login", "Sign In")}
+                  {tr("Anmelden", "Sign in")}
                 </Button>
               </div>
             </div>
@@ -677,7 +676,7 @@ export function LoginPage() {
           <p className="text-xs text-stone-500 dark:text-stone-400">
             {tr(
               "Melde dich mit deinem Brauer-Konto an, um Rezepte, Sude, Rohstoffe und Einstellungen zu verwalten.",
-              "Sign in with your brewer account to manage recipes, batches, ingredients, and settings."
+              "Sign in with your brewer account to manage recipes, brews, ingredients, and settings."
             )}
           </p>
           {authForm}

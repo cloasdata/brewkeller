@@ -61,7 +61,7 @@ async def validate_unique_brew_number(
     if existing_id is not None:
         raise ClientException(
             status_code=409,
-            detail=f"Sudnummer #{brew_number} ist bereits vergeben.",
+            detail=f"Brew number #{brew_number} is already in use.",
         )
 
 

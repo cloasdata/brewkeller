@@ -139,7 +139,9 @@ class CalendarTimelineItem(BaseModel):
     ]
     date: date
     title: str
+    title_en: str = ""
     subtitle: str = ""
+    subtitle_en: str = ""
     status: str = ""
     link_path: str | None = None
     volume_l: float | None = None

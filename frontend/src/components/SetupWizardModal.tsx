@@ -112,14 +112,14 @@ export function SetupWizardModal({ open, onClose }: Props) {
             <div>
               <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
                 {tr(
-                  "Willkommen bei BrewKeller (Optionaler Einrichtungs-Wizard)",
-                  "Welcome to BrewKeller (Optional Setup Wizard)"
+                  "Willkommen bei BrewKeller (Einrichtungsassistent)",
+                  "Welcome to BrewKeller (Setup Wizard)"
                 )}
               </h2>
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 {tr(
-                  `Schritt ${step} von 3 – alles lässt sich später jederzeit in den Einstellungen ändern`,
-                  `Step ${step} of 3 – everything can be changed anytime in Settings`
+                  `Schritt ${step} von 3. Alle Angaben kannst du später in den Einstellungen ändern.`,
+                  `Step ${step} of 3. You can change all settings anytime later.`
                 )}
               </p>
             </div>
@@ -173,7 +173,7 @@ export function SetupWizardModal({ open, onClose }: Props) {
                 />
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label={tr("Brauer / Braumeister", "Brewer / Head Brewer")}>
+                <Field label={tr("Brauer / Braumeister", "Brewer / Master Brewer")}>
                   <Input
                     placeholder={tr("z. B. Max", "e.g. Max")}
                     value={breweryForm.brewer_name}
@@ -222,11 +222,11 @@ export function SetupWizardModal({ open, onClose }: Props) {
                   onChange={(e) => setEqForm({ ...eqForm, create_new: e.target.checked })}
                   className="accent-amber-600"
                 />
-                {tr("Eigene Brauanlage direkt anlegen", "Create your own brewing system right away")}
+                {tr("Eigene Brauanlage direkt anlegen", "Create your own equipment right away")}
               </label>
               {eqForm.create_new && (
                 <>
-                  <Field label={tr("Anlagenname", "System Name")}>
+                  <Field label={tr("Anlagenname", "Equipment Name")}>
                     <Input
                       value={eqForm.name}
                       onChange={(e) => setEqForm({ ...eqForm, name: e.target.value })}
@@ -346,8 +346,8 @@ export function SetupWizardModal({ open, onClose }: Props) {
                     )}
                   </strong>
                   {tr(
-                    "Standardmäßig aus Sicherheitsgründen deaktiviert – nur einschalten, wenn du KI-Agenten verbinden möchtest.",
-                    "Disabled by default for security – only enable if you want to connect AI agents."
+                    "Standardmäßig aus Sicherheitsgründen deaktiviert. Aktiviere es nur, wenn du KI-Agenten verbinden möchtest.",
+                    "Disabled by default for security. Enable only if you want to connect AI agents."
                   )}
                 </span>
               </label>
@@ -368,8 +368,8 @@ export function SetupWizardModal({ open, onClose }: Props) {
                       )}
                     </strong>
                     {tr(
-                      "Ideal zum sofortigen Kennenlernen – jederzeit in den Einstellungen löschbar.",
-                      "Ideal for getting started right away – can be deleted anytime in Settings."
+                      "Lädt Beispieldaten zum Ausprobieren. Du kannst sie jederzeit in den Einstellungen löschen.",
+                      "Loads sample data to test the app. You can delete it anytime in Settings."
                     )}
                   </span>
                 </label>

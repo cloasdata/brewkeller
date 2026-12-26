@@ -1,7 +1,8 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { clsx } from "clsx";
-import { Sparkles } from "lucide-react";
+import { Tag } from "lucide-react";
 import { twMerge } from "tailwind-merge";
+import { useI18n } from "../../context/I18nContext";
 import { ebcToHex, isLightEbc } from "../../utils/brewing";
 import { extractProfileAttributes } from "../../utils/profileSyntax";
 
@@ -147,6 +148,7 @@ export function BeerColorBadge({
   ebcMax?: number | null;
   size?: "sm" | "md";
 }) {
+  const { tr } = useI18n();
   const hasRange =
     ebcMin !== null &&
     ebcMin !== undefined &&
@@ -167,8 +169,11 @@ export function BeerColorBadge({
       )}
       title={
         hasRange
-          ? `Bierfarbe: ${ebc.toFixed(1)} EBC (Spanne ${ebcMin!.toFixed(1)}–${ebcMax!.toFixed(1)} EBC)`
-          : `Bierfarbe: ${ebc.toFixed(1)} EBC`
+          ? tr(
+              `Bierfarbe: ${ebc.toFixed(1)} EBC (Spanne ${ebcMin!.toFixed(1)}–${ebcMax!.toFixed(1)} EBC)`,
+              `Beer color: ${ebc.toFixed(1)} EBC (range ${ebcMin!.toFixed(1)}–${ebcMax!.toFixed(1)} EBC)`
+            )
+          : tr(`Bierfarbe: ${ebc.toFixed(1)} EBC`, `Beer color: ${ebc.toFixed(1)} EBC`)
       }
     >
       {hasRange ? `${ebcMin!.toFixed(0)}–${ebcMax!.toFixed(0)} EBC` : `${ebc.toFixed(0)} EBC`}
@@ -232,19 +237,20 @@ export function Modal({
 
 /** Visual indicator badge marking fields that appear on the public/printable Beer Profile. */
 export function ProfileFieldBadge({
-  label = "Steckbrief",
+  label,
   title,
 }: {
   label?: string;
   title?: string;
 }) {
+  const { tr } = useI18n();
   return (
     <span
-      title={title ?? "Erscheint auf dem Bier-Steckbrief"}
+      title={title ?? tr("Erscheint auf dem Bier-Steckbrief", "Shown on the Beer Profile")}
       className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300 leading-none align-middle"
     >
-      <Sparkles className="h-2.5 w-2.5 shrink-0" />
-      {label}
+      <Tag className="h-2.5 w-2.5 shrink-0" />
+      {label ?? tr("Steckbrief", "Beer Profile")}
     </span>
   );
 }

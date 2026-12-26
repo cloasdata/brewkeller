@@ -212,8 +212,8 @@ export function CalendarPage() {
           </h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
-              "Feste & Verkostungen mit rechtzeitigen Brau-Erinnerungen, fertige Sude, Bestellungen sowie Verbrauch & Feedback.",
-              "Events & tastings with timely brew reminders, ready batches, orders, plus consumption & feedback."
+              "Feste und Verkostungen mit rechtzeitigen Brau-Erinnerungen, fertige Sude, Bestellungen sowie Verbrauch und Feedback.",
+              "Events and tastings with timely brew reminders, ready brews, orders, plus consumption and feedback."
             )}
           </p>
         </div>
@@ -234,18 +234,21 @@ export function CalendarPage() {
               {data.active_reminders.length})
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {data.active_reminders.map((rem) => (
+              {data.active_reminders.map((rem) => {
+                const remTitle = lang === "en" ? rem.title_en || rem.title : rem.title;
+                const remSub = lang === "en" ? rem.subtitle_en || rem.subtitle : rem.subtitle;
+                return (
                 <div
                   key={rem.id}
                   className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-white dark:bg-stone-900 px-3.5 py-2.5 text-sm"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-stone-900 dark:text-stone-100 truncate">
-                      {rem.title}
+                      {remTitle}
                     </div>
                     <div className="text-xs text-stone-500 dark:text-stone-400">
-                      {tr("Brau-Start:", "Brew Start:")} <strong>{formatDate(rem.date)}</strong> ·{" "}
-                      {rem.subtitle}
+                      {tr("Braustart:", "Brew Start:")} <strong>{formatDate(rem.date)}</strong> ·{" "}
+                      {remSub}
                     </div>
                   </div>
                   {rem.link_path && (
@@ -257,7 +260,8 @@ export function CalendarPage() {
                     </Link>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </Card>
@@ -344,12 +348,14 @@ export function CalendarPage() {
                   <div className="space-y-1">
                     {items.map((it) => {
                       const badge = KIND_BADGE[it.kind];
+                      const itemTitle = lang === "en" ? it.title_en || it.title : it.title;
+                      const itemSub = lang === "en" ? it.subtitle_en || it.subtitle : it.subtitle;
                       const chip = (
                         <div
                           className={`truncate rounded border px-1.5 py-0.5 text-[10px] font-medium ${badge}`}
-                          title={`${it.title}${it.subtitle ? ` – ${it.subtitle}` : ""}`}
+                          title={`${itemTitle}${itemSub ? ` – ${itemSub}` : ""}`}
                         >
-                          {it.title}
+                          {itemTitle}
                         </div>
                       );
                       return it.link_path ? (
@@ -373,8 +379,8 @@ export function CalendarPage() {
         <CardHeader
           title={tr("Geplante & vergangene Veranstaltungen", "Planned & Past Events")}
           subtitle={tr(
-            "Vorlaufzeit erinnert rechtzeitig ans Brauen – nach dem Fest lassen sich Verbrauch & Gäste-Feedback erfassen",
-            "Lead time reminds you when to start brewing – after the event you can log consumption & guest feedback"
+            "Die Vorlaufzeit erinnert rechtzeitig ans Brauen. Nach dem Fest kannst du Verbrauch und Gäste-Feedback erfassen.",
+            "Lead time reminds you when to start brewing. After the event, you can log consumption and guest feedback."
           )}
         />
         {isLoading ? (
@@ -434,7 +440,7 @@ export function CalendarPage() {
                         to={`/sude/${ev.brew_id}`}
                         className="text-amber-700 dark:text-amber-400 font-medium hover:underline"
                       >
-                        {tr(`Sud #${ev.brew_number}`, `Batch #${ev.brew_number}`)} {ev.brew_name}
+                        {tr(`Sud #${ev.brew_number}`, `Brew #${ev.brew_number}`)} {ev.brew_name}
                       </Link>
                     )}
                     {ev.consumed_volume_l !== null && (
@@ -455,7 +461,7 @@ export function CalendarPage() {
                   </div>
                   {ev.feedback_notes && (
                     <p className="text-xs italic text-stone-600 dark:text-stone-300 mt-1">
-                      „{ev.feedback_notes}“
+                      {lang === "en" ? `"${ev.feedback_notes}"` : `„${ev.feedback_notes}“`}
                     </p>
                   )}
                 </div>
@@ -476,8 +482,8 @@ export function CalendarPage() {
                         if (
                           window.confirm(
                             tr(
-                              `Termin „${ev.title}“ wirklich löschen?`,
-                              `Really delete event "${ev.title}"?`
+                              `Termin „${ev.title}“ löschen?`,
+                              `Delete event "${ev.title}"?`
                             )
                           )
                         ) {
@@ -542,7 +548,7 @@ export function CalendarPage() {
           <div className="grid grid-cols-2 gap-3">
             <Field
               label={tr("Vorlaufzeit (Wochen)", "Lead Time (Weeks)")}
-              hint={tr("Wann soll ans Brauen erinnert werden?", "When should the brew reminder fire?")}
+              hint={tr("Wann soll die Brau-Erinnerung erscheinen?", "When should the brew reminder appear?")}
             >
               <Input
                 type="number"
@@ -682,8 +688,8 @@ export function CalendarPage() {
               value={fbForm.feedback_notes}
               onChange={(e) => setFbForm({ ...fbForm, feedback_notes: e.target.value })}
               placeholder={tr(
-                "Wie kam das Bier an? War die Menge ausreichend? Was beim nächsten Sud anpassen?",
-                "How was the beer received? Was the volume enough? What would you tweak next batch?"
+                "Wie kam das Bier an? War die Menge ausreichend? Was willst du beim nächsten Sud anpassen?",
+                "How was the beer received? Was the volume enough? What will you adjust in the next brew?"
               )}
               className="w-full rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 p-3 text-sm text-stone-900 dark:text-stone-100 focus:border-amber-500 focus:outline-none"
             />

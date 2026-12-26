@@ -96,6 +96,8 @@ export interface PublicBeerProfile {
   water_description: string;
   tasting_notes: string;
   serving_temp_label: string;
+  ingredients_summary_de?: string;
+  ingredients_summary_en?: string;
   rating_count: number;
   avg_overall_score: number | null;
   rating_verification_mode: RatingVerificationMode;
@@ -260,7 +262,9 @@ export interface CalendarTimelineItem {
     | "order_reminder";
   date: string;
   title: string;
+  title_en?: string;
   subtitle: string;
+  subtitle_en?: string;
   status: string;
   link_path: string | null;
   volume_l: number | null;
@@ -601,9 +605,12 @@ export interface FermentationEntry {
 
 export interface ReviewFinding {
   category: string;
+  category_en?: string;
   severity: Severity;
   title: string;
+  title_en?: string;
   message: string;
+  message_en?: string;
 }
 
 export interface BrewingReview {
@@ -806,6 +813,7 @@ export interface BrewCalculations {
     sulfate_to_chloride_ratio: number;
     estimated_mash_ph: number;
     balance_label: string;
+    balance_label_en?: string;
     blend_ratio_pct: number;
     secondary_profile_name: string | null;
     primary_water_l: number;
@@ -1061,9 +1069,11 @@ export interface DashboardStats {
   avg_abv_pct: number | null;
   low_stock_items: Array<{
     category: string;
+    category_en?: string;
     name: string;
     stock: number;
     unit: string;
+    unit_en?: string;
   }>;
   recent_brews: BrewSummary[];
   efficiency_history: Array<{

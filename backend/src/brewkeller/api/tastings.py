@@ -96,7 +96,7 @@ class TastingsController(Controller):
     ) -> TastingSessionRead:
         obj = await session.get(TastingSession, session_id)
         if obj is None:
-            raise NotFoundException(detail="Verkostung nicht gefunden.")
+            raise NotFoundException(detail="Tasting session not found.")
         for k, v in data.model_dump(exclude_unset=True).items():
             setattr(obj, k, v)
         await session.flush()
@@ -107,7 +107,7 @@ class TastingsController(Controller):
     async def delete_session(self, session: AsyncSession, session_id: int) -> None:
         obj = await session.get(TastingSession, session_id)
         if obj is None:
-            raise NotFoundException(detail="Verkostung nicht gefunden.")
+            raise NotFoundException(detail="Tasting session not found.")
         await session.delete(obj)
         await session.flush()
 
@@ -117,7 +117,7 @@ class TastingsController(Controller):
     ) -> TastingSessionRead:
         obj = await session.get(TastingSession, session_id)
         if obj is None:
-            raise NotFoundException(detail="Verkostung nicht gefunden.")
+            raise NotFoundException(detail="Tasting session not found.")
 
         payload = data.model_dump()
         if data.brew_id:
@@ -140,6 +140,6 @@ class TastingsController(Controller):
     ) -> None:
         entry = await session.get(TastingEntry, entry_id)
         if entry is None or entry.session_id != session_id:
-            raise NotFoundException(detail="Verkostungseintrag nicht gefunden.")
+            raise NotFoundException(detail="Tasting entry not found.")
         await session.delete(entry)
         await session.flush()

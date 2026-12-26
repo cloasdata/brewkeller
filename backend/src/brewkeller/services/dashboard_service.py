@@ -59,11 +59,24 @@ async def get_dashboard_stats(session: AsyncSession) -> DashboardStatsRead:
 
     low_stock: list[dict[str, object]] = []
     for m in (await session.execute(select(Malt).where(Malt.stock_kg < 2.0).order_by(Malt.stock_kg.asc()))).scalars():
-        low_stock.append({"category": "Malz", "name": m.name, "stock": m.stock_kg, "unit": "kg"})
+        low_stock.append(
+            {"category": "Malz", "category_en": "Malt", "name": m.name, "stock": m.stock_kg, "unit": "kg", "unit_en": "kg"}
+        )
     for h in (await session.execute(select(Hop).where(Hop.stock_g < 50.0).order_by(Hop.stock_g.asc()))).scalars():
-        low_stock.append({"category": "Hopfen", "name": h.name, "stock": h.stock_g, "unit": "g"})
+        low_stock.append(
+            {"category": "Hopfen", "category_en": "Hop", "name": h.name, "stock": h.stock_g, "unit": "g", "unit_en": "g"}
+        )
     for y in (await session.execute(select(Yeast).where(Yeast.stock_units < 1.0).order_by(Yeast.stock_units.asc()))).scalars():
-        low_stock.append({"category": "Hefe", "name": y.name, "stock": y.stock_units, "unit": "Pkg"})
+        low_stock.append(
+            {
+                "category": "Hefe",
+                "category_en": "Yeast",
+                "name": y.name,
+                "stock": y.stock_units,
+                "unit": "Packungen",
+                "unit_en": "packs",
+            }
+        )
 
     return DashboardStatsRead(
         total_recipes=recipe_count,

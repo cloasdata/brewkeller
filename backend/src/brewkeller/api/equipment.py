@@ -34,7 +34,7 @@ class EquipmentController(Controller):
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Eine Brauanlage mit diesem Namen existiert bereits.",
+                detail="Equipment with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         await session.refresh(item)
@@ -46,7 +46,7 @@ class EquipmentController(Controller):
     ) -> EquipmentRead:
         item = await session.get(Equipment, equipment_id)
         if item is None:
-            raise NotFoundException(detail="Brauanlage nicht gefunden.")
+            raise NotFoundException(detail="Equipment not found.")
         updates = data.model_dump(exclude_unset=True)
         if updates.get("is_default"):
             await session.execute(
@@ -58,7 +58,7 @@ class EquipmentController(Controller):
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Eine Brauanlage mit diesem Namen existiert bereits.",
+                detail="Equipment with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         await session.refresh(item)
@@ -68,6 +68,6 @@ class EquipmentController(Controller):
     async def delete_equipment(self, session: AsyncSession, equipment_id: int) -> None:
         item = await session.get(Equipment, equipment_id)
         if item is None:
-            raise NotFoundException(detail="Brauanlage nicht gefunden.")
+            raise NotFoundException(detail="Equipment not found.")
         await session.delete(item)
         await session.flush()

@@ -272,8 +272,8 @@ export function Layout({ children }: { children: ReactNode }) {
               <span>
                 <strong>{tr("Braugesellen-Modus (Lesezugriff):", "Apprentice Mode (Read-Only):")}</strong>{" "}
                 {tr(
-                  "Du kannst alle Braudaten, Rezepte, Sude, Kalender, Verkostungen & Braurechner ansehen. Änderungen sind dem Braumeister vorbehalten (Design, Sprache & eigenes Passwort kannst du in den Einstellungen anpassen).",
-                  "You can view brewing data, recipes, brews, calendar, tastings & calculators. Editing is reserved for the Master Brewer (you can customize theme, language & your own password in Settings)."
+                  "Du kannst Rezepte, Sude, Kalender, Verkostungen und Braurechner ansehen. Nur der Braumeister kann Daten ändern. Design, Sprache und dein Passwort änderst du in den Einstellungen.",
+                  "You can view recipes, brews, calendar, tastings, and calculators. Only the Master Brewer can edit data. Change your theme, language, and password in Settings."
                 )}
               </span>
             </div>

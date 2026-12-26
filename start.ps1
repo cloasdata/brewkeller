@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
-    Starts BrewKeller (Litestar Backend + React/Vite Frontend) with a single command.
-    Cleanly stops both processes when pressing Ctrl+C.
+    Starts BrewKeller (Litestar backend and React/Vite frontend) with one command.
+    Stops both processes when you press Ctrl+C.
 #>
 param(
     [int]$BackendPort = 8000,
@@ -67,5 +67,5 @@ finally {
     if ($frontendProc -and -not $frontendProc.HasExited) {
         taskkill /PID $frontendProc.Id /T /F 2>$null | Out-Null
     }
-    Write-Host "All services stopped cleanly." -ForegroundColor Green
+    Write-Host "All services stopped." -ForegroundColor Green
 }

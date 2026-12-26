@@ -62,7 +62,7 @@ class IngredientsController(Controller):
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Ein Malz mit diesem Namen existiert bereits.",
+                detail="A malt with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         reloaded = (
@@ -78,14 +78,14 @@ class IngredientsController(Controller):
     ) -> MaltRead:
         item = await session.get(Malt, malt_id)
         if item is None:
-            raise NotFoundException(detail="Malz nicht gefunden.")
+            raise NotFoundException(detail="Malt not found.")
         for k, v in data.model_dump(exclude_unset=True).items():
             setattr(item, k, v)
         try:
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Ein Malz mit diesem Namen existiert bereits.",
+                detail="A malt with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         reloaded = (
@@ -99,7 +99,7 @@ class IngredientsController(Controller):
     async def delete_malt(self, session: AsyncSession, malt_id: int) -> None:
         item = await session.get(Malt, malt_id)
         if item is None:
-            raise NotFoundException(detail="Malz nicht gefunden.")
+            raise NotFoundException(detail="Malt not found.")
         await session.delete(item)
         await session.flush()
 
@@ -117,7 +117,7 @@ class IngredientsController(Controller):
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Ein Hopfen mit diesem Namen existiert bereits.",
+                detail="A hop with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         reloaded = (
@@ -131,14 +131,14 @@ class IngredientsController(Controller):
     async def update_hop(self, session: AsyncSession, hop_id: int, data: HopUpdate) -> HopRead:
         item = await session.get(Hop, hop_id)
         if item is None:
-            raise NotFoundException(detail="Hopfen nicht gefunden.")
+            raise NotFoundException(detail="Hop not found.")
         for k, v in data.model_dump(exclude_unset=True).items():
             setattr(item, k, v)
         try:
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Ein Hopfen mit diesem Namen existiert bereits.",
+                detail="A hop with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         reloaded = (
@@ -152,7 +152,7 @@ class IngredientsController(Controller):
     async def delete_hop(self, session: AsyncSession, hop_id: int) -> None:
         item = await session.get(Hop, hop_id)
         if item is None:
-            raise NotFoundException(detail="Hopfen nicht gefunden.")
+            raise NotFoundException(detail="Hop not found.")
         await session.delete(item)
         await session.flush()
 
@@ -170,7 +170,7 @@ class IngredientsController(Controller):
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Eine Hefe mit diesem Namen existiert bereits.",
+                detail="A yeast with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         reloaded = (
@@ -186,14 +186,14 @@ class IngredientsController(Controller):
     ) -> YeastRead:
         item = await session.get(Yeast, yeast_id)
         if item is None:
-            raise NotFoundException(detail="Hefe nicht gefunden.")
+            raise NotFoundException(detail="Yeast not found.")
         for k, v in data.model_dump(exclude_unset=True).items():
             setattr(item, k, v)
         try:
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Eine Hefe mit diesem Namen existiert bereits.",
+                detail="A yeast with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         reloaded = (
@@ -207,7 +207,7 @@ class IngredientsController(Controller):
     async def delete_yeast(self, session: AsyncSession, yeast_id: int) -> None:
         item = await session.get(Yeast, yeast_id)
         if item is None:
-            raise NotFoundException(detail="Hefe nicht gefunden.")
+            raise NotFoundException(detail="Yeast not found.")
         await session.delete(item)
         await session.flush()
 
@@ -227,7 +227,7 @@ class IngredientsController(Controller):
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Eine Zutat mit diesem Namen existiert bereits.",
+                detail="An ingredient with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         reloaded = (
@@ -245,14 +245,14 @@ class IngredientsController(Controller):
     ) -> MiscIngredientRead:
         item = await session.get(MiscIngredient, misc_id)
         if item is None:
-            raise NotFoundException(detail="Zutat nicht gefunden.")
+            raise NotFoundException(detail="Ingredient not found.")
         for k, v in data.model_dump(exclude_unset=True).items():
             setattr(item, k, v)
         try:
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Eine Zutat mit diesem Namen existiert bereits.",
+                detail="An ingredient with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         reloaded = (
@@ -268,7 +268,7 @@ class IngredientsController(Controller):
     async def delete_misc(self, session: AsyncSession, misc_id: int) -> None:
         item = await session.get(MiscIngredient, misc_id)
         if item is None:
-            raise NotFoundException(detail="Zutat nicht gefunden.")
+            raise NotFoundException(detail="Ingredient not found.")
         await session.delete(item)
         await session.flush()
 
@@ -292,7 +292,7 @@ class IngredientsController(Controller):
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Ein Wasserprofil mit diesem Namen existiert bereits.",
+                detail="A water profile with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         await session.refresh(item)
@@ -304,7 +304,7 @@ class IngredientsController(Controller):
     ) -> WaterProfileRead:
         item = await session.get(WaterProfile, profile_id)
         if item is None:
-            raise NotFoundException(detail="Wasserprofil nicht gefunden.")
+            raise NotFoundException(detail="Water profile not found.")
         updates = data.model_dump(exclude_unset=True)
         if updates.get("is_default"):
             await session.execute(
@@ -316,7 +316,7 @@ class IngredientsController(Controller):
             await session.flush()
         except IntegrityError as exc:
             raise ClientException(
-                detail="Ein Wasserprofil mit diesem Namen existiert bereits.",
+                detail="A water profile with this name already exists.",
                 status_code=HTTP_409_CONFLICT,
             ) from exc
         await session.refresh(item)
@@ -326,6 +326,6 @@ class IngredientsController(Controller):
     async def delete_water_profile(self, session: AsyncSession, profile_id: int) -> None:
         item = await session.get(WaterProfile, profile_id)
         if item is None:
-            raise NotFoundException(detail="Wasserprofil nicht gefunden.")
+            raise NotFoundException(detail="Water profile not found.")
         await session.delete(item)
         await session.flush()

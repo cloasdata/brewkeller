@@ -234,7 +234,7 @@ export function RecipeDetailPage() {
             ) : (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-600" />
-                {tr("Auto-gespeichert", "Auto-saved")}
+                {tr("Gespeichert", "Saved")}
               </>
             )}
           </span>
@@ -291,7 +291,7 @@ export function RecipeDetailPage() {
                 setBrewModalOpen(true);
               }}
             >
-              <Beer className="h-3.5 w-3.5" /> {tr("Sud brauen", "Brew Batch")}
+              <Beer className="h-3.5 w-3.5" /> {tr("Sud brauen", "Start Brew")}
             </Button>
           )}
         </div>
@@ -414,8 +414,8 @@ export function RecipeDetailPage() {
           <CardHeader
             title={tr(`Sude aus „${draft.name}“`, `Brews from "${draft.name}"`)}
             subtitle={tr(
-              "Alle konkreten Sude, die aus diesem Rezept abgeleitet wurden",
-              "All batches brewed from this recipe"
+              "Alle konkreten Sude, die aus diesem Rezept erstellt wurden",
+              "All brews created from this recipe"
             )}
           />
           <div className="divide-y divide-stone-100">
@@ -423,7 +423,7 @@ export function RecipeDetailPage() {
               <div className="p-8 text-center text-sm text-stone-400">
                 {tr(
                   "Aus diesem Rezept wurde noch kein Sud gebraut. Klicke oben auf „Sud brauen“.",
-                  'No batch has been brewed from this recipe yet. Click "Brew Batch" above.'
+                  'No brew has been created from this recipe yet. Click "Start Brew" above.'
                 )}
               </div>
             ) : (
@@ -580,12 +580,12 @@ export function RecipeDetailPage() {
                 <div>
                   • {tr("Geplante Abfüllung:", "Planned Bottling:")}{" "}
                   <strong>{formatDate(bottle.toISOString())}</strong> ({fp.effective_fermentation_days}{" "}
-                  {tr("Tage", "days")} @ {formatNum(fp.effective_fermentation_temp_c, 1)} °C)
+                  {tr("Tage bei", "days at")} {formatNum(fp.effective_fermentation_temp_c, 1)} °C)
                 </div>
                 <div>
                   • {tr("Voraussichtlich trinkreif:", "Expected Ready:")}{" "}
                   <strong>{formatDate(ready.toISOString())}</strong> (+{fp.effective_maturation_days}{" "}
-                  {tr("Tage", "days")} @ {formatNum(fp.effective_maturation_temp_c, 1)} °C)
+                  {tr("Tage bei", "days at")} {formatNum(fp.effective_maturation_temp_c, 1)} °C)
                 </div>
               </div>
             );

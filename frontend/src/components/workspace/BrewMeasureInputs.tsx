@@ -274,7 +274,7 @@ export function GravityMeasureInput({
               <strong className="text-amber-700 dark:text-amber-300">
                 {formatNum(valuePlato, 1)} °P
               </strong>{" "}
-              ({tr("WCF 1,03 korrigiert", "WCF 1.03 adjusted")})
+              ({tr("Faktor 1,03 korrigiert", "Factor 1.03 adjusted")})
             </span>
           ) : (
             <span>≈ {formatNum(valuePlato * WORT_CORRECTION_FACTOR, 1)} °Brix</span>

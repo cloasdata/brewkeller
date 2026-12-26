@@ -450,8 +450,8 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
         <CardHeader
           title={tr("Wasser-, Malz- & Aufheizparameter", "Water, Grain & Heating Parameters")}
           subtitle={tr(
-            "Die Einmaisch-Zieltemperatur wird direkt im Maischplan (Schritt „Einmaischen“) festgelegt – die Vorlauftemperatur berechnet sich daraus automatisch",
-            'Mash-in target temperature is set directly in the Mash Schedule ("Mash-In" step) — strike water temp is computed automatically'
+            "Die Einmaisch-Zieltemperatur legst du direkt im Maischplan (Schritt „Einmaischen“) fest. Die Vorlauftemperatur wird automatisch berechnet.",
+            'Set the mash-in target temperature in the Mash Schedule ("Mash-In" step). Strike water temperature is calculated automatically.'
           )}
         />
         <div className="p-5 space-y-4">
@@ -702,8 +702,8 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
                   "Two-column view: Main mash (mash tun) on the left, parallel partial mash (decoction kettle) on the right incl. pull, rest, boil & return"
                 )
               : tr(
-                  "Einmaischen, Temperaturrasten & Zubrühen – sobald ein Dekoktionsschritt gewählt wird, erscheint automatisch die parallele Teilmaische-Spalte",
-                  "Mash-In, temperature rests & infusions — adding a decoction step automatically enables the parallel partial-mash column"
+                  "Einmaischen, Temperaturrasten und Zubrühen. Sobald du eine Dekoktion wählst, erscheint automatisch die parallele Teilmaische-Spalte.",
+                  "Mash-In, temperature rests, and infusions. Adding a decoction step enables the parallel partial-mash column."
                 )
           }
           action={
@@ -728,7 +728,7 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
                   }
                 }}
               >
-                <option value="">{tr("✨ Maisch-Vorlage laden…", "✨ Load mash preset…")}</option>
+                <option value="">{tr("Maisch-Vorlage laden…", "Load mash preset…")}</option>
                 {Object.entries(mashPresets).map(([k, p]) => (
                   <option key={k} value={k}>
                     {p.label}

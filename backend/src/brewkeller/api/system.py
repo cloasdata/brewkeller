@@ -68,7 +68,7 @@ class SystemController(Controller):
                 if requested != row.brew_number_start:
                     raise ClientException(
                         status_code=HTTP_409_CONFLICT,
-                        detail="Die Start-Sudnummer wurde bereits einmalig festgelegt und kann nicht erneut geändert werden.",
+                        detail="The starting brew number is already locked and cannot be changed again.",
                     )
             else:
                 row.brew_number_start = requested
@@ -85,11 +85,11 @@ class SystemController(Controller):
         if not seeded:
             return {
                 "seeded": False,
-                "message": "Es sind bereits Rezepte oder Brauanlagen vorhanden. Bitte zuerst zurücksetzen, um Beispieldaten neu zu laden.",
+                "message": "Recipes or equipment already exist. Reset data first before loading sample data.",
             }
         return {
             "seeded": True,
-            "message": "Beispieldaten (Brauanlagen, Lieferanten, Rohstoffe, Rezepte, Sude, Braukalender & Verkostung) wurden geladen.",
+            "message": "Sample data loaded (equipment, suppliers, ingredients, recipes, brews, calendar, and tasting).",
         }
 
     @post("/demo-data/reset", status_code=HTTP_200_OK)
@@ -97,7 +97,7 @@ class SystemController(Controller):
         await clear_demo_and_domain_data(session)
         return {
             "reset": True,
-            "message": "Alle Braudaten wurden gelöscht (Benutzerkonto, Einstellungen & Brauerei-Profil blieben erhalten).",
+            "message": "All brewing data deleted. User accounts, settings, and brewery profile remain intact.",
         }
 
     # --- In-App Backup & Restore (Local / WebDAV / S3-Compatible) ---
@@ -129,7 +129,7 @@ class SystemController(Controller):
         if target not in ("local", "webdav", "s3"):
             raise ClientException(
                 status_code=HTTP_400_BAD_REQUEST,
-                detail="Ungültiges Backup-Ziel. Erlaubt: local, webdav, s3.",
+                detail="Invalid backup target. Allowed values: local, webdav, s3.",
             )
         return await test_backup_target(session, cast(BackupTargetKind, target), data)
 

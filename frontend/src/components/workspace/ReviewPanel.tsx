@@ -5,7 +5,7 @@ import { reviewBadgeStyle } from "../../utils/brewing";
 import { Card, CardHeader } from "../ui/primitives";
 
 export function ReviewPanel({ review }: { review: BrewingReview }) {
-  const { tr } = useI18n();
+  const { lang, tr } = useI18n();
 
   return (
     <div className="space-y-5">
@@ -67,11 +67,15 @@ export function ReviewPanel({ review }: { review: BrewingReview }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded bg-stone-100 dark:bg-stone-800 px-2 py-0.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
-                    {f.category}
+                    {lang === "en" ? f.category_en || f.category : f.category}
                   </span>
-                  <span className="text-sm font-semibold text-stone-900 dark:text-stone-100">{f.title}</span>
+                  <span className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    {lang === "en" ? f.title_en || f.title : f.title}
+                  </span>
                 </div>
-                <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">{f.message}</p>
+                <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
+                  {lang === "en" ? f.message_en || f.message : f.message}
+                </p>
               </div>
             </div>
           ))}

@@ -1,7 +1,7 @@
 {
-  "name": "BrewKeller – Brau-Workbench",
+  "name": "BrewKeller: Brau-Workbench",
   "short_name": "BrewKeller",
-  "description": "Unabhängige Brau-Software für Handwerk, Planung & Genuss: Rezepte, Sude, Braukalender, Verkostungen und QR-Steckbriefe.",
+  "description": "Selbst-gehostete Brau-Software für Rezepte, Sude, Braukalender, Verkostungen und QR-Steckbriefe.",
   "lang": "de",
   "start_url": "/",
   "scope": "/",

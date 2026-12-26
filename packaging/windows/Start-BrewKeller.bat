@@ -6,7 +6,7 @@ set "PYTHON=%ROOT%runtime\python.exe"
 set "ENTRY=%ROOT%app\run_portable.py"
 
 if not exist "%ENTRY%" (
-    echo BrewKeller portable files are incomplete. Please extract the full ZIP archive first.
+    echo Required BrewKeller files are missing. Extract the full ZIP archive before starting BrewKeller.
     pause
     exit /b 1
 )

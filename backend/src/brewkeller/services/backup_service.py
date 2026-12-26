@@ -74,11 +74,11 @@ def _decompress_bounded(raw_bytes: bytes) -> bytes:
     """Safely read raw or gzipped backup bytes with strict size caps against gzip bombs."""
     if len(raw_bytes) > MAX_BACKUP_UPLOAD_BYTES:
         raise ValueError(
-            f"Backup-Datei ist zu groß (maximal {MAX_BACKUP_UPLOAD_BYTES // (1024 * 1024)} MB erlaubt)."
+            f"Backup file is too large (maximum {MAX_BACKUP_UPLOAD_BYTES // (1024 * 1024)} MB)."
         )
     if raw_bytes[:2] != b"\x1f\x8b":
         if len(raw_bytes) > MAX_BACKUP_DECOMPRESSED_BYTES:
-            raise ValueError("Backup-Datei überschreitet die maximal zulässige Größe.")
+            raise ValueError("Backup file exceeds maximum allowed size.")
         return raw_bytes
 
     chunks: list[bytes] = []
@@ -91,7 +91,7 @@ def _decompress_bounded(raw_bytes: bytes) -> bytes:
             total += len(chunk)
             if total > MAX_BACKUP_DECOMPRESSED_BYTES:
                 raise ValueError(
-                    "Entpackte Backup-Datei überschreitet die maximal zulässige Größe "
+                    "Decompressed backup file exceeds maximum allowed size "
                     f"({MAX_BACKUP_DECOMPRESSED_BYTES // (1024 * 1024)} MB)."
                 )
             chunks.append(chunk)
@@ -355,13 +355,13 @@ async def restore_snapshot_bytes(
 ) -> BackupRestoreResponse:
     """Restore a `.json.gz` or `.json` BrewKeller snapshot atomically across any SQL dialect."""
     if not raw_bytes:
-        raise ValueError("Die hochgeladene Backup-Datei ist leer.")
+        raise ValueError("Uploaded backup file is empty.")
 
     try:
         decoded_bytes = _decompress_bounded(raw_bytes)
         payload = json.loads(decoded_bytes.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("Backup-Datei konnte nicht gelesen werden (ungültiges JSON/GZIP-Archiv).") from exc
+        raise ValueError("Backup file is unreadable (invalid JSON or GZIP archive).") from exc
 
     if (
         not isinstance(payload, dict)
@@ -369,7 +369,7 @@ async def restore_snapshot_bytes(
         or payload.get("format_version") != BACKUP_FORMAT_VERSION
         or not isinstance(payload.get("tables"), dict)
     ):
-        raise ValueError("Ungültiges Backup-Format (erwartet: BrewKeller Backup v1).")
+        raise ValueError("Invalid backup format. Expected BrewKeller Backup v1.")
 
     tables_data: dict[str, Any] = payload["tables"]
     tables_restored = 0
@@ -446,8 +446,8 @@ async def restore_snapshot_bytes(
         source_dialect=str(payload.get("source_dialect", "")),
         created_at=str(payload.get("created_at", "")),
         message=(
-            f"Wiederherstellung erfolgreich: {rows_restored} Datensätze in "
-            f"{tables_restored} Tabellen wiederhergestellt."
+            f"Restore complete: {rows_restored} records restored in "
+            f"{tables_restored} tables."
         ),
     )
 
@@ -553,7 +553,7 @@ async def test_backup_target(
         elif target == "s3":
             msg = await asyncio.to_thread(s3_test, _build_s3_cfg(cfg, override))
         else:
-            raise BackupTargetError(f"Unbekanntes Backup-Ziel: {target}")
+            raise BackupTargetError(f"Unknown backup target: {target}.")
         return BackupTestResponse(target=target, ok=True, message=msg)
     except BackupTargetError as exc:
         return BackupTestResponse(target=target, ok=False, message=str(exc))
@@ -604,7 +604,7 @@ async def execute_backup(
         errors: list[str] = []
 
         if not active_targets:
-            errors.append("Kein Backup-Ziel aktiviert.")
+            errors.append("No backup target enabled.")
         else:
             for target in active_targets:
                 try:
@@ -621,12 +621,12 @@ async def execute_backup(
                             s3_upload_and_prune, s3_cfg, filename, payload, retention
                         )
                     else:
-                        raise BackupTargetError(f"Unbekanntes Ziel: {target}")
+                        raise BackupTargetError(f"Unknown target: {target}.")
                     results.append(
                         BackupTargetResult(
                             target=target,
                             status="success",
-                            message="Erfolgreich gesichert.",
+                            message="Backup saved.",
                             location=loc,
                             pruned=pruned,
                         )

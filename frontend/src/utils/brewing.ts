@@ -131,3 +131,149 @@ export function reviewBadgeStyle(status: Severity): string {
       return "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800";
   }
 }
+
+const STORED_LABEL_EN: Record<string, string> = {
+  basismalz: "Base Malt",
+  karamellmalz: "Caramel Malt",
+  röstmalz: "Roasted Malt",
+  roestmalz: "Roasted Malt",
+  spezialmalz: "Specialty Malt",
+  weizenmalz: "Wheat Malt",
+  rohfrucht: "Adjunct Grain",
+  sonstiges: "Other",
+  pellets: "Pellets",
+  dolden: "Whole Cones",
+  extrakt: "Extract",
+  aroma: "Aroma",
+  bitter: "Bittering",
+  universal: "Dual Purpose",
+  obergärig: "Ale (Top-Fermenting)",
+  untergärig: "Lager (Bottom-Fermenting)",
+  weizen: "Wheat",
+  sauer: "Sour / Wild",
+  trocken: "Dry",
+  flüssig: "Liquid",
+  hoch: "High",
+  mittel: "Medium",
+  niedrig: "Low",
+  klärmittel: "Fining",
+  "zucker/honig": "Sugar / Honey",
+  gewürz: "Spice",
+  frucht: "Fruit",
+  wasser: "Water",
+};
+
+/** Translate stored German ingredient categories, types, and forms when UI language is English. */
+export function translateStoredLabel(value: string | null | undefined, lang: "de" | "en"): string {
+  const raw = (value ?? "").trim();
+  if (!raw || lang === "de") return raw;
+  return STORED_LABEL_EN[raw.toLowerCase()] ?? raw;
+}
+
+/** Derive general ingredient and allergen categories from a brew without exposing recipe amounts. */
+export function buildBrewIngredientsSummary(
+  brew: {
+    malts: Array<{ name: string; category?: string }>;
+    hops: Array<unknown>;
+    yeasts: Array<unknown>;
+    miscs: Array<unknown>;
+  },
+  lang: "de" | "en"
+): string {
+  const items: string[] = [lang === "en" ? "Brewing water" : "Brauwasser"];
+  let hasBarley = false;
+  let hasWheat = false;
+  let hasRye = false;
+  let hasSpelt = false;
+  let hasOats = false;
+  let hasCorn = false;
+  let hasRice = false;
+  let hasBuckwheat = false;
+  let hasOtherMalt = false;
+
+  for (const m of brew.malts) {
+    const text = `${m.name} ${m.category ?? ""}`.toLowerCase();
+    let matchedNonBarley = false;
+    if (text.includes("weizen") || text.includes("wheat")) {
+      hasWheat = true;
+      matchedNonBarley = true;
+    }
+    if (text.includes("roggen") || text.includes("rye")) {
+      hasRye = true;
+      matchedNonBarley = true;
+    }
+    if (text.includes("dinkel") || text.includes("spelt")) {
+      hasSpelt = true;
+      matchedNonBarley = true;
+    }
+    if (text.includes("hafer") || text.includes("oat")) {
+      hasOats = true;
+      matchedNonBarley = true;
+    }
+    if (text.includes("mais") || text.includes("corn") || text.includes("maize")) {
+      hasCorn = true;
+      matchedNonBarley = true;
+    }
+    if (text.includes("reis") || text.includes("rice")) {
+      hasRice = true;
+      matchedNonBarley = true;
+    }
+    if (text.includes("buchweizen") || text.includes("buckwheat")) {
+      hasBuckwheat = true;
+      matchedNonBarley = true;
+    }
+
+    if (text.includes("gerste") || text.includes("barley")) {
+      hasBarley = true;
+    } else if (!matchedNonBarley) {
+      if (
+        [
+          "pils",
+          "münch",
+          "munich",
+          "wiener",
+          "vienna",
+          "pale",
+          "maris",
+          "cara",
+          "crystal",
+          "röst",
+          "roast",
+          "black",
+          "chocolate",
+          "melanoid",
+          "sauer",
+          "acidulated",
+          "amber",
+          "biscuit",
+          "abbey",
+          "malz",
+          "malt",
+        ].some((k) => text.includes(k))
+      ) {
+        hasBarley = true;
+      } else {
+        hasOtherMalt = true;
+      }
+    }
+  }
+
+  const grains: Array<[boolean, string, string]> = [
+    [hasBarley, "Gerstenmalz", "barley malt"],
+    [hasWheat, "Weizenmalz", "wheat malt"],
+    [hasRye, "Roggenmalz", "rye malt"],
+    [hasSpelt, "Dinkelmalz", "spelt malt"],
+    [hasOats, "Hafer", "oats"],
+    [hasCorn, "Mais", "corn"],
+    [hasRice, "Reis", "rice"],
+    [hasBuckwheat, "Buchweizen", "buckwheat"],
+    [hasOtherMalt, "Malz", "malt"],
+  ];
+  for (const [present, deName, enName] of grains) {
+    if (present) items.push(lang === "en" ? enName : deName);
+  }
+  if (brew.hops.length > 0) items.push(lang === "en" ? "hops" : "Hopfen");
+  if (brew.yeasts.length > 0) items.push(lang === "en" ? "yeast" : "Hefe");
+  if (brew.miscs.length > 0) items.push(lang === "en" ? "other ingredients" : "weitere Zutaten");
+  return items.join(", ");
+}

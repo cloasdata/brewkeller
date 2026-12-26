@@ -514,7 +514,7 @@ async def test_backup_restore_rejects_gzip_bomb(
         headers={"Content-Type": "application/octet-stream"},
     )
     assert r_bomb.status_code == 400
-    assert "zulässige Größe" in r_bomb.text
+    assert "maximum allowed size" in r_bomb.text
 
 
 def test_backup_local_base_dir_jail_and_ssrf_metadata_block(
@@ -530,10 +530,10 @@ def test_backup_local_base_dir_jail_and_ssrf_metadata_block(
     assert str(jail.resolve()) in msg
 
     # Escape attempt outside jail is blocked
-    with pytest.raises(backup_targets.BackupTargetError, match="muss innerhalb von"):
+    with pytest.raises(backup_targets.BackupTargetError, match="must stay inside"):
         backup_targets.local_test(backup_targets.LocalTargetConfig(path="../../etc"))
 
-    with pytest.raises(backup_targets.BackupTargetError, match="muss innerhalb von"):
+    with pytest.raises(backup_targets.BackupTargetError, match="must stay inside"):
         backup_targets.local_test(backup_targets.LocalTargetConfig(path=str(tmp_path)))
 
     # Cloud metadata endpoint is blocked against SSRF

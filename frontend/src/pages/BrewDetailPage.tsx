@@ -234,7 +234,7 @@ export function BrewDetailPage() {
                   ) : (
                     <Check className="h-3 w-3 text-emerald-600" />
                   )}
-                  {saveState === "saving" ? tr("Speichert…", "Saving…") : tr("Gespeichert", "Saved")}
+                  {saveState === "saving" ? tr("Speichere…", "Saving…") : tr("Gespeichert", "Saved")}
                 </span>
               )}
             </div>
@@ -246,7 +246,7 @@ export function BrewDetailPage() {
             className="shrink-0"
           >
             <Ruler className="h-4 w-4 text-sky-600" />
-            {tr("Peilen", "Gauge")}
+            {tr("Peilhilfe", "Dipstick")}
           </Button>
           <button
             type="button"
@@ -411,7 +411,7 @@ export function BrewDetailPage() {
                 {saveState === "saving" ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
-                    {tr("Auto-Save…", "Auto-saving…")}
+                    {tr("Speichere…", "Saving…")}
                   </>
                 ) : (
                   <>
@@ -586,7 +586,7 @@ export function BrewDetailPage() {
           >
             {mobileKpiExpanded ? (
               <>
-                <ChevronUp className="h-3.5 w-3.5" /> {tr("Weniger Kennwerte", "Less metrics")}
+                <ChevronUp className="h-3.5 w-3.5" /> {tr("Weniger Kennwerte", "Fewer metrics")}
               </>
             ) : (
               <>
@@ -697,8 +697,8 @@ export function BrewDetailPage() {
             <div className="space-y-4">
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 {tr(
-                  "Der Flaschen-QR-Code schaltet Bewertungen beim Scannen direkt frei. Der normale Link ohne QR-Parameter verlangt deine Flaschen-Prüfung (Lot-Code / MHD, konfigurierbar unter „Details, Kosten & QR“).",
-                  "Scanning the bottle QR code unlocks ratings directly. Plain web links require your bottle label challenge (Lot / Best Before, configurable under 'Details, Costs & QR')."
+                  "Der Flaschen-QR-Code schaltet Bewertungen beim Scannen direkt frei. Über den normalen Web-Link müssen Gäste zuerst den Flaschen-Code oder das MHD eingeben (konfigurierbar unter „Details, Kosten & QR“).",
+                  "Scanning the bottle QR code unlocks ratings directly. With the plain web link, guests enter the bottle lot code or best-before date first (configurable under 'Details, Costs & QR')."
                 )}
               </p>
 

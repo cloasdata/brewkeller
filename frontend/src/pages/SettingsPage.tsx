@@ -202,8 +202,8 @@ export function SettingsPage() {
     if (
       !window.confirm(
         tr(
-          "Wirklich alle Rezepte, Sude, Rohstoffe, Anlagen, Kalender-Termine, Verkostungen & CRM-Daten löschen? (Benutzerkonto, Einstellungen & Brauerei-Profil bleiben erhalten.)",
-          "Really delete all recipes, brews, ingredients, equipment, calendar events, tastings & CRM records? (Your user account, settings & brewery profile remain intact.)"
+          "Alle Rezepte, Sude, Rohstoffe, Anlagen, Kalender-Termine, Verkostungen und CRM-Daten löschen? Benutzerkonto, Einstellungen und Brauerei-Profil bleiben erhalten.",
+          "Delete all recipes, brews, ingredients, equipment, calendar events, tastings, and CRM records? Your user account, settings, and brewery profile remain intact."
         )
       )
     ) {
@@ -376,7 +376,7 @@ export function SettingsPage() {
         {isMaster && (
           <Button variant="secondary" onClick={() => setWizardOpen(true)}>
             <Wand2 className="h-4 w-4 text-amber-600 dark:text-amber-400" />{" "}
-            {tr("Einrichtungs-Wizard", "Setup Wizard")}
+            {tr("Einrichtungsassistent", "Setup Wizard")}
           </Button>
         )}
       </div>
@@ -573,8 +573,8 @@ export function SettingsPage() {
                   </div>
                   <p className="text-xs text-stone-500 dark:text-stone-400">
                     {tr(
-                      "PNG, JPG, WebP oder SVG – wird direkt gespeichert und erscheint auf Startseite, Sidebar, Sudberichten & Steckbriefen.",
-                      "PNG, JPG, WebP, or SVG — saved immediately and shown on landing page, sidebar, brew sheets & beer profiles."
+                      "PNG, JPG, WebP oder SVG. Wird sofort gespeichert und erscheint auf Startseite, Seitenleiste, Sudberichten und Steckbriefen.",
+                      "PNG, JPG, WebP, or SVG. Saved immediately and shown on the landing page, sidebar, brew sheets, and beer profiles."
                     )}
                   </p>
                   <div className="flex items-center gap-2">
@@ -611,7 +611,7 @@ export function SettingsPage() {
                     onChange={(e) => setForm({ ...form, tagline: e.target.value })}
                   />
                 </Field>
-                <Field label={tr("Brauer / Braumeister", "Head Brewer")}>
+                <Field label={tr("Brauer / Braumeister", "Brewer / Master Brewer")}>
                   <Input
                     value={form.brewer_name}
                     onChange={(e) => setForm({ ...form, brewer_name: e.target.value })}
@@ -697,8 +697,8 @@ export function SettingsPage() {
             <CardHeader
               title={tr("Sudnummerierung (einmalig einstellbar)", "Brew Numbering (One-Time Setup)")}
               subtitle={tr(
-                "Ideal beim Umstieg aus z. B. Kleiner Brauhelfer: Lege einmalig fest, ab welcher Sudnummer BrewKeller weiterzählt.",
-                "Ideal when migrating from another brewing tool: set the starting brew number once."
+                "Beim Umstieg aus einer anderen Brausoftware kannst du einmalig festlegen, ab welcher Sudnummer BrewKeller weiterzählt.",
+                "When migrating from another brewing tool, set the starting brew number once."
               )}
               action={
                 appSettings?.brew_number_start_locked ? (
@@ -715,7 +715,7 @@ export function SettingsPage() {
             <div className="p-5 space-y-3">
               <div className="flex flex-wrap items-end gap-3">
                 <Field
-                  label={tr("Start-Sudnummer für den nächsten Sud", "Starting Brew Number for Next Batch")}
+                  label={tr("Start-Sudnummer für den nächsten Sud", "Starting Brew Number for Next Brew")}
                   hint={
                     appSettings?.brew_number_start_locked
                       ? tr(
@@ -798,8 +798,8 @@ export function SettingsPage() {
             <CardHeader
               title="Open Brewery DB (openbrewerydb.org)"
               subtitle={tr(
-                "Öffentliches Brauerei-Verzeichnis – prüfe auf vorhandene Einträge und erstelle einen fertigen Eintrag",
-                "Open community directory — check for duplicates and generate a ready-to-submit entry"
+                "Öffentliches Brauerei-Verzeichnis. Prüfe vorhandene Einträge und erstelle einen fertigen Eintrag.",
+                "Open community directory. Check for duplicates and generate a ready-to-submit entry."
               )}
               action={
                 <Button
@@ -819,18 +819,28 @@ export function SettingsPage() {
             <div className="p-5 space-y-4 text-xs">
               <p className="text-stone-600 dark:text-stone-300 leading-relaxed">
                 {tr(
-                  "Open Brewery DB ist ein offenes Community-Verzeichnis ohne direkte POST-API – neue Brauereien werden per CSV/Issue über GitHub eingereicht. BrewKeller formatiert deine Brauereidaten exakt nach dem offiziellen Schema und erstellt einen vorbefüllten Einreichungslink.",
-                  "Open Brewery DB is an open community directory without a direct POST API — new breweries are submitted via CSV/GitHub Issue. BrewKeller formats your brewery data to match the official schema and builds a pre-filled submission link."
+                  "Open Brewery DB ist ein offenes Community-Verzeichnis ohne direkte POST-API. Neue Brauereien werden per CSV oder Issue über GitHub eingereicht. BrewKeller formatiert deine Brauereidaten nach dem offiziellen Schema und erstellt einen vorbefüllten Einreichungslink.",
+                  "Open Brewery DB is an open community directory without a direct POST API. New breweries are submitted by CSV or GitHub issue. BrewKeller formats your brewery data to match the official schema and creates a prefilled submission link."
                 )}
               </p>
 
               {obdb && !obdb.ready && (
                 <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-amber-900 dark:text-amber-200">
                   {tr(
-                    "Für einen vollständigen Eintrag bitte oben noch ausfüllen:",
-                    "To complete your submission, please fill in:"
+                    "Für einen vollständigen Eintrag fülle oben noch diese Felder aus:",
+                    "To complete your submission, fill in these fields above:"
                   )}{" "}
-                  <strong>{obdb.missing_fields.join(", ")}</strong>.
+                  <strong>
+                    {obdb.missing_fields
+                      .map((field) => {
+                        if (field === "name") return tr("Brauereiname", "Brewery name");
+                        if (field === "location") return tr("Ort / Stadt", "City");
+                        if (field === "country") return tr("Land", "Country");
+                        return field;
+                      })
+                      .join(", ")}
+                  </strong>
+                  .
                 </div>
               )}
 
@@ -986,7 +996,7 @@ export function SettingsPage() {
                     <span>
                       <strong>{tr("Bereits installiert:", "Already installed:")}</strong>{" "}
                       {tr(
-                        "Du nutzt BrewKeller bereits im App-Modus!",
+                        "Du nutzt BrewKeller bereits im App-Modus.",
                         "You are already running BrewKeller in standalone app mode."
                       )}
                     </span>
@@ -997,8 +1007,8 @@ export function SettingsPage() {
                       <Smartphone className="h-5 w-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                       <p className="text-xs leading-relaxed text-amber-950 dark:text-amber-200">
                         {tr(
-                          "Lege BrewKeller direkt auf deinem Startbildschirm oder Desktop ab – ganz ohne App-Store. So öffnest du deine Rezepte und den Live-Brautag im Vollbild.",
-                          "Add BrewKeller directly to your home screen or desktop — no app store needed. Great for full-screen recipe planning and brew day."
+                          "Lege BrewKeller direkt auf deinem Startbildschirm oder Desktop ab, ohne App-Store. So öffnest du deine Rezepte und den Live-Brautag im Vollbild.",
+                          "Add BrewKeller directly to your home screen or desktop without an app store. Open your recipes and live brew day in full screen."
                         )}
                       </p>
                     </div>
@@ -1010,10 +1020,10 @@ export function SettingsPage() {
                       </Button>
                     ) : (
                       <p className="text-xs text-stone-500 dark:text-stone-400">
-                        <strong>{tr("So geht’s:", "How to install:")}</strong>{" "}
+                        <strong>{tr("So geht es:", "How to install:")}</strong>{" "}
                         {tr(
-                          "Im Browser-Menü auf „Zum Startbildschirm hinzufügen“ tippen (iPhone/iPad: Teilen → „Zum Home-Bildschirm“; PC: Installieren-Symbol in der Adressleiste).",
-                          "Tap 'Add to Home Screen' in your browser menu (iPhone/iPad: Share → 'Add to Home Screen'; Desktop: Install icon in the address bar)."
+                          "Tippe im Browser-Menü auf „Zum Startbildschirm hinzufügen“. Auf iPhone oder iPad wähle Teilen und dann „Zum Home-Bildschirm“. Am PC klicke auf das Installieren-Symbol in der Adressleiste.",
+                          "Tap 'Add to Home Screen' in your browser menu. On iPhone or iPad, tap Share and select 'Add to Home Screen'. On desktop, click the Install icon in the address bar."
                         )}
                       </p>
                     )}
@@ -1029,12 +1039,12 @@ export function SettingsPage() {
               subtitle={
                 appSettings?.mcp_enabled
                   ? tr(
-                      "Aktiviert – bereit für Claude, Cursor, Antigravity & eigene Agenten",
-                      "Enabled — ready for Claude, Cursor, Antigravity & custom agents"
+                      "Aktiviert. Bereit für Claude, Cursor, Antigravity und eigene Agenten.",
+                      "Enabled. Ready for Claude, Cursor, Antigravity, and custom agents."
                     )
                   : tr(
-                      "Deaktiviert – Anfragen an /mcp werden abgelehnt",
-                      "Disabled — requests to /mcp are rejected"
+                      "Deaktiviert. Anfragen an /mcp werden abgelehnt.",
+                      "Disabled. Requests to /mcp are rejected."
                     )
               }
               action={
@@ -1118,7 +1128,7 @@ export function SettingsPage() {
                           ? isReadOnly
                             ? tr("Rolle: Braugeselle (Lesezugriff)", "Role: Apprentice (Read-only)")
                             : tr("Rolle: Braumeister (Vollzugriff)", "Role: Master Brewer (Full access)")
-                          : tr("Lokaler Modus ohne Login", "Local mode without login")}
+                          : tr("Lokaler Modus ohne Anmeldung", "Local mode without sign-in")}
                       </div>
                     </div>
                   </div>
@@ -1134,7 +1144,7 @@ export function SettingsPage() {
                     {status?.auth_enabled
                       ? isReadOnly
                         ? tr("Braugeselle", "Apprentice")
-                        : tr("Braumeister", "Master")
+                        : tr("Braumeister", "Master Brewer")
                       : tr("Aus", "Off")}
                   </span>
                 </div>
@@ -1205,7 +1215,7 @@ export function SettingsPage() {
               <div className="space-y-6">
                 <Card>
                   <CardHeader
-                    title={tr("Öffentliche Startseite (Vor dem Login)", "Public Welcome Page (Before Sign-In)")}
+                    title={tr("Öffentliche Startseite (Vor der Anmeldung)", "Public Welcome Page (Before Sign-In)")}
                     subtitle={tr(
                       "Bestimme, was unangemeldete Besucher beim Aufruf deiner Domain sehen",
                       "Control what unauthenticated visitors see when opening your domain"
@@ -1219,8 +1229,8 @@ export function SettingsPage() {
                         </div>
                         <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                           {tr(
-                            "Logo, Brauereiname, Slogan, Ort & Website – statt direkt auf eine leere Login-Maske zu fallen.",
-                            "Logo, brewery name, tagline, city & website — welcoming visitors instead of a bare login wall."
+                            "Zeigt Logo, Brauereiname, Slogan, Ort und Website statt einer leeren Anmeldemaske.",
+                            "Shows logo, brewery name, tagline, city, and website instead of a bare sign-in screen."
                           )}
                         </div>
                       </div>
@@ -1263,14 +1273,14 @@ export function SettingsPage() {
                       <div>
                         <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">
                           {tr(
-                            "Minimal-Übersicht der Sude (kommend & fertig)",
-                            "Minimal Brew Showcase (Upcoming & Ready)"
+                            "Öffentliche Sud-Übersicht (kommend und fertig)",
+                            "Public Brew List (Upcoming and Ready)"
                           )}
                         </div>
                         <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                           {tr(
-                            "Zeigt nur Sude mit freigegebenem Steckbrief (Name, Stil, Farbe, ABV, IBU) – niemals Rezepte, Zutaten oder Kosten.",
-                            "Displays only brews with public profiles enabled (name, style, EBC, ABV, IBU) — never recipes, ingredients, or costs."
+                            "Zeigt nur Sude mit freigegebenem Steckbrief (Name, Stil, Farbe, ABV, IBU). Rezepte, Zutaten und Kosten bleiben privat.",
+                            "Displays only brews with public profiles enabled (name, style, EBC, ABV, IBU). Recipes, ingredients, and costs stay private."
                           )}
                         </div>
                       </div>
@@ -1327,8 +1337,8 @@ export function SettingsPage() {
                     </div>
                     <p className="leading-relaxed text-stone-500 dark:text-stone-400">
                       {tr(
-                        "Öffentliche Seiten unter /p/<token> (Steckbriefe) und /t/<token> (Gäste-Verkostungen) sind bewusst ohne Login abrufbar und verraten niemals Rezeptmengen. Für andere Geräte im WLAN oder auf einem VPS setze BREWKELLER_PUBLIC_BASE_URL in deiner .env.",
-                        "Public pages at /p/<token> (beer profiles) and /t/<token> (guest tastings) work without login and never leak recipe secrets. Set BREWKELLER_PUBLIC_BASE_URL in .env for LAN devices or VPS domains."
+                        "Öffentliche Seiten unter /p/<token> (Steckbriefe) und /t/<token> (Gäste-Verkostungen) sind ohne Anmeldung abrufbar und zeigen keine Rezeptmengen. Für andere Geräte im WLAN oder auf einem VPS setze BREWKELLER_PUBLIC_BASE_URL in deiner .env-Datei.",
+                        "Public pages at /p/<token> (beer profiles) and /t/<token> (guest tastings) work without sign-in and never expose recipe amounts. Set BREWKELLER_PUBLIC_BASE_URL in .env for LAN devices or VPS domains."
                       )}
                     </p>
                   </div>
@@ -1560,8 +1570,8 @@ export function SettingsPage() {
                                           if (
                                             !window.confirm(
                                               tr(
-                                                `Benutzer „${u.username}“ wirklich löschen?`,
-                                                `Really delete user "${u.username}"?`
+                                                `Benutzer „${u.username}“ löschen?`,
+                                                `Delete user "${u.username}"?`
                                               )
                                             )
                                           ) {

@@ -1548,5 +1548,44 @@ async def test_water_acids_cacl2_solution_sparge_offset_and_pre_boil_plato(
     ]
 
 
+@pytest.mark.asyncio
+async def test_dynamic_public_ingredients_and_bilingual_calendar(
+    client: AsyncTestClient,
+) -> None:
+    """Verify dynamic allergen-safe ingredients on public profiles and bilingual calendar fields."""
+    # Seeded Brew #1 is Münchner Helles (pure barley malts, hops, yeast, no wheat, no miscs)
+    brews = (await client.get("/api/brews")).json()
+    helles = next(b for b in brews if "Helles" in b["name"])
+    pub_helles = (await client.get(f"/api/public/brews/{helles['public_token']}")).json()
+    assert pub_helles["ingredients_summary_de"] == "Brauwasser, Gerstenmalz, Hopfen, Hefe"
+    assert pub_helles["ingredients_summary_en"] == "Brewing water, barley malt, hops, yeast"
+    assert "Weizen" not in pub_helles["ingredients_summary_de"]
+    assert "Unfiltriert" not in pub_helles["ingredients_summary_de"]
+
+    # Create a brew from the seeded Hefeweizen recipe -> includes both barley and wheat malt
+    recipes = (await client.get("/api/recipes")).json()
+    weizen_rec = next(r for r in recipes if "Weizen" in r["name"] or "weizen" in r["name"].lower())
+    weizen_brew = (
+        await client.post(
+            f"/api/recipes/{weizen_rec['id']}/create-brew",
+            json={"name": "Weizen Dynamic Check"},
+        )
+    ).json()
+    pub_weizen = (await client.get(f"/api/public/brews/{weizen_brew['public_token']}")).json()
+    assert "Gerstenmalz" in pub_weizen["ingredients_summary_de"]
+    assert "Weizenmalz" in pub_weizen["ingredients_summary_de"]
+    assert "barley malt" in pub_weizen["ingredients_summary_en"]
+    assert "wheat malt" in pub_weizen["ingredients_summary_en"]
+
+    # Calendar timeline items include English titles & subtitles without 'T @' abbreviations
+    cal = (await client.get("/api/calendar")).json()
+    assert len(cal["timeline"]) > 0
+    for item in cal["timeline"]:
+        assert item["title_en"]
+        assert " T @" not in item["subtitle"]
+        assert " T @" not in item["subtitle_en"]
+
+
+
 
 

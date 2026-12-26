@@ -64,7 +64,7 @@ export function PublicTastingPage() {
   const { data: session, isLoading, isError } = usePublicTasting(token);
   const submitMut = useSubmitPublicTasting(token);
 
-  const [sampleCode, setSampleCode] = useState("Probe A");
+  const [sampleCode, setSampleCode] = useState(() => tr("Probe A", "Sample A"));
   const [customSample, setCustomSample] = useState(false);
   const [tasterName, setTasterName] = useState("");
   const [appearance, setAppearance] = useState(4);
@@ -436,7 +436,7 @@ export function PublicTastingPage() {
 
         <footer className="text-center text-[11px] text-stone-400">
           {tr(
-            "BrewKeller Verkostungsbogen · Kein Account erforderlich",
+            "BrewKeller Verkostungsbogen · Kein Konto erforderlich",
             "BrewKeller Tasting Sheet · No account required"
           )}
         </footer>

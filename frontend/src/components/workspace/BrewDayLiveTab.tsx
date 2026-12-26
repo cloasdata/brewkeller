@@ -321,10 +321,10 @@ export function BrewDayLiveTab({
     {
       key: "sparge",
       label: tr(
-        `Abläutern mit ${formatNum(wb.sparge_water_l, 1)} L Nachguss (~78 °C) → Pfannevoll ${formatNum(wb.pre_boil_volume_l, 1)} L${
+        `Abläutern mit ${formatNum(wb.sparge_water_l, 1)} L Nachguss (~78 °C). Ziel Pfannevoll: ${formatNum(wb.pre_boil_volume_l, 1)} L${
           live?.expected_pre_boil_plato ? ` · ${formatNum(live.expected_pre_boil_plato, 1)} °P` : ""
         }${preBoilPt?.fill_height_cm ? ` (${formatNum(preBoilPt.fill_height_cm, 1)} cm)` : ""}`,
-        `Lauter & sparge with ${formatNum(wb.sparge_water_l, 1)} L (~78 °C) → Pre-boil ${formatNum(wb.pre_boil_volume_l, 1)} L${
+        `Lauter and sparge with ${formatNum(wb.sparge_water_l, 1)} L (~78 °C). Target pre-boil: ${formatNum(wb.pre_boil_volume_l, 1)} L${
           live?.expected_pre_boil_plato ? ` · ${formatNum(live.expected_pre_boil_plato, 1)} °P` : ""
         }${preBoilPt?.fill_height_cm ? ` (${formatNum(preBoilPt.fill_height_cm, 1)} cm)` : ""}`
       ),
@@ -936,10 +936,10 @@ export function BrewDayLiveTab({
                         <Droplets className="h-4 w-4 text-sky-600 shrink-0" />
                       )}
                       {live.status === "high_evaporation"
-                        ? tr("Stärkere Verdampfung als geplant!", "Higher evaporation than planned!")
+                        ? tr("Stärkere Verdampfung als geplant", "Higher evaporation than planned")
                         : live.status === "low_evaporation"
                           ? tr("Geringere Verdampfung als geplant", "Lower evaporation than planned")
-                          : tr("Prognose Kochende im grünen Bereich", "End-of-boil forecast on track")}
+                          : tr("Prognose Kochende im Zielbereich", "End-of-boil forecast on track")}
                     </span>
                     {live.measured_evaporation_rate_l_per_h !== null && (
                       <span className="rounded-full bg-white/80 dark:bg-stone-900/80 border border-current/20 px-2.5 py-0.5 font-bold tabular-nums">
@@ -984,21 +984,25 @@ export function BrewDayLiveTab({
                         {tr("Unterwegs-Korrektur:", "Mid-brew adjustment:")}
                       </div>
                       {live.recommended_top_up_water_l != null && live.recommended_top_up_water_l > 0 && (
-                        <div>
-                          💧{" "}
-                          {tr(
-                            `Ca. +${formatNum(live.recommended_top_up_water_l, 1)} L Wasser zugeben (oder Kochleistung etwas drosseln), um das Ziel zu treffen.`,
-                            `Add approx. +${formatNum(live.recommended_top_up_water_l, 1)} L water (or lower boil intensity) to hit target.`
-                          )}
+                        <div className="flex items-start gap-1.5">
+                          <Droplets className="h-3.5 w-3.5 text-sky-600 shrink-0 mt-0.5" />
+                          <span>
+                            {tr(
+                              `Etwa +${formatNum(live.recommended_top_up_water_l, 1)} L Wasser zugeben oder Heizleistung drosseln, um das Ziel zu treffen.`,
+                              `Add about +${formatNum(live.recommended_top_up_water_l, 1)} L water or lower heat to reach the target.`
+                            )}
+                          </span>
                         </div>
                       )}
                       {live.recommended_boil_delta_min != null && live.recommended_boil_delta_min > 0 && (
-                        <div>
-                          ⏱️{" "}
-                          {tr(
-                            `Ca. +${live.recommended_boil_delta_min} min länger kochen (oder Heizleistung erhöhen), um auf Zielwert einzukochen.`,
-                            `Boil approx. +${live.recommended_boil_delta_min} min longer (or increase heat) to concentrate to target.`
-                          )}
+                        <div className="flex items-start gap-1.5">
+                          <Timer className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            {tr(
+                              `Etwa +${live.recommended_boil_delta_min} min länger kochen oder Heizleistung erhöhen, um den Zielwert zu erreichen.`,
+                              `Boil about +${live.recommended_boil_delta_min} min longer or increase heat to reach the target.`
+                            )}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -1164,13 +1168,13 @@ export function BrewDayLiveTab({
                     <SlidersHorizontal className="h-4 w-4 text-amber-600" />
                     {tr(
                       `Brauanlage „${equipment.name}“ aus diesem Sud kalibrieren?`,
-                      `Calibrate system "${equipment.name}" from this brew?`
+                      `Calibrate equipment "${equipment.name}" from this brew?`
                     )}
                   </div>
                   {calibratedOk && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                       <Check className="h-3.5 w-3.5" />
-                      {tr("Anlage aktualisiert", "System updated")}
+                      {tr("Brauanlage aktualisiert", "Equipment updated")}
                     </span>
                   )}
                 </div>
@@ -1210,8 +1214,8 @@ export function BrewDayLiveTab({
                         {hasProcFactor && effModel && (
                           <div className="pl-6 text-[11px] text-stone-500 dark:text-stone-400">
                             {tr(
-                              `Gemessene Sud-SHA ${formatNum(calc.actual_efficiency_pct, 1)} % ÷ Verfahrensfaktor ×${formatNum(effModel.combined_factor, 2)} (Läutern${effModel.decoction_count > 0 ? " + Dekoktion" : ""}) herausgerechnet`,
-                              `Measured brew SHA ${formatNum(calc.actual_efficiency_pct, 1)}% ÷ process factor ×${formatNum(effModel.combined_factor, 2)} (lautering${effModel.decoction_count > 0 ? " + decoction" : ""}) normalized`
+                              `Gemessene Sud-Ausbeute ${formatNum(calc.actual_efficiency_pct, 1)} % ÷ Verfahrensfaktor ×${formatNum(effModel.combined_factor, 2)} (Läutern${effModel.decoction_count > 0 ? " + Dekoktion" : ""}) herausgerechnet`,
+                              `Measured brew efficiency ${formatNum(calc.actual_efficiency_pct, 1)}% ÷ process factor ×${formatNum(effModel.combined_factor, 2)} (lautering${effModel.decoction_count > 0 ? " + decoction" : ""}) normalized`
                             )}
                           </div>
                         )}

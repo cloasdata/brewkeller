@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import ipaddress
+import logging
 import os
 import re
 import socket
@@ -23,6 +24,8 @@ from pathlib import Path
 from typing import Any
 
 from brewkeller.config import settings
+
+logger = logging.getLogger(__name__)
 
 BACKUP_FILENAME_RE = re.compile(r"^brewkeller_backup_[0-9A-Za-z._-]+\.json(\.gz)?$")
 DEFAULT_TIMEOUT_SEC = 30
@@ -60,7 +63,7 @@ class LocalTargetConfig:
 def _resolve_local_dir(path_str: str) -> Path:
     cleaned = (path_str or "").strip()
     if not cleaned:
-        raise BackupTargetError("Lokaler Backup-Pfad darf nicht leer sein.")
+        raise BackupTargetError("Local backup path cannot be empty.")
     base_dir_setting = (settings.backup_base_dir or "").strip()
     if base_dir_setting:
         base = Path(base_dir_setting).expanduser().resolve()
@@ -70,7 +73,7 @@ def _resolve_local_dir(path_str: str) -> Path:
         resolved = candidate.resolve()
         if resolved != base and base not in resolved.parents:
             raise BackupTargetError(
-                f"Lokaler Backup-Pfad muss innerhalb von {base} liegen."
+                f"Local backup path must stay inside {base}."
             )
         return resolved
     return Path(cleaned).expanduser()
@@ -84,8 +87,11 @@ def local_test(cfg: LocalTargetConfig) -> str:
         probe.write_text("ok", encoding="utf-8")
         probe.unlink(missing_ok=True)
     except OSError as exc:
-        raise BackupTargetError(f"Verzeichnis nicht beschreibbar ({directory}): {exc}") from exc
-    return f"Verzeichnis erreichbar und beschreibbar: {directory.resolve()}"
+        logger.warning("Local backup directory write test failed (%s): %s", directory, exc)
+        raise BackupTargetError(
+            "Backup directory is not writable. Check folder permissions and path configuration."
+        ) from exc
+    return f"Directory is writable: {directory.resolve()}"
 
 
 def local_upload_and_prune(
@@ -95,7 +101,7 @@ def local_upload_and_prune(
     retention_count: int,
 ) -> tuple[str, int]:
     if not is_valid_backup_filename(filename):
-        raise BackupTargetError("Ungültiger Backup-Dateiname.")
+        raise BackupTargetError("Invalid backup filename.")
     directory = _resolve_local_dir(cfg.path)
     try:
         directory.mkdir(parents=True, exist_ok=True)
@@ -104,7 +110,8 @@ def local_upload_and_prune(
         tmp_file.write_bytes(payload)
         os.replace(tmp_file, target_file)
     except OSError as exc:
-        raise BackupTargetError(f"Lokales Schreiben fehlgeschlagen: {exc}") from exc
+        logger.warning("Local backup write failed (%s): %s", directory, exc)
+        raise BackupTargetError("Could not write local backup file. Check folder permissions and disk space.") from exc
 
     pruned = 0
     try:
@@ -143,11 +150,11 @@ def local_list_files(cfg: LocalTargetConfig) -> list[dict[str, Any]]:
 
 def local_read_file(cfg: LocalTargetConfig, filename: str) -> bytes:
     if not is_valid_backup_filename(filename):
-        raise BackupTargetError("Ungültiger Backup-Dateiname.")
+        raise BackupTargetError("Invalid backup filename.")
     directory = _resolve_local_dir(cfg.path).resolve()
     target = (directory / filename).resolve()
     if directory not in target.parents or not target.is_file():
-        raise BackupTargetError("Backup-Datei nicht gefunden.")
+        raise BackupTargetError("Backup file not found.")
     return target.read_bytes()
 
 
@@ -175,7 +182,7 @@ def _webdav_auth_headers(cfg: WebDavTargetConfig) -> dict[str, str]:
 def _webdav_base_url(cfg: WebDavTargetConfig) -> str:
     base = (cfg.url or "").strip().rstrip("/")
     if not base or not base.lower().startswith(("http://", "https://")):
-        raise BackupTargetError("WebDAV-URL muss mit http:// oder https:// beginnen.")
+        raise BackupTargetError("WebDAV URL must start with http:// or https://.")
     sub = (cfg.remote_path or "").strip().strip("/")
     if sub:
         encoded_sub = "/".join(urllib.parse.quote(seg, safe="") for seg in sub.split("/") if seg)
@@ -193,19 +200,19 @@ def _is_blocked_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> boo
 def _validate_remote_url(url: str) -> urllib.parse.SplitResult:
     parsed = urllib.parse.urlsplit((url or "").strip())
     if parsed.scheme.lower() not in ("http", "https"):
-        raise BackupTargetError("Ziel-URL muss mit http:// oder https:// beginnen.")
+        raise BackupTargetError("Target URL must start with http:// or https://.")
     hostname = (parsed.hostname or "").strip().lower()
     if not hostname:
-        raise BackupTargetError("Ziel-URL enthält keinen gültigen Hostnamen.")
+        raise BackupTargetError("Target URL has no valid hostname.")
     if hostname in _BLOCKED_METADATA_HOSTS:
-        raise BackupTargetError("Zugriff auf Cloud-Metadaten-Endpunkte ist nicht zulässig.")
+        raise BackupTargetError("Access to cloud metadata endpoints is blocked.")
     try:
         ip_obj = ipaddress.ip_address(hostname)
     except ValueError:
         ip_obj = None
     if ip_obj is not None:
         if _is_blocked_ip(ip_obj):
-            raise BackupTargetError("Ziel-IP-Adresse ist aus Sicherheitsgründen blockiert.")
+            raise BackupTargetError("Target IP address is blocked for security reasons.")
     else:
         try:
             infos = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
@@ -216,7 +223,7 @@ def _validate_remote_url(url: str) -> urllib.parse.SplitResult:
                 except ValueError:
                     continue
                 if _is_blocked_ip(resolved_ip):
-                    raise BackupTargetError("Ziel-Hostname verweist auf eine blockierte Adresse.")
+                    raise BackupTargetError("Target hostname resolves to a blocked address.")
         except OSError:
             # DNS resolution errors are surfaced cleanly by urlopen
             pass
@@ -245,7 +252,7 @@ class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
             or orig_port != dest_port
         ):
             raise BackupTargetError(
-                "Cross-Origin-Weiterleitung wurde aus Sicherheitsgründen blockiert."
+                "Cross-origin redirect blocked for security reasons."
             )
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -279,9 +286,10 @@ def _http_request(
     except urllib.error.URLError as exc:
         if isinstance(exc.reason, BackupTargetError):
             raise exc.reason from exc
-        raise BackupTargetError(f"Verbindungsfehler: {exc.reason}") from exc
+        logger.warning("Remote backup connection error (%s): %s", url, exc.reason)
+        raise BackupTargetError("Connection failed. Check the target URL and network access.") from exc
     except TimeoutError as exc:
-        raise BackupTargetError("Zeitüberschreitung bei der Verbindung.") from exc
+        raise BackupTargetError("Connection timed out.") from exc
 
 
 def _webdav_ensure_remote_dir(cfg: WebDavTargetConfig) -> None:
@@ -307,7 +315,7 @@ def webdav_test(cfg: WebDavTargetConfig) -> str:
     headers["Depth"] = "0"
     try:
         status, _ = _http_request("PROPFIND", url + "/", headers=headers)
-        return f"WebDAV-Verbindung erfolgreich (HTTP {status})."
+        return f"WebDAV connection succeeded (HTTP {status})."
     except BackupTargetError as first_err:
         # Some servers require OPTIONS or don't have the optional subfolder created yet
         if cfg.remote_path.strip() and "HTTP 404" in str(first_err):
@@ -317,8 +325,8 @@ def webdav_test(cfg: WebDavTargetConfig) -> str:
                 "PROPFIND", cfg.url.strip().rstrip("/") + "/", headers=root_headers
             )
             return (
-                f"WebDAV-Server erreichbar (HTTP {status}). "
-                f"Unterordner '{cfg.remote_path.strip()}' wird beim ersten Backup angelegt."
+                f"WebDAV server reachable (HTTP {status}). "
+                f"Subfolder '{cfg.remote_path.strip()}' will be created on the first backup."
             )
         raise
 
@@ -345,7 +353,7 @@ def webdav_upload_and_prune(
     retention_count: int,
 ) -> tuple[str, int]:
     if not is_valid_backup_filename(filename):
-        raise BackupTargetError("Ungültiger Backup-Dateiname.")
+        raise BackupTargetError("Invalid backup filename.")
     _webdav_ensure_remote_dir(cfg)
     base_url = _webdav_base_url(cfg)
     file_url = f"{base_url}/{urllib.parse.quote(filename, safe='')}"
@@ -398,11 +406,11 @@ def _s3_validate(cfg: S3TargetConfig) -> tuple[str, str, str, str]:
     bucket = (cfg.bucket or "").strip().strip("/")
     region = (cfg.region or "auto").strip() or "auto"
     if not endpoint or not endpoint.lower().startswith(("http://", "https://")):
-        raise BackupTargetError("S3-Endpoint muss mit http:// oder https:// beginnen.")
+        raise BackupTargetError("S3 endpoint must start with http:// or https://.")
     if not bucket:
-        raise BackupTargetError("S3-Bucket darf nicht leer sein.")
+        raise BackupTargetError("S3 bucket cannot be empty.")
     if not cfg.access_key_id.strip() or not cfg.secret_access_key.strip():
-        raise BackupTargetError("S3 Access Key ID und Secret Access Key sind erforderlich.")
+        raise BackupTargetError("S3 Access Key ID and Secret Access Key are required.")
     prefix = (cfg.prefix or "").strip().lstrip("/")
     if prefix and not prefix.endswith("/"):
         prefix = f"{prefix}/"
@@ -537,7 +545,7 @@ def s3_test(cfg: S3TargetConfig) -> str:
     if prefix:
         params["prefix"] = prefix
     status, _ = _s3_signed_request(cfg, "GET", "", query_params=params)
-    return f"S3-Bucket '{bucket}' erreichbar und Zugangsdaten gültig (HTTP {status})."
+    return f"S3 bucket '{bucket}' reachable and credentials valid (HTTP {status})."
 
 
 def s3_upload_and_prune(
@@ -547,7 +555,7 @@ def s3_upload_and_prune(
     retention_count: int,
 ) -> tuple[str, int]:
     if not is_valid_backup_filename(filename):
-        raise BackupTargetError("Ungültiger Backup-Dateiname.")
+        raise BackupTargetError("Invalid backup filename.")
     _, bucket, _, prefix = _s3_validate(cfg)
     object_key = f"{prefix}{filename}"
     _s3_signed_request(

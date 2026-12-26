@@ -104,14 +104,14 @@ class AuthController(Controller):
             provided = (data.setup_token or "").strip() or request.headers.get("x-setup-token", "").strip()
             if not provided or not hmac.compare_digest(provided, required_setup_token):
                 raise PermissionDeniedException(
-                    detail="Ungültiger oder fehlender Setup-Token für die Ersteinrichtung."
+                    detail="Invalid or missing setup token for initial setup."
                 )
 
         async with _setup_lock:
             user_count = int((await session.execute(select(func.count(User.id)))).scalar_one() or 0)
             if user_count > 0:
                 raise ClientException(
-                    detail="Ein Admin-Konto wurde bereits eingerichtet. Bitte normal anmelden.",
+                    detail="A Master Brewer account already exists. Sign in with your credentials.",
                     status_code=HTTP_409_CONFLICT,
                 )
 
@@ -153,7 +153,7 @@ class AuthController(Controller):
         retry_after = login_limiter.check_retry_after(client_ip, username)
         if retry_after > 0:
             raise TooManyRequestsException(
-                detail="Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen.",
+                detail=f"Too many failed sign-in attempts. Try again in {retry_after} seconds.",
                 headers={"Retry-After": str(retry_after)},
             )
 
@@ -163,11 +163,11 @@ class AuthController(Controller):
         if user is None:
             verify_dummy_password(data.password)
             login_limiter.record_failure(client_ip, username)
-            raise NotAuthorizedException(detail="Benutzername oder Passwort ungültig.")
+            raise NotAuthorizedException(detail="Invalid username or password.")
 
         if not verify_password(data.password, user.password_hash):
             login_limiter.record_failure(client_ip, username)
-            raise NotAuthorizedException(detail="Benutzername oder Passwort ungültig.")
+            raise NotAuthorizedException(detail="Invalid username or password.")
 
         login_limiter.clear_account(client_ip, username)
         effective_role = "braumeister" if (user.role == "braumeister" or user.is_admin) else "braugeselle"
@@ -191,19 +191,19 @@ class AuthController(Controller):
         token = _extract_bearer_token(request)
         payload = decode_access_token(token, secret_key=_request_secret_key(request)) if token else None
         if not payload or not payload.get("sub"):
-            raise NotAuthorizedException(detail="Anmeldung erforderlich.")
+            raise NotAuthorizedException(detail="Sign-in required.")
 
         try:
             uid = int(payload["sub"])
             tok_ver = int(payload.get("ver", 1))
         except (ValueError, TypeError) as exc:
-            raise NotAuthorizedException(detail="Ungültiges Sitzungstoken.") from exc
+            raise NotAuthorizedException(detail="Invalid session token.") from exc
 
         user = await session.get(User, uid)
         if user is None or int(user.token_version) != tok_ver:
-            raise NotAuthorizedException(detail="Sitzung abgelaufen. Bitte erneut anmelden.")
+            raise NotAuthorizedException(detail="Session expired. Sign in again.")
         if not verify_password(data.current_password, user.password_hash):
-            raise ClientException(detail="Aktuelles Passwort ist nicht korrekt.")
+            raise ClientException(detail="Current password is incorrect.")
 
         user.password_hash = hash_password(data.new_password)
         user.token_version = int(user.token_version) + 1
@@ -220,7 +220,7 @@ class AuthController(Controller):
         )
         return {
             "status": "ok",
-            "message": "Passwort erfolgreich geändert.",
+            "message": "Password changed.",
             "access_token": new_token,
         }
 
@@ -229,7 +229,7 @@ class AuthController(Controller):
         role = getattr(request.state, "auth_role", "braumeister")
         if role != "braumeister":
             raise PermissionDeniedException(
-                detail="Benutzerverwaltung ist nur für Braumeister verfügbar."
+                detail="User management requires the Master Brewer role."
             )
 
     @get("/users")
@@ -256,7 +256,7 @@ class AuthController(Controller):
         ).scalar_one_or_none()
         if existing is not None:
             raise ClientException(
-                detail=f"Benutzername „{username}“ ist bereits vergeben.",
+                detail=f'Username "{username}" is already taken.',
                 status_code=HTTP_409_CONFLICT,
             )
         user = User(
@@ -282,7 +282,7 @@ class AuthController(Controller):
         self._ensure_braumeister(request)
         user = await session.get(User, user_id)
         if user is None:
-            raise NotFoundException(detail="Benutzer nicht gefunden.")
+            raise NotFoundException(detail="User not found.")
 
         if data.role is not None and data.role != user.role:
             if user.role == "braumeister" and data.role != "braumeister":
@@ -296,7 +296,7 @@ class AuthController(Controller):
                 )
                 if master_count <= 1:
                     raise ClientException(
-                        detail="Der letzte Braumeister kann nicht herabgestuft werden.",
+                        detail="Cannot demote the last Master Brewer account.",
                         status_code=HTTP_409_CONFLICT,
                     )
             user.role = data.role
@@ -324,11 +324,11 @@ class AuthController(Controller):
         self._ensure_braumeister(request)
         current_uid = getattr(request.state, "auth_user_id", None)
         if current_uid is not None and current_uid == user_id:
-            raise ClientException(detail="Das eigene Konto kann nicht gelöscht werden.")
+            raise ClientException(detail="You cannot delete your own account.")
 
         user = await session.get(User, user_id)
         if user is None:
-            raise NotFoundException(detail="Benutzer nicht gefunden.")
+            raise NotFoundException(detail="User not found.")
 
         if user.role == "braumeister" or user.is_admin:
             master_count = int(
@@ -341,7 +341,7 @@ class AuthController(Controller):
             )
             if master_count <= 1:
                 raise ClientException(
-                    detail="Der letzte Braumeister kann nicht gelöscht werden.",
+                    detail="Cannot delete the last Master Brewer account.",
                     status_code=HTTP_409_CONFLICT,
                 )
 

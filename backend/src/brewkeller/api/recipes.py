@@ -51,7 +51,7 @@ class RecipesController(Controller):
     async def get_recipe(self, session: AsyncSession, recipe_id: int) -> RecipeDetailRead:
         recipe = await session.get(Recipe, recipe_id)
         if recipe is None:
-            raise NotFoundException(detail="Rezept nicht gefunden.")
+            raise NotFoundException(detail="Recipe not found.")
         return recipe_service.to_recipe_detail(recipe)
 
     @patch("/{recipe_id:int}")
@@ -60,12 +60,12 @@ class RecipesController(Controller):
     ) -> RecipeDetailRead:
         recipe = await session.get(Recipe, recipe_id)
         if recipe is None:
-            raise NotFoundException(detail="Rezept nicht gefunden.")
+            raise NotFoundException(detail="Recipe not found.")
         fields = data.model_dump(exclude_unset=True)
         # Locked recipes may only be unlocked (`is_locked: false`)
         if recipe.is_locked and not (set(fields.keys()) == {"is_locked"} and fields["is_locked"] is False):
             raise ClientException(
-                detail="Dieses Rezept ist gesperrt. Bitte zuerst entsperren, um Änderungen vorzunehmen.",
+                detail="Recipe is locked. Unlock it before saving changes.",
                 status_code=HTTP_423_LOCKED,
             )
         updated = await recipe_service.update_recipe(session, recipe, data)
@@ -75,10 +75,10 @@ class RecipesController(Controller):
     async def delete_recipe(self, session: AsyncSession, recipe_id: int) -> None:
         recipe = await session.get(Recipe, recipe_id)
         if recipe is None:
-            raise NotFoundException(detail="Rezept nicht gefunden.")
+            raise NotFoundException(detail="Recipe not found.")
         if recipe.is_locked:
             raise ClientException(
-                detail="Dieses Rezept ist gesperrt. Bitte zuerst entsperren, um es zu löschen.",
+                detail="Recipe is locked. Unlock it before deleting.",
                 status_code=HTTP_423_LOCKED,
             )
         await session.delete(recipe)
@@ -88,7 +88,7 @@ class RecipesController(Controller):
     async def clone_recipe(self, session: AsyncSession, recipe_id: int) -> RecipeDetailRead:
         recipe = await session.get(Recipe, recipe_id)
         if recipe is None:
-            raise NotFoundException(detail="Rezept nicht gefunden.")
+            raise NotFoundException(detail="Recipe not found.")
         cloned = await recipe_service.clone_recipe(session, recipe)
         return recipe_service.to_recipe_detail(cloned)
 
@@ -101,7 +101,7 @@ class RecipesController(Controller):
     ) -> BrewDetailRead:
         recipe = await session.get(Recipe, recipe_id)
         if recipe is None:
-            raise NotFoundException(detail="Rezept nicht gefunden.")
+            raise NotFoundException(detail="Recipe not found.")
         brew = await recipe_service.create_brew_from_recipe(session, recipe, data)
         return brew_service.to_brew_detail(brew)
 
@@ -109,7 +109,7 @@ class RecipesController(Controller):
     async def export_recipe(self, session: AsyncSession, recipe_id: int) -> dict[str, Any]:
         recipe = await session.get(Recipe, recipe_id)
         if recipe is None:
-            raise NotFoundException(detail="Rezept nicht gefunden.")
+            raise NotFoundException(detail="Recipe not found.")
         return recipe_service.export_recipe_dict(recipe)
 
     @post("/import", status_code=HTTP_201_CREATED)
@@ -119,6 +119,6 @@ class RecipesController(Controller):
         except (ValueError, TypeError, KeyError) as exc:
             logger.warning("Recipe import failed: %s", exc)
             raise ClientException(
-                detail="Import fehlgeschlagen: Ungültiges Rezeptformat oder fehlende Pflichtfelder."
+                detail="Recipe import failed. Provide a valid .brewkeller.json object with a non-empty 'name' field."
             ) from exc
         return recipe_service.to_recipe_detail(recipe)

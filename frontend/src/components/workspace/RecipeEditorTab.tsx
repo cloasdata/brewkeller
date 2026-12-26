@@ -272,8 +272,9 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                   </Field>
                 ) : (
                   <div className="text-xs text-stone-600 pt-1">
-                    {tr("Schüttung wird frei in", "Grain bill is set directly in")} <strong>kg</strong>{" "}
-                    {tr("vorgegeben → berechnete Stammwürze:", "→ calculated OG:")}{" "}
+                    {tr("Gib die Schüttung direkt in", "Enter grain weights directly in")}{" "}
+                    <strong>kg</strong>{" "}
+                    {tr("ein. Berechnete Stammwürze:", "Calculated OG:")}{" "}
                     <strong className="text-amber-800 text-sm tabular-nums">
                       {formatNum(calc.og_plato, 2)} °P
                     </strong>
@@ -321,9 +322,9 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                   </Field>
                 ) : (
                   <div className="text-xs text-stone-600 pt-1">
-                    {tr("Hopfen wird frei in", "Hops are dosed directly in")} <strong>g</strong>{" "}
-                    {tr("oder", "or")} <strong>g/L</strong>{" "}
-                    {tr("dosiert → berechnete Bittere:", "→ calculated bitterness:")}{" "}
+                    {tr("Gib den Hopfen direkt in", "Enter hop weights directly in")}{" "}
+                    <strong>g</strong> {tr("oder", "or")} <strong>g/L</strong>{" "}
+                    {tr("ein. Berechnete Bittere:", "Calculated bitterness:")}{" "}
                     <strong className="text-emerald-800 text-sm tabular-nums">
                       {formatNum(calc.total_ibu, 1)} IBU
                     </strong>
@@ -383,7 +384,7 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                 />
               </Field>
               <Field
-                label={tr("Nachisomer. (min)", "Steep/Isom. (min)")}
+                label={tr("Nachisomerisierung (min)", "Post-Boil Isomerization (min)")}
                 hint={tr("Nach Kochende >80 °C", "Post-boil >80 °C")}
               >
                 <Input
@@ -410,7 +411,7 @@ export function RecipeEditorTab<T extends BrewableEntity>({
               </Field>
               <Field
                 label={tr("Brauanlage", "Equipment")}
-                hint={tr("Wechsel übernimmt Anlagenwerte", "Switch adopts gear params")}
+                hint={tr("Wechsel übernimmt Anlagenwerte", "Switch adopts equipment settings")}
               >
                 <Select
                   disabled={readOnly}
@@ -570,8 +571,8 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-stone-400 pt-0.5">
                         <span>
                           {tr(
-                            `Durch dein Nachguss-Verhältnis${em.decoction_count > 0 ? " & Dekoktion" : ""} weicht die erwartete SHA um ${diffPct > 0 ? "+" : ""}${formatNum(diffPct, 1)} %-Pkt. von der Basis-SHA ab.`,
-                            `Based on your sparge ratio${em.decoction_count > 0 ? " & decoction" : ""}, expected efficiency differs by ${diffPct > 0 ? "+" : ""}${formatNum(diffPct, 1)} pts from base SHA.`
+                            `Durch dein Nachguss-Verhältnis${em.decoction_count > 0 ? " und Dekoktion" : ""} weicht die erwartete Ausbeute um ${diffPct > 0 ? "+" : ""}${formatNum(diffPct, 1)} %-Pkt. von der Basis-Ausbeute ab.`,
+                            `Based on your sparge ratio${em.decoction_count > 0 ? " and decoction" : ""}, expected efficiency differs by ${diffPct > 0 ? "+" : ""}${formatNum(diffPct, 1)} pts from base efficiency.`
                           )}
                         </span>
                         <button
@@ -581,7 +582,7 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                           }
                           className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 cursor-pointer"
                         >
-                          {tr("Dynamische SHA aktivieren", "Enable Dynamic SHA")}
+                          {tr("Dynamische Ausbeute aktivieren", "Enable Dynamic Efficiency")}
                         </button>
                       </div>
                     )}
@@ -690,7 +691,7 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Field
                       label={tr("Hauptgärung (Tage)", "Fermentation (days)")}
-                      hint={`${tr("Richtwert", "Guide")}: ${fp.recommended_fermentation_days} T`}
+                      hint={`${tr("Richtwert", "Guide")}: ${fp.recommended_fermentation_days} ${tr("Tage", "days")}`}
                     >
                       <Input
                         type="number"
@@ -727,7 +728,7 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                     </Field>
                     <Field
                       label={tr("Reifung / Lagerung (Tage)", "Maturation (days)")}
-                      hint={`${tr("Richtwert", "Guide")}: ${fp.recommended_maturation_days} T`}
+                      hint={`${tr("Richtwert", "Guide")}: ${fp.recommended_maturation_days} ${tr("Tage", "days")}`}
                     >
                       <Input
                         type="number"

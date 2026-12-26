@@ -133,14 +133,14 @@ export function EquipmentPage() {
           </h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
-              "Anlagenparameter inkl. Kubatur, Vorlagewasser, Heizenergieträger (Strom, Gas, Holz) und Verlusten.",
-              "System parameters incl. vessel volumes, underlet water, heating source (electric, gas, wood), and losses."
+              "Anlagenparameter mit Kubatur, Vorlagewasser, Heizenergieträger (Strom, Gas, Holz) und Verlusten.",
+              "Equipment settings including vessel volumes, underlet water, heating source (electric, gas, wood), and losses."
             )}
           </p>
         </div>
         {!isReadOnly && (
           <Button onClick={openNew}>
-            <Plus className="h-4 w-4" /> {tr("Neue Anlage", "New System")}
+            <Plus className="h-4 w-4" /> {tr("Neue Anlage", "New Equipment")}
           </Button>
         )}
       </div>
@@ -191,8 +191,8 @@ export function EquipmentPage() {
                               if (
                                 window.confirm(
                                   tr(
-                                    `Anlage "${eq.name}" wirklich löschen?`,
-                                    `Really delete system "${eq.name}"?`
+                                    `Anlage „${eq.name}“ löschen?`,
+                                    `Delete equipment "${eq.name}"?`
                                   )
                                 )
                               ) {
@@ -283,7 +283,7 @@ export function EquipmentPage() {
                   </div>
                   <div>
                     <div className="text-xs text-stone-500 dark:text-stone-400">
-                      {tr("Nachisomer.", "Post-Boil Iso.")}
+                      {tr("Nachisomerisierung", "Post-Boil Isomerization")}
                     </div>
                     <div className="font-semibold tabular-nums">
                       {formatNum(eq.whirlpool_isomerization_min, 0)} min
@@ -370,13 +370,13 @@ export function EquipmentPage() {
         open={modalOpen}
         title={
           editingId
-            ? tr("Brauanlage bearbeiten", "Edit Brewing System")
-            : tr("Neue Brauanlage", "New Brewing System")
+            ? tr("Brauanlage bearbeiten", "Edit Equipment")
+            : tr("Neue Brauanlage", "New Equipment")
         }
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSave} className="space-y-3.5">
-          <Field label={tr("Anlagenname *", "System Name *")}>
+          <Field label={tr("Anlagenname *", "Equipment Name *")}>
             <Input
               required
               placeholder={tr("z. B. Sudwerk 50 L (Gas)", "e.g. 50 L Brewhouse (Gas)")}
@@ -398,7 +398,7 @@ export function EquipmentPage() {
             </Field>
             <Field
               label={tr("Hauptgussfaktor (L/kg)", "Mash Ratio (L/kg)")}
-              hint={tr("Große Sude: 3,8–4,2", "Large batches: 3.8–4.2")}
+              hint={tr("Große Sude: 3,8–4,2", "Large brews: 3.8–4.2")}
             >
               <Input
                 type="number"
@@ -790,8 +790,8 @@ export function EquipmentPage() {
               onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
             />
             {tr(
-              "Als Standard-Anlage für neue Rezepte & Sude verwenden",
-              "Use as default system for new recipes & brews"
+              "Als Standard-Anlage für neue Rezepte und Sude verwenden",
+              "Use as default equipment for new recipes and brews"
             )}
           </label>
           <div className="flex justify-end gap-2 pt-2">

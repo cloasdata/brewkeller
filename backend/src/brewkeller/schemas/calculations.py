@@ -175,6 +175,7 @@ class WaterChemistrySchema(BaseModel):
     sulfate_to_chloride_ratio: float
     estimated_mash_ph: float
     balance_label: str
+    balance_label_en: str = ""
     # Water blend breakdown (when secondary water / RO water is mixed in)
     blend_ratio_pct: float = 0.0
     secondary_profile_name: str | None = None
@@ -233,9 +234,12 @@ class FermentationPointSchema(BaseModel):
 
 class ReviewFindingSchema(BaseModel):
     category: str
+    category_en: str = ""
     severity: Severity
     title: str
+    title_en: str = ""
     message: str
+    message_en: str = ""
 
 
 class BrewingReviewSchema(BaseModel):

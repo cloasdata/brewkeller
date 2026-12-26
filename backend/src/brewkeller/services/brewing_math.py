@@ -1693,6 +1693,7 @@ class WaterChemistryResult:
     sulfate_to_chloride_ratio: float
     estimated_mash_ph: float
     balance_label: str
+    balance_label_en: str = ""
     sparge_residual_alkalinity_dh: float | None = None
 
 
@@ -1789,14 +1790,19 @@ def calculate_water_chemistry(
     ratio = round(so4 / cl, 2) if cl > 0.5 else (9.99 if so4 > 0 else 1.0)
     if ratio < 0.6:
         balance_label = "Stark malzbetont & voll"
+        balance_label_en = "Strongly malt-forward and full"
     elif ratio < 0.9:
         balance_label = "Malzbetont"
+        balance_label_en = "Malt-forward"
     elif ratio <= 1.3:
         balance_label = "Ausgewogen"
+        balance_label_en = "Balanced"
     elif ratio <= 2.2:
         balance_label = "Hopfenbetont"
+        balance_label_en = "Hop-forward"
     else:
         balance_label = "Stark hopfenbetont & trocken"
+        balance_label_en = "Strongly hop-forward and dry"
 
     color_drop = min(0.35, 0.0055 * max(0.0, beer_color_ebc - 6.0))
     estimated_ph = max(4.8, min(6.4, 5.65 + (0.028 * ra_mash) - color_drop))
@@ -1814,6 +1820,7 @@ def calculate_water_chemistry(
         sulfate_to_chloride_ratio=ratio,
         estimated_mash_ph=round(estimated_ph, 2),
         balance_label=balance_label,
+        balance_label_en=balance_label_en,
         sparge_residual_alkalinity_dh=sparge_ra,
     )
 

@@ -21,17 +21,17 @@ def validate_image_url(value: str | None) -> str | None:
         return ""
     if len(cleaned) > MAX_IMAGE_DATA_URL_LEN:
         raise ValueError(
-            "Bild-URL / Data-URL ist zu groß (maximal ca. 1,5 MB zulässig)."
+            "Image URL or Data URL is too large (maximum about 1.5 MB)."
         )
     lower = cleaned.lower()
     if lower.startswith(("http://", "https://")):
         if len(cleaned) > 2048:
-            raise ValueError("Externe Bild-URL darf maximal 2048 Zeichen lang sein.")
+            raise ValueError("External image URL must be 2048 characters or fewer.")
         return cleaned
     if lower.startswith("data:"):
         if not _ALLOWED_IMAGE_DATA_URL_RE.match(cleaned):
             raise ValueError(
-                "Nur Raster-Bilder (JPEG, PNG, WebP, GIF) als Base64 Data-URL sind zulässig."
+                "Only JPEG, PNG, WebP, or GIF Base64 Data URLs are allowed."
             )
         return cleaned
-    raise ValueError("Bild-URL muss mit http://, https:// oder data:image/... beginnen.")
+    raise ValueError("Image URL must start with http://, https://, or data:image/.")

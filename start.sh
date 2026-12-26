@@ -10,7 +10,7 @@ cleanup() {
   echo "Stopping BrewKeller services..."
   kill "${BACKEND_PID:-0}" "${FRONTEND_PID:-0}" 2>/dev/null || true
   wait "${BACKEND_PID:-0}" "${FRONTEND_PID:-0}" 2>/dev/null || true
-  echo "All services stopped cleanly."
+  echo "All services stopped."
 }
 trap cleanup EXIT INT TERM
 

@@ -6,7 +6,7 @@ export const en: I18nDictionary = {
   navGroups: {
     overview: "Overview",
     brewing: "Brewing",
-    inventory: "Inventory & Gear",
+    inventory: "Inventory & Equipment",
     sales: "Sales",
   },
   nav: {
@@ -84,7 +84,7 @@ export const en: I18nDictionary = {
     free_grain: "Free Grain Bill (kg → °P)",
   },
   ibuMode: {
-    target_ibu: "Target IBU (%)",
+    target_ibu: "Target IBU (IBU & %)",
     grams: "Free Dosage (g / g per L)",
   },
   hopStage: {

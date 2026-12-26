@@ -1,90 +1,93 @@
 ===============================================================================
-  BrewKeller v__VERSION__  —  Windows Portable Edition (DE / EN)
+  BrewKeller v__VERSION__  |  Windows Portable Edition (DE / EN)
 ===============================================================================
 
-DEUTSCH — SCHNELLSTART
-----------------------
+DEUTSCH: SCHNELLSTART
+---------------------
 1. Entpacke das gesamte ZIP-Archiv in einen beliebigen Ordner
-   (z. B. C:\BrewKeller oder auf den Desktop — nicht direkt aus der ZIP starten!).
+   (zum Beispiel C:\BrewKeller oder auf den Desktop).
+   Starte BrewKeller nicht direkt aus der ZIP-Datei.
 2. Starte BrewKeller per Doppelklick auf:
        Start-BrewKeller.bat
-3. BrewKeller startet ohne Installation (kein Python, Node.js oder Docker nötig),
-   legt ein Symbol unten rechts in der Windows-Taskleiste (System Tray) an und
-   öffnet sich automatisch im Browser.
+3. BrewKeller läuft ohne Python, Node.js oder Docker.
+   Die Anwendung legt ein Symbol in der Windows-Taskleiste (System Tray) an
+   und öffnet sich automatisch im Standardbrowser.
 
 Hinweis zu Windows SmartScreen:
-  Beim allerersten Start aus dem Internet zeigt Windows eventuell eine Meldung
+  Beim ersten Start eines heruntergeladenen Archivs zeigt Windows eventuell
   "Der Computer wurde durch Windows geschützt". Klicke dort auf
-  "Weitere Informationen" -> "Trotzdem ausführen".
+  "Weitere Informationen" und dann auf "Trotzdem ausführen".
 
 Bedienung über das Taskleisten-Symbol (Tray Icon):
   - Linksklick / Doppelklick : BrewKeller im Browser öffnen
   - Rechtsklick              : Datenordner öffnen, Konfiguration bearbeiten,
-                               Protokoll anzeigen oder BrewKeller sauber beenden
+                               Protokoll anzeigen oder BrewKeller beenden
 
 Deine Daten & Backup:
-  Alle Rezepte, Sude, Rohstoffe und Einstellungen liegen im Ordner:
+  Alle Rezepte, Sude, Rohstoffe und Einstellungen liegen im Ordner "data":
       data\brewkeller.sqlite3
       data\brewkeller.env
-  Für ein Backup reicht es, den Ordner "data" zu kopieren.
+  Beende BrewKeller über das Tray-Symbol und kopiere den Ordner "data" für ein Backup.
 
 Update auf eine neue Version:
-  1. BrewKeller über das Tray-Symbol beenden.
-  2. Neue BrewKeller-ZIP entpacken und die vorhandenen Dateien überschreiben.
-     Dein "data"-Ordner bleibt vollständig erhalten; die Datenbank wird beim
-     Start automatisch und verlustfrei aktualisiert.
+  1. Beende BrewKeller über das Tray-Symbol.
+  2. Erstelle zur Sicherheit eine Kopie des Ordners "data".
+  3. Entpacke die neue ZIP-Datei über deinen bestehenden BrewKeller-Ordner.
+     Die ZIP-Datei enthält keinen "data"-Ordner. Beim nächsten Start führt
+     BrewKeller notwendige Datenbank-Migrationen automatisch aus.
 
 Optional: Zugriff vom Handy/Tablet im WLAN (LAN) oder Passwortschutz:
-  Rechtsklick auf das Tray-Symbol -> "Konfiguration bearbeiten (brewkeller.env)"
+  Rechtsklick auf das Tray-Symbol > "Konfiguration bearbeiten (brewkeller.env)"
     - Für WLAN-Zugriff:  BREWKELLER_HOST=0.0.0.0
       (optional BREWKELLER_PUBLIC_BASE_URL=http://<DEINE-LAN-IP>:8000 für QR-Codes)
-    - Für Login-Schutz:  BREWKELLER_AUTH_ENABLED=true
-  Danach BrewKeller über das Tray-Symbol beenden und neu starten.
+    - Für Anmeldeschutz: BREWKELLER_AUTH_ENABLED=true
+  Beende BrewKeller danach über das Tray-Symbol und starte es neu.
 
 Fehlerdiagnose:
-  Logs findest du in data\brewkeller.log oder per Start im Terminal:
+  Protokolle liegen in data\brewkeller.log. Du kannst BrewKeller auch im Terminal starten:
       Start-BrewKeller.bat --console
 
 
 ===============================================================================
 
-ENGLISH — QUICK START
----------------------
+ENGLISH: QUICK START
+--------------------
 1. Extract the entire ZIP archive to any folder
-   (e.g. C:\BrewKeller or your Desktop — do not run directly from inside the ZIP).
+   (for example C:\BrewKeller or your Desktop).
+   Do not run BrewKeller directly from inside the ZIP archive.
 2. Double-click:
        Start-BrewKeller.bat
-3. BrewKeller starts with zero prerequisites (no Python, Node.js, or Docker
-   required), places an icon in the Windows system tray, and automatically opens
-   in your default web browser.
+3. BrewKeller runs without installing Python, Node.js, or Docker.
+   It adds an icon to the Windows system tray and opens in your default browser.
 
 Windows SmartScreen notice:
-  On first launch of a downloaded archive, Windows may display "Windows
-  protected your PC". Click "More info" -> "Run anyway".
+  On first launch of a downloaded archive, Windows may show "Windows
+  protected your PC". Click "More info", then click "Run anyway".
 
 System Tray Controls:
   - Left-click / Double-click : Open BrewKeller in your browser
   - Right-click               : Open Data Folder, Edit Configuration, View Log,
-                                or Quit BrewKeller cleanly
+                                or Quit BrewKeller
 
 Your Data & Backups:
-  All recipes, brews, inventory, and settings are stored inside:
+  All recipes, brews, ingredients, and settings live inside the "data" folder:
       data\brewkeller.sqlite3
       data\brewkeller.env
-  To back up everything, simply copy the "data" folder.
+  To back up your data, quit BrewKeller from the tray and copy the "data" folder.
 
 Updating to a Newer Version:
   1. Quit BrewKeller from the system tray.
-  2. Extract the new ZIP archive over your existing BrewKeller folder.
-     Your "data" folder is never overwritten, and database migrations run
-     automatically with zero data loss.
+  2. Back up your "data" folder before updating.
+  3. Extract the new ZIP archive over your existing BrewKeller folder.
+     The ZIP archive does not include a "data" folder. Database migrations run
+     automatically on the next start.
 
-Optional: Wi-Fi / LAN Access or Password Login:
-  Right-click the tray icon -> "Edit Configuration (brewkeller.env)"
-    - For LAN access : BREWKELLER_HOST=0.0.0.0
+Optional: Wi-Fi / LAN Access or Password Sign-In:
+  Right-click the tray icon > "Edit Configuration (brewkeller.env)"
+    - For LAN access   : BREWKELLER_HOST=0.0.0.0
       (optionally set BREWKELLER_PUBLIC_BASE_URL=http://<YOUR-LAN-IP>:8000)
-    - For login guard: BREWKELLER_AUTH_ENABLED=true
-  Then quit and restart BrewKeller from the system tray.
+    - For sign-in guard: BREWKELLER_AUTH_ENABLED=true
+  Quit BrewKeller from the system tray and start it again.
 
 Troubleshooting:
   Check data\brewkeller.log or run from a terminal:

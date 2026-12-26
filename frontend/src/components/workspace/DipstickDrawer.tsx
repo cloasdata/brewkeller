@@ -155,7 +155,7 @@ export function DipstickDrawer({
                 {tr("Peilhilfe & Peiltabelle", "Dipstick & Gauging")}
               </div>
               <div className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
-                {equipment ? equipment.name : tr("Keine Anlage verknüpft", "No system linked")}
+                {equipment ? equipment.name : tr("Keine Anlage verknüpft", "No equipment linked")}
                 {lPerCm ? ` · ${formatNum(lPerCm, 2)} L/cm` : ""}
               </div>
             </div>
@@ -175,7 +175,7 @@ export function DipstickDrawer({
           {(
             [
               ["calc", tr("cm ↔ Liter", "cm ↔ Liters")],
-              ["batch", tr("Sud-Peilwerte", "Batch Targets")],
+              ["batch", tr("Sud-Peilwerte", "Brew Targets")],
               ["table", tr("Peiltabelle", "Full Table")],
             ] as Array<[DrawerTab, string]>
           ).map(([k, lbl]) => (
@@ -380,8 +380,9 @@ export function DipstickDrawer({
                       )}
                     </span>
                     {converted.aboveNet && (
-                      <span className="font-semibold text-amber-700 dark:text-amber-400">
-                        ⚠ {tr("Über Netto-Volumen", "Above net vol.")} ({formatNum(activeNetVol, 0)} L)
+                      <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        {tr("Über Netto-Volumen", "Above net vol.")} ({formatNum(activeNetVol, 0)} L)
                       </span>
                     )}
                   </div>

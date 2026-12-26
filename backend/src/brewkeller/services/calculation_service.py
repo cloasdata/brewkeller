@@ -771,6 +771,7 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
             sulfate_to_chloride_ratio=wc.sulfate_to_chloride_ratio,
             estimated_mash_ph=wc.estimated_mash_ph,
             balance_label=wc.balance_label,
+            balance_label_en=wc.balance_label_en,
             blend_ratio_pct=round(blend_pct, 1),
             secondary_profile_name=sec_name,
             primary_water_l=round(wb.total_water_l * w1, 2),
@@ -1076,9 +1077,12 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
         findings=[
             ReviewFindingSchema(
                 category=f.category,
+                category_en=f.category_en,
                 severity=f.severity,
                 title=f.title,
+                title_en=f.title_en,
                 message=f.message,
+                message_en=f.message_en,
             )
             for f in review_res.findings
         ],

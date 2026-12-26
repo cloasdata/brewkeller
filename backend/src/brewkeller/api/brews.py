@@ -60,7 +60,7 @@ class BrewsController(Controller):
     ) -> BrewDetailRead:
         brew = await session.get(Brew, brew_id)
         if brew is None:
-            raise NotFoundException(detail="Sud nicht gefunden.")
+            raise NotFoundException(detail="Brew not found.")
         detail = brew_service.to_brew_detail(brew)
         if getattr(request.state, "auth_role", "braumeister") != "braumeister":
             # Never expose bottle QR bypass keys or secret rating answers to non-master roles
@@ -74,7 +74,7 @@ class BrewsController(Controller):
     ) -> BrewDetailRead:
         brew = await session.get(Brew, brew_id)
         if brew is None:
-            raise NotFoundException(detail="Sud nicht gefunden.")
+            raise NotFoundException(detail="Brew not found.")
         updated = await brew_service.update_brew(session, brew, data)
         return brew_service.to_brew_detail(updated)
 
@@ -82,7 +82,7 @@ class BrewsController(Controller):
     async def delete_brew(self, session: AsyncSession, brew_id: int) -> None:
         brew = await session.get(Brew, brew_id)
         if brew is None:
-            raise NotFoundException(detail="Sud nicht gefunden.")
+            raise NotFoundException(detail="Brew not found.")
         await session.delete(brew)
         await session.flush()
 
@@ -90,7 +90,7 @@ class BrewsController(Controller):
     async def deduct_inventory(self, session: AsyncSession, brew_id: int) -> BrewDetailRead:
         brew = await session.get(Brew, brew_id)
         if brew is None:
-            raise NotFoundException(detail="Sud nicht gefunden.")
+            raise NotFoundException(detail="Brew not found.")
         updated = await brew_service.deduct_inventory_for_brew(session, brew)
         return brew_service.to_brew_detail(updated)
 
@@ -98,7 +98,7 @@ class BrewsController(Controller):
     async def promote_to_recipe(self, session: AsyncSession, brew_id: int) -> RecipeDetailRead:
         brew = await session.get(Brew, brew_id)
         if brew is None:
-            raise NotFoundException(detail="Sud nicht gefunden.")
+            raise NotFoundException(detail="Brew not found.")
         recipe = await brew_service.promote_brew_to_recipe(session, brew)
         return recipe_service.to_recipe_detail(recipe)
 
@@ -111,7 +111,7 @@ class BrewsController(Controller):
     ) -> BrewDetailRead:
         brew = await session.get(Brew, brew_id)
         if brew is None:
-            raise NotFoundException(detail="Sud nicht gefunden.")
+            raise NotFoundException(detail="Brew not found.")
         entry = FermentationEntry(
             brew_id=brew.id,
             measured_at=data.measured_at or utc_now(),
@@ -134,6 +134,6 @@ class BrewsController(Controller):
     ) -> None:
         entry = await session.get(FermentationEntry, entry_id)
         if entry is None or entry.brew_id != brew_id:
-            raise NotFoundException(detail="Messwert nicht gefunden.")
+            raise NotFoundException(detail="Fermentation reading not found.")
         await session.delete(entry)
         await session.flush()

@@ -3,8 +3,7 @@
     Builds a self-contained Windows Portable ZIP for BrewKeller (Embedded Python + React SPA + System Tray).
 .DESCRIPTION
     Produces `BrewKeller-v<Version>-windows-x64.zip` and a `.sha256` checksum file.
-    End users only download, unzip, and double-click `Start-BrewKeller.bat` — no Python,
-    Node.js, or Docker installation is required.
+    End users download, extract, and double-click `Start-BrewKeller.bat`. Python, Node.js, and Docker are not required.
 .EXAMPLE
     .\packaging\windows\build_portable.ps1
     .\packaging\windows\build_portable.ps1 -Version 0.3.0 -SkipFrontendBuild
@@ -45,7 +44,7 @@ function Resolve-AppVersion {
     if ($content -match 'app_version:\s*str\s*=\s*"([^"]+)"') {
         return $Matches[1]
     }
-    throw "Could not determine app_version from $configPy; pass -Version explicitly."
+    throw "Could not read app_version from $configPy. Pass -Version explicitly."
 }
 
 function Invoke-Checked {
@@ -296,7 +295,7 @@ icon_img.save(
 
             $AuthStatus = Invoke-RestMethod -Uri "http://127.0.0.1:$SmokePort/api/auth/status" -TimeoutSec 3
             if ($AuthStatus.auth_enabled -ne $false -or $AuthStatus.authenticated -ne $true) {
-                throw "Expected auth_enabled=false and authenticated=true; got: $($AuthStatus | ConvertTo-Json -Compress)"
+                throw "Expected auth_enabled=false and authenticated=true. Received: $($AuthStatus | ConvertTo-Json -Compress)"
             }
 
             $SpaResp = Invoke-WebRequest -Uri "http://127.0.0.1:$SmokePort/" -UseBasicParsing -TimeoutSec 3
