@@ -60,6 +60,7 @@ export function CrmPage() {
     unit_label: "L",
     due_date: defaultDueDate(),
     lead_time_weeks: "6",
+    shelf_life_weeks: "8",
     status: "offen" as OrderStatus,
     price_eur: "0",
     notes: "",
@@ -143,6 +144,7 @@ export function CrmPage() {
       unit_label: "L",
       due_date: defaultDueDate(),
       lead_time_weeks: "6",
+      shelf_life_weeks: "8",
       status: "offen",
       price_eur: "0",
       notes: "",
@@ -162,6 +164,7 @@ export function CrmPage() {
       unit_label: o.unit_label,
       due_date: o.due_date,
       lead_time_weeks: String(o.lead_time_weeks),
+      shelf_life_weeks: String(o.shelf_life_weeks ?? 8),
       status: o.status,
       price_eur: String(o.price_eur),
       notes: o.notes,
@@ -181,6 +184,7 @@ export function CrmPage() {
       unit_label: orderForm.unit_label || "L",
       due_date: orderForm.due_date,
       lead_time_weeks: Number(orderForm.lead_time_weeks) || 0,
+      shelf_life_weeks: Math.max(0, Number(orderForm.shelf_life_weeks) || 0),
       status: orderForm.status,
       price_eur: Number(orderForm.price_eur) || 0,
       notes: orderForm.notes,
@@ -259,7 +263,7 @@ export function CrmPage() {
                   <th className="px-4 py-3">{tr("Rezept / Sud", "Recipe / Brew")}</th>
                   <th className="px-4 py-3 text-right">{tr("Menge", "Quantity")}</th>
                   <th className="px-4 py-3">{tr("Liefertermin", "Due Date")}</th>
-                  <th className="px-4 py-3">{tr("Brau-Start", "Brew Start")}</th>
+                  <th className="px-4 py-3">{tr("Braufenster", "Brew Window")}</th>
                   <th className="px-4 py-3">{tr("Status", "Status")}</th>
                   <th className="px-4 py-3 text-right">{tr("Betrag", "Amount")}</th>
                   <th className="px-4 py-3 text-right">{tr("Aktionen", "Actions")}</th>
@@ -295,8 +299,33 @@ export function CrmPage() {
                         {formatNum(o.quantity_l, 0)} {o.unit_label}
                       </td>
                       <td className="px-4 py-3 tabular-nums font-medium">{formatDate(o.due_date)}</td>
-                      <td className="px-4 py-3 tabular-nums text-xs text-rose-700 dark:text-rose-400">
-                        {formatDate(o.brew_reminder_date)}
+                      <td className="px-4 py-3 tabular-nums text-xs">
+                        {o.shelf_life_weeks > 0 && o.earliest_brew_date !== o.latest_brew_date ? (
+                          <div className="space-y-0.5">
+                            <div className="font-medium text-stone-700 dark:text-stone-200">
+                              {formatDate(o.earliest_brew_date)} – {formatDate(o.latest_brew_date)}
+                            </div>
+                            {o.window_status === "in_window" && (
+                              <span className="inline-flex rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:text-emerald-300">
+                                {tr("Im Braufenster", "In brew window")}
+                              </span>
+                            )}
+                            {o.window_status === "overdue" && (
+                              <span className="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-medium text-rose-800 dark:text-rose-300">
+                                {tr("Überfällig", "Overdue")}
+                              </span>
+                            )}
+                            {o.window_status === "upcoming" && (
+                              <span className="inline-flex rounded-full bg-amber-100 dark:bg-amber-950/70 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:text-amber-300">
+                                {tr("Öffnet bald", "Opens soon")}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-rose-700 dark:text-rose-400">
+                            {formatDate(o.brew_reminder_date)}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <Select
@@ -523,7 +552,7 @@ export function CrmPage() {
               />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <Field label={tr("Liefer-/Abholdatum *", "Delivery / Pickup Date *")}>
               <Input
                 type="date"
@@ -533,8 +562,8 @@ export function CrmPage() {
               />
             </Field>
             <Field
-              label={tr("Vorlaufzeit (Wochen)", "Lead Time (Weeks)")}
-              hint={tr("Erscheint im Braukalender", "Appears in Brew Calendar")}
+              label={tr("Mindestvorlauf (Wochen)", "Lead Time (Weeks)")}
+              hint={tr("Spätester Brautag", "Latest brew day")}
             >
               <Input
                 type="number"
@@ -544,7 +573,46 @@ export function CrmPage() {
                 onChange={(e) => setOrderForm({ ...orderForm, lead_time_weeks: e.target.value })}
               />
             </Field>
+            <Field
+              label={tr("Frischefenster (Wochen)", "Freshness (Weeks)")}
+              hint={tr("Frühester Brautag", "Earliest brew day")}
+            >
+              <Input
+                type="number"
+                min={0}
+                max={260}
+                value={orderForm.shelf_life_weeks}
+                onChange={(e) => setOrderForm({ ...orderForm, shelf_life_weeks: e.target.value })}
+              />
+            </Field>
           </div>
+          {orderForm.recipe_id && (() => {
+            const rec = recipes.find((r) => String(r.id) === orderForm.recipe_id);
+            if (!rec) return null;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-3 py-2 text-xs text-sky-900 dark:text-sky-200">
+                <span>
+                  {tr(
+                    `Rezept-Richtwert: ${rec.recommended_lead_time_weeks} Wochen Vorlauf, ${rec.shelf_life_weeks} Wochen Frischefenster.`,
+                    `Recipe guideline: ${rec.recommended_lead_time_weeks} weeks lead time, ${rec.shelf_life_weeks} weeks freshness window.`
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOrderForm({
+                      ...orderForm,
+                      lead_time_weeks: String(rec.recommended_lead_time_weeks),
+                      shelf_life_weeks: String(rec.shelf_life_weeks),
+                    })
+                  }
+                  className="rounded-md border border-sky-300 dark:border-sky-700 bg-white dark:bg-stone-900 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 cursor-pointer"
+                >
+                  {tr("Übernehmen", "Apply")}
+                </button>
+              </div>
+            );
+          })()}
           <div className="grid grid-cols-2 gap-3">
             <Field label={tr("Rezept", "Recipe")}>
               <Select

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime
 from typing import Any
 
@@ -48,6 +49,9 @@ async def reload_recipe(session: AsyncSession, recipe_id: int) -> Recipe:
 
 def to_recipe_summary(recipe: Recipe) -> RecipeSummaryRead:
     calc = compute_calculations(recipe)
+    fp = calc.fermentation_plan
+    total_days = fp.effective_fermentation_days + fp.effective_maturation_days
+    rec_lead_weeks = max(1, math.ceil(total_days / 7)) if total_days > 0 else 0
     return RecipeSummaryRead(
         id=recipe.id,
         name=recipe.name,
@@ -68,6 +72,8 @@ def to_recipe_summary(recipe: Recipe) -> RecipeSummaryRead:
         review_score=calc.review.score,
         review_status=calc.review.status,
         brew_count=len(recipe.brews),
+        recommended_lead_time_weeks=rec_lead_weeks,
+        shelf_life_weeks=fp.effective_shelf_life_weeks,
         created_at=recipe.created_at,
         updated_at=recipe.updated_at,
     )
@@ -169,6 +175,7 @@ async def create_recipe(session: AsyncSession, payload: RecipeCreate) -> Recipe:
         fermentation_temp_c=payload.fermentation_temp_c,
         maturation_days=payload.maturation_days,
         maturation_temp_c=payload.maturation_temp_c,
+        shelf_life_weeks=payload.shelf_life_weeks,
         mash_steps=[
             RecipeMashStep(
                 name="Einmaischen",
@@ -410,6 +417,7 @@ async def clone_recipe(session: AsyncSession, source: Recipe) -> Recipe:
         fermentation_temp_c=source.fermentation_temp_c,
         maturation_days=source.maturation_days,
         maturation_temp_c=source.maturation_temp_c,
+        shelf_life_weeks=source.shelf_life_weeks,
         grain_temp_c=source.grain_temp_c,
         mash_in_target_temp_c=source.mash_in_target_temp_c,
         malts=[
@@ -598,6 +606,7 @@ async def create_brew_from_recipe(
         fermentation_temp_c=recipe.fermentation_temp_c,
         maturation_days=recipe.maturation_days,
         maturation_temp_c=recipe.maturation_temp_c,
+        shelf_life_weeks=recipe.shelf_life_weeks,
         grain_temp_c=recipe.grain_temp_c,
         mash_in_target_temp_c=recipe.mash_in_target_temp_c,
         notes=recipe.notes,
@@ -756,6 +765,7 @@ def export_recipe_dict(recipe: Recipe) -> dict[str, Any]:
             "fermentation_temp_c": recipe.fermentation_temp_c,
             "maturation_days": recipe.maturation_days,
             "maturation_temp_c": recipe.maturation_temp_c,
+            "shelf_life_weeks": recipe.shelf_life_weeks,
             "water_blend_ratio_pct": recipe.water_blend_ratio_pct,
             "water_description": recipe.water_description,
             "grain_temp_c": recipe.grain_temp_c,
@@ -943,6 +953,9 @@ async def import_recipe_dict(session: AsyncSession, payload: dict[str, Any]) -> 
         ),
         maturation_temp_c=(
             float(raw["maturation_temp_c"]) if raw.get("maturation_temp_c") is not None else None
+        ),
+        shelf_life_weeks=(
+            int(raw["shelf_life_weeks"]) if raw.get("shelf_life_weeks") is not None else None
         ),
         water_blend_ratio_pct=float(raw.get("water_blend_ratio_pct", 0.0)),
         water_description=str(raw.get("water_description", ""))[:240],

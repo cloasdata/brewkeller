@@ -68,11 +68,12 @@ class Recipe(TimestampMixin, Base):
     target_co2_g_l: Mapped[float] = mapped_column(Float, nullable=False, default=5.0)
     priming_agent: Mapped[str] = mapped_column(String(40), nullable=False, default="haushaltszucker")
     carbonation_temp_c: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
-    # Planned fermentation & maturation schedule (optional override of yeast/ABV guideline)
+    # Planned fermentation, maturation & freshness schedule (optional override of guideline)
     fermentation_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     fermentation_temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)
     maturation_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     maturation_temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    shelf_life_weeks: Mapped[int | None] = mapped_column(Integer, nullable=True)
     grain_temp_c: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
     mash_in_target_temp_c: Mapped[float] = mapped_column(Float, nullable=False, default=57.0)
 

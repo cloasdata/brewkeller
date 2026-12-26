@@ -170,6 +170,7 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
             ("fermentation_temp_c", "FLOAT"),
             ("maturation_days", "INTEGER"),
             ("maturation_temp_c", "FLOAT"),
+            ("shelf_life_weeks", "INTEGER"),
             ("efficiency_mode", "VARCHAR(20) NOT NULL DEFAULT 'manual'"),
             ("lauter_method", "VARCHAR(24) NOT NULL DEFAULT 'fly_sparge'"),
             ("sparge_water_correction_l", "FLOAT NOT NULL DEFAULT 0.0"),
@@ -196,6 +197,7 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
             ("fermentation_temp_c", "FLOAT"),
             ("maturation_days", "INTEGER"),
             ("maturation_temp_c", "FLOAT"),
+            ("shelf_life_weeks", "INTEGER"),
             ("efficiency_mode", "VARCHAR(20) NOT NULL DEFAULT 'manual'"),
             ("lauter_method", "VARCHAR(24) NOT NULL DEFAULT 'fly_sparge'"),
             ("actual_grain_delta_kg", "FLOAT"),
@@ -210,6 +212,21 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
             ("actual_top_up_water_l", "FLOAT"),
             ("sparge_water_correction_l", "FLOAT NOT NULL DEFAULT 0.0"),
         ],
+    )
+
+    _add_missing_columns(
+        sync_conn,
+        inspector,
+        tables,
+        "brew_calendar_events",
+        [("shelf_life_weeks", "INTEGER NOT NULL DEFAULT 8")],
+    )
+    _add_missing_columns(
+        sync_conn,
+        inspector,
+        tables,
+        "orders",
+        [("shelf_life_weeks", "INTEGER NOT NULL DEFAULT 8")],
     )
 
     _add_missing_columns(

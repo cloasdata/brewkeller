@@ -223,6 +223,8 @@ export interface PublicLanding {
 }
 
 export type CalendarEventType = "fest" | "verkostung" | "wettbewerb" | "lieferung" | "sonstiges";
+export type BrewWindowStatus = "upcoming" | "in_window" | "overdue" | "done" | "scheduled" | "past";
+export type BrewFitStatus = "on_track" | "too_early" | "too_late";
 
 export interface CalendarEvent {
   id: number;
@@ -230,6 +232,7 @@ export interface CalendarEvent {
   event_type: CalendarEventType;
   event_date: string;
   lead_time_weeks: number;
+  shelf_life_weeks: number;
   planned_volume_l: number;
   is_recurring_yearly: boolean;
   recipe_id: number | null;
@@ -240,8 +243,16 @@ export interface CalendarEvent {
   feedback_notes: string;
   notes: string;
   brew_reminder_date: string;
+  earliest_brew_date: string;
+  latest_brew_date: string;
+  window_status: BrewWindowStatus;
   reminder_active: boolean;
   days_until_event: number;
+  days_until_window_open: number;
+  days_until_latest_brew: number;
+  brew_fit_status: BrewFitStatus | null;
+  brew_fit_delta_days: number | null;
+  brew_date: string | null;
   recipe_name: string | null;
   brew_name: string | null;
   brew_number: number | null;
@@ -254,13 +265,20 @@ export interface CalendarTimelineItem {
   id: string;
   kind:
     | "event"
+    | "brew_window_open"
     | "brew_reminder"
     | "brew_day"
     | "brew_bottling"
     | "brew_ready"
+    | "brew_best_before"
     | "order_due"
+    | "order_window_open"
     | "order_reminder";
   date: string;
+  end_date: string | null;
+  earliest_brew_date: string | null;
+  latest_brew_date: string | null;
+  window_status: BrewWindowStatus | null;
   title: string;
   title_en?: string;
   subtitle: string;
@@ -273,10 +291,48 @@ export interface CalendarTimelineItem {
   order_id: number | null;
 }
 
+export interface CalendarTrackSegment {
+  kind: "brew_window" | "lead_time" | "fermentation" | "maturation" | "freshness";
+  start_date: string;
+  end_date: string;
+  label: string;
+  label_en?: string;
+}
+
+export interface CalendarTrackMilestone {
+  kind: "event" | "order_due" | "brew_day" | "bottling" | "ready" | "best_before" | "linked_brew";
+  date: string;
+  label: string;
+  label_en?: string;
+}
+
+export interface CalendarTrackItem {
+  id: string;
+  track_type: "event" | "brew" | "order";
+  title: string;
+  title_en?: string;
+  subtitle: string;
+  subtitle_en?: string;
+  status: string;
+  window_status: BrewWindowStatus | null;
+  brew_fit_status: BrewFitStatus | null;
+  brew_fit_delta_days: number | null;
+  volume_l: number | null;
+  link_path: string | null;
+  event_id: number | null;
+  brew_id: number | null;
+  order_id: number | null;
+  start_date: string;
+  end_date: string;
+  segments: CalendarTrackSegment[];
+  milestones: CalendarTrackMilestone[];
+}
+
 export interface CalendarOverview {
   events: CalendarEvent[];
   timeline: CalendarTimelineItem[];
   active_reminders: CalendarTimelineItem[];
+  tracks: CalendarTrackItem[];
 }
 
 export type CustomerType = "privat" | "verein" | "gastronomie" | "handel";
@@ -315,7 +371,13 @@ export interface Order {
   unit_label: string;
   due_date: string;
   lead_time_weeks: number;
+  shelf_life_weeks: number;
   brew_reminder_date: string;
+  earliest_brew_date: string;
+  latest_brew_date: string;
+  window_status: BrewWindowStatus;
+  brew_fit_status: BrewFitStatus | null;
+  brew_fit_delta_days: number | null;
   status: OrderStatus;
   price_eur: number;
   notes: string;
@@ -840,10 +902,12 @@ export interface BrewCalculations {
     recommended_fermentation_temp_c: number;
     recommended_maturation_days: number;
     recommended_maturation_temp_c: number;
+    recommended_shelf_life_weeks: number;
     effective_fermentation_days: number;
     effective_fermentation_temp_c: number;
     effective_maturation_days: number;
     effective_maturation_temp_c: number;
+    effective_shelf_life_weeks: number;
   };
   energy: {
     energy_source: EnergySource;
@@ -918,6 +982,7 @@ export interface BrewableEntity {
   fermentation_temp_c: number | null;
   maturation_days: number | null;
   maturation_temp_c: number | null;
+  shelf_life_weeks: number | null;
   grain_temp_c: number;
   mash_in_target_temp_c: number;
 
@@ -960,6 +1025,8 @@ export interface RecipeSummary {
   review_score: number;
   review_status: Severity;
   brew_count: number;
+  recommended_lead_time_weeks: number;
+  shelf_life_weeks: number;
   created_at: string;
   updated_at: string;
 }

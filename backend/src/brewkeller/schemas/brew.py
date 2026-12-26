@@ -77,6 +77,7 @@ class BrewCreate(BaseModel):
     fermentation_temp_c: float | None = Field(default=None, ge=-2.0, le=45.0)
     maturation_days: int | None = Field(default=None, ge=0, le=730)
     maturation_temp_c: float | None = Field(default=None, ge=-2.0, le=35.0)
+    shelf_life_weeks: int | None = Field(default=None, ge=0, le=260)
     brewed_at: datetime | None = None
     notes: str = ""
 
@@ -132,6 +133,7 @@ class BrewUpdate(BaseModel):
     fermentation_temp_c: float | None = Field(default=None, ge=-2.0, le=45.0)
     maturation_days: int | None = Field(default=None, ge=0, le=730)
     maturation_temp_c: float | None = Field(default=None, ge=-2.0, le=35.0)
+    shelf_life_weeks: int | None = Field(default=None, ge=0, le=260)
     grain_temp_c: float | None = Field(default=None, ge=-5.0, le=50.0)
     mash_in_target_temp_c: float | None = Field(default=None, ge=30.0, le=85.0)
 
@@ -258,6 +260,7 @@ class BrewDetailRead(BaseModel):
     fermentation_temp_c: float | None = None
     maturation_days: int | None = None
     maturation_temp_c: float | None = None
+    shelf_life_weeks: int | None = None
     grain_temp_c: float
     mash_in_target_temp_c: float
     inventory_deducted: bool

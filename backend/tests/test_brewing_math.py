@@ -921,3 +921,69 @@ def test_sparge_water_correction_and_pre_boil_plato_with_late_sugar() -> None:
     assert pre_with_boil_sugar > 10.0
 
 
+def test_shelf_life_guideline_and_brew_window_calculation() -> None:
+    from datetime import date
+
+    # 1. Shelf-life guidelines vary by yeast style, ABV, and dry hopping
+    lager = bm.estimate_fermentation_maturation_schedule("Untergärig", abv_pct=5.0)
+    bock = bm.estimate_fermentation_maturation_schedule("Untergärig", abv_pct=7.8)
+    wheat = bm.estimate_fermentation_maturation_schedule("Weizen", abv_pct=5.2)
+    ipa_dry = bm.estimate_fermentation_maturation_schedule("Obergärig", abv_pct=6.5, dry_hop_g_per_l=5.0)
+    dipa_dry = bm.estimate_fermentation_maturation_schedule("Obergärig", abv_pct=8.2, dry_hop_g_per_l=5.0)
+    sour = bm.estimate_fermentation_maturation_schedule("Sauerbier", abv_pct=5.5, dry_hop_g_per_l=3.0)
+
+    assert lager.shelf_life_weeks == 16
+    assert bock.shelf_life_weeks == 36
+    assert wheat.shelf_life_weeks == 8
+    assert ipa_dry.shelf_life_weeks == 6
+    assert dipa_dry.shelf_life_weeks == 8
+    assert sour.shelf_life_weeks == 52
+
+    # 2. Brew window statuses & brew fit checks
+    event_day = date(2027, 6, 1)
+    # 8 weeks lead -> latest = 2027-04-06; 8 weeks freshness -> earliest = 2027-02-09
+    w_sched = bm.calculate_brew_window(event_day, 8, 8, today=date(2027, 1, 1))
+    assert w_sched.latest_brew_date == date(2027, 4, 6)
+    assert w_sched.earliest_brew_date == date(2027, 2, 9)
+    assert w_sched.window_status == "scheduled"
+    assert w_sched.reminder_active is False
+
+    w_upcoming = bm.calculate_brew_window(event_day, 8, 8, today=date(2027, 2, 1))
+    assert w_upcoming.window_status == "upcoming"
+    assert w_upcoming.reminder_active is True
+
+    w_open = bm.calculate_brew_window(event_day, 8, 8, today=date(2027, 3, 1))
+    assert w_open.window_status == "in_window"
+    assert w_open.reminder_active is True
+
+    w_overdue = bm.calculate_brew_window(event_day, 8, 8, today=date(2027, 4, 20))
+    assert w_overdue.window_status == "overdue"
+    assert w_overdue.reminder_active is True
+
+    w_past = bm.calculate_brew_window(event_day, 8, 8, today=date(2027, 6, 10))
+    assert w_past.window_status == "past"
+    assert w_past.reminder_active is False
+
+    # Linked brew fit checks: too_early, on_track, too_late
+    w_early = bm.calculate_brew_window(
+        event_day, 8, 8, today=date(2027, 3, 1), linked_brew_date=date(2027, 1, 20), linked_brew_started=True
+    )
+    assert w_early.window_status == "done"
+    assert w_early.reminder_active is False
+    assert w_early.brew_fit_status == "too_early"
+    assert w_early.brew_fit_delta_days == 20
+
+    w_track = bm.calculate_brew_window(
+        event_day, 8, 8, today=date(2027, 3, 1), linked_brew_date=date(2027, 3, 15), linked_brew_started=True
+    )
+    assert w_track.brew_fit_status == "on_track"
+    assert w_track.brew_fit_delta_days == 0
+
+    w_late = bm.calculate_brew_window(
+        event_day, 8, 8, today=date(2027, 4, 20), linked_brew_date=date(2027, 4, 16), linked_brew_started=True
+    )
+    assert w_late.brew_fit_status == "too_late"
+    assert w_late.brew_fit_delta_days == 10
+
+
+

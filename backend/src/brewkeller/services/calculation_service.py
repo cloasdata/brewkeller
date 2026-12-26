@@ -974,22 +974,29 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
         cost_per_liter_eur=round(total_cost / bottling_vol, 2) if bottling_vol > 0 else 0.0,
     )
 
-    # 9b. Fermentation & maturation guideline (from primary yeast + expected/actual ABV)
+    # 9b. Fermentation, maturation & freshness guideline (from primary yeast, ABV & dry hopping)
     primary_yeast = entity.yeasts[0] if entity.yeasts else None
     inv_yeast = getattr(primary_yeast, "yeast", None) if primary_yeast is not None else None
     ferm_abv = actual_abv if actual_abv is not None else expected_abv
+    dry_hop_g_total = sum(
+        hop_map[id(h)][0] for h in entity.hops if h.addition_stage == "stopfen"
+    )
+    dry_hop_g_per_l = dry_hop_g_total / target_vol if target_vol > 0 else 0.0
     fm_guide = bm.estimate_fermentation_maturation_schedule(
         yeast_type=primary_yeast.yeast_type if primary_yeast is not None else None,
         abv_pct=ferm_abv,
         yeast_temp_min_c=inv_yeast.temp_min_c if inv_yeast is not None else None,
         yeast_temp_max_c=inv_yeast.temp_max_c if inv_yeast is not None else None,
+        dry_hop_g_per_l=dry_hop_g_per_l,
     )
+    shelf_override = getattr(entity, "shelf_life_weeks", None)
     fermentation_plan = FermentationPlanSchema(
         yeast_category=fm_guide.yeast_category,  # type: ignore[arg-type]
         recommended_fermentation_days=fm_guide.fermentation_days,
         recommended_fermentation_temp_c=fm_guide.fermentation_temp_c,
         recommended_maturation_days=fm_guide.maturation_days,
         recommended_maturation_temp_c=fm_guide.maturation_temp_c,
+        recommended_shelf_life_weeks=fm_guide.shelf_life_weeks,
         effective_fermentation_days=(
             entity.fermentation_days
             if entity.fermentation_days is not None
@@ -1009,6 +1016,11 @@ def compute_calculations(entity: Recipe | Brew) -> BrewCalculationsSchema:
             round(float(entity.maturation_temp_c), 1)
             if entity.maturation_temp_c is not None
             else fm_guide.maturation_temp_c
+        ),
+        effective_shelf_life_weeks=(
+            int(shelf_override)
+            if shelf_override is not None
+            else fm_guide.shelf_life_weeks
         ),
     )
 

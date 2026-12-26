@@ -9,7 +9,17 @@ import pytest
 from sqlalchemy import select
 
 from brewkeller.db.session import DatabaseManager
-from brewkeller.models import AppSettings, BackupConfig, Brew, Equipment, Recipe, User, Yeast
+from brewkeller.models import (
+    AppSettings,
+    BackupConfig,
+    Brew,
+    BrewCalendarEvent,
+    Equipment,
+    Order,
+    Recipe,
+    User,
+    Yeast,
+)
 from brewkeller.services.calculation_service import compute_calculations
 
 
@@ -217,6 +227,47 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
         INSERT INTO yeasts (name, yeast_type) VALUES ('Saflager W-34/70', 'Untergärig');
+
+        CREATE TABLE brew_calendar_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title VARCHAR(160) NOT NULL,
+            event_type VARCHAR(30) NOT NULL DEFAULT 'fest',
+            event_date DATE NOT NULL,
+            lead_time_weeks INTEGER NOT NULL DEFAULT 8,
+            planned_volume_l FLOAT NOT NULL DEFAULT 20.0,
+            is_recurring_yearly BOOLEAN NOT NULL DEFAULT 0,
+            recipe_id INTEGER,
+            brew_id INTEGER,
+            consumed_volume_l FLOAT,
+            guests_count INTEGER,
+            feedback_rating INTEGER,
+            feedback_notes TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO brew_calendar_events (title, event_date, lead_time_weeks)
+        VALUES ('Sommerfest Legacy', '2027-07-15', 8);
+
+        CREATE TABLE orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER,
+            customer_name_fallback VARCHAR(140) NOT NULL DEFAULT '',
+            title VARCHAR(160) NOT NULL,
+            recipe_id INTEGER,
+            brew_id INTEGER,
+            quantity_l FLOAT NOT NULL DEFAULT 20.0,
+            unit_label VARCHAR(40) NOT NULL DEFAULT 'L',
+            due_date DATE NOT NULL,
+            lead_time_weeks INTEGER NOT NULL DEFAULT 6,
+            status VARCHAR(30) NOT NULL DEFAULT 'offen',
+            price_eur FLOAT NOT NULL DEFAULT 0.0,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO orders (customer_name_fallback, title, due_date, lead_time_weeks)
+        VALUES ('Stammtisch Legacy', 'Keg Helles', '2027-08-01', 6);
         """
     )
     raw.commit()
@@ -251,6 +302,7 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             assert rec.water_description == ""
             assert rec.fermentation_days is None
             assert rec.maturation_days is None
+            assert rec.shelf_life_weeks is None
             assert len(rec.malts) == 1 and rec.malts[0].mash_step_index is None
             assert len(rec.mash_steps) == 2 and rec.mash_steps[0].decoction_form == "dickmaische"
             calc = compute_calculations(rec)
@@ -268,6 +320,7 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             assert brew.water_description == ""
             assert brew.fermentation_days is None
             assert brew.maturation_temp_c is None
+            assert brew.shelf_life_weeks is None
             assert brew.actual_grain_delta_kg is None
             assert brew.actual_grain_notes == ""
             assert brew.actual_mash_water_l is None
@@ -291,6 +344,14 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             assert user.role == "braumeister"
             assert user.is_admin is True
             assert user.token_version == 1
+
+            ev = (await session.execute(select(BrewCalendarEvent))).scalar_one()
+            assert ev.title == "Sommerfest Legacy"
+            assert ev.shelf_life_weeks == 8
+
+            order = (await session.execute(select(Order))).scalar_one()
+            assert order.title == "Keg Helles"
+            assert order.shelf_life_weeks == 8
 
             # Verify new backup_config table exists and is usable on upgraded legacy DB
             backup_cfg = BackupConfig(local_enabled=True, local_path="./backups")

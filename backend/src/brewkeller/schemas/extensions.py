@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 EventType = Literal["fest", "verkostung", "wettbewerb", "lieferung", "sonstiges"]
 CustomerType = Literal["privat", "verein", "gastronomie", "handel"]
 OrderStatus = Literal["offen", "in_planung", "gebraut", "geliefert", "abgeschlossen", "storniert"]
+BrewWindowStatus = Literal["upcoming", "in_window", "overdue", "done", "scheduled", "past"]
+BrewFitStatus = Literal["on_track", "too_early", "too_late"]
 
 
 # --- AppSettings (Feature Flags & Wizard) ---
@@ -80,6 +82,7 @@ class CalendarEventBase(BaseModel):
     event_type: EventType = "fest"
     event_date: date
     lead_time_weeks: int = Field(default=8, ge=0, le=52)
+    shelf_life_weeks: int = Field(default=8, ge=0, le=260)
     planned_volume_l: float = Field(default=20.0, ge=0.0, le=50000.0)
     is_recurring_yearly: bool = False
     recipe_id: int | None = None
@@ -100,6 +103,7 @@ class CalendarEventUpdate(BaseModel):
     event_type: EventType | None = None
     event_date: date | None = None
     lead_time_weeks: int | None = Field(default=None, ge=0, le=52)
+    shelf_life_weeks: int | None = Field(default=None, ge=0, le=260)
     planned_volume_l: float | None = Field(default=None, ge=0.0, le=50000.0)
     is_recurring_yearly: bool | None = None
     recipe_id: int | None = None
@@ -114,8 +118,16 @@ class CalendarEventUpdate(BaseModel):
 class CalendarEventRead(CalendarEventBase):
     id: int
     brew_reminder_date: date
+    earliest_brew_date: date
+    latest_brew_date: date
+    window_status: BrewWindowStatus
     reminder_active: bool
     days_until_event: int
+    days_until_window_open: int
+    days_until_latest_brew: int
+    brew_fit_status: BrewFitStatus | None = None
+    brew_fit_delta_days: int | None = None
+    brew_date: date | None = None
     recipe_name: str | None = None
     brew_name: str | None = None
     brew_number: int | None = None
@@ -130,14 +142,21 @@ class CalendarTimelineItem(BaseModel):
     id: str
     kind: Literal[
         "event",
+        "brew_window_open",
         "brew_reminder",
         "brew_day",
         "brew_bottling",
         "brew_ready",
+        "brew_best_before",
         "order_due",
+        "order_window_open",
         "order_reminder",
     ]
     date: date
+    end_date: date | None = None
+    earliest_brew_date: date | None = None
+    latest_brew_date: date | None = None
+    window_status: BrewWindowStatus | None = None
     title: str
     title_en: str = ""
     subtitle: str = ""
@@ -150,10 +169,62 @@ class CalendarTimelineItem(BaseModel):
     order_id: int | None = None
 
 
+class CalendarTrackSegment(BaseModel):
+    """Horizontal phase bar inside a Gantt timeline track."""
+
+    kind: Literal["brew_window", "lead_time", "fermentation", "maturation", "freshness"]
+    start_date: date
+    end_date: date
+    label: str
+    label_en: str = ""
+
+
+class CalendarTrackMilestone(BaseModel):
+    """Point marker inside a Gantt timeline track."""
+
+    kind: Literal[
+        "event",
+        "order_due",
+        "brew_day",
+        "bottling",
+        "ready",
+        "best_before",
+        "linked_brew",
+    ]
+    date: date
+    label: str
+    label_en: str = ""
+
+
+class CalendarTrackItem(BaseModel):
+    """Single row in the multi-month Gantt timeline view."""
+
+    id: str
+    track_type: Literal["event", "brew", "order"]
+    title: str
+    title_en: str = ""
+    subtitle: str = ""
+    subtitle_en: str = ""
+    status: str = ""
+    window_status: BrewWindowStatus | None = None
+    brew_fit_status: BrewFitStatus | None = None
+    brew_fit_delta_days: int | None = None
+    volume_l: float | None = None
+    link_path: str | None = None
+    event_id: int | None = None
+    brew_id: int | None = None
+    order_id: int | None = None
+    start_date: date
+    end_date: date
+    segments: list[CalendarTrackSegment] = Field(default_factory=list)
+    milestones: list[CalendarTrackMilestone] = Field(default_factory=list)
+
+
 class CalendarOverviewRead(BaseModel):
     events: list[CalendarEventRead]
     timeline: list[CalendarTimelineItem]
     active_reminders: list[CalendarTimelineItem]
+    tracks: list[CalendarTrackItem] = Field(default_factory=list)
 
 
 # --- Optional CRM & Orders ---
@@ -197,6 +268,7 @@ class OrderBase(BaseModel):
     unit_label: str = Field(default="L", max_length=40)
     due_date: date
     lead_time_weeks: int = Field(default=6, ge=0, le=52)
+    shelf_life_weeks: int = Field(default=8, ge=0, le=260)
     status: OrderStatus = "offen"
     price_eur: float = Field(default=0.0, ge=0.0)
     notes: str = ""
@@ -216,6 +288,7 @@ class OrderUpdate(BaseModel):
     unit_label: str | None = Field(default=None, max_length=40)
     due_date: date | None = None
     lead_time_weeks: int | None = Field(default=None, ge=0, le=52)
+    shelf_life_weeks: int | None = Field(default=None, ge=0, le=260)
     status: OrderStatus | None = None
     price_eur: float | None = Field(default=None, ge=0.0)
     notes: str | None = None
@@ -228,6 +301,11 @@ class OrderRead(OrderBase):
     brew_name: str | None = None
     brew_number: int | None = None
     brew_reminder_date: date
+    earliest_brew_date: date
+    latest_brew_date: date
+    window_status: BrewWindowStatus
+    brew_fit_status: BrewFitStatus | None = None
+    brew_fit_delta_days: int | None = None
     created_at: datetime
     updated_at: datetime
 

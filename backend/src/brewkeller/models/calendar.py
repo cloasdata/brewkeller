@@ -23,6 +23,7 @@ class BrewCalendarEvent(TimestampMixin, Base):
     event_type: Mapped[str] = mapped_column(String(30), nullable=False, default="fest")
     event_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     lead_time_weeks: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    shelf_life_weeks: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
     planned_volume_l: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
     is_recurring_yearly: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 

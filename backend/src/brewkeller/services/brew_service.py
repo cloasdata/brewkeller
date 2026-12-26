@@ -188,6 +188,7 @@ async def create_brew(session: AsyncSession, payload: BrewCreate) -> Brew:
         fermentation_temp_c=payload.fermentation_temp_c,
         maturation_days=payload.maturation_days,
         maturation_temp_c=payload.maturation_temp_c,
+        shelf_life_weeks=payload.shelf_life_weeks,
         brewed_at=payload.brewed_at,
         notes=payload.notes,
         mash_steps=[
@@ -409,6 +410,7 @@ async def promote_brew_to_recipe(session: AsyncSession, brew: Brew) -> Recipe:
         fermentation_temp_c=brew.fermentation_temp_c,
         maturation_days=brew.maturation_days,
         maturation_temp_c=brew.maturation_temp_c,
+        shelf_life_weeks=brew.shelf_life_weeks,
         grain_temp_c=brew.grain_temp_c,
         mash_in_target_temp_c=brew.mash_in_target_temp_c,
         malts=[

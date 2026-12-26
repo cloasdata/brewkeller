@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 # ---------------------------------------------------------------------------
 # Gravity, Plato, Brix & Refractometer Correction
@@ -1992,6 +1993,7 @@ class FermentationMaturationGuideline:
     fermentation_temp_c: float
     maturation_days: int
     maturation_temp_c: float
+    shelf_life_weeks: int = 12
 
 
 def estimate_fermentation_maturation_schedule(
@@ -1999,10 +2001,12 @@ def estimate_fermentation_maturation_schedule(
     abv_pct: float,
     yeast_temp_min_c: float | None = None,
     yeast_temp_max_c: float | None = None,
+    dry_hop_g_per_l: float = 0.0,
 ) -> FermentationMaturationGuideline:
-    """Derive brewing-practice guideline durations & temperatures from yeast type and ABV."""
+    """Derive brewing-practice guideline durations, temperatures & shelf life from yeast, ABV & dry hopping."""
     yt = (yeast_type or "").strip().lower()
     abv = max(0.0, float(abv_pct))
+    dry_hop = max(0.0, float(dry_hop_g_per_l))
 
     if "unterg" in yt or "lager" in yt:
         cat = "lager"
@@ -2010,30 +2014,42 @@ def estimate_fermentation_maturation_schedule(
         ferm_days = 14 + (3 if abv >= 6.0 else 0) + (4 if abv >= 7.5 else 0)
         mat_days = 28 + (14 if abv >= 6.0 else 0) + (14 if abv >= 7.5 else 0)
         mat_temp = 2.0
+        shelf_life = 16 + (8 if abv >= 6.5 else 0) + (12 if abv >= 7.5 else 0)
     elif "kveik" in yt:
         cat = "kveik"
         default_ferm_temp = 32.0
         ferm_days = 5 + (2 if abv >= 7.0 else 0)
         mat_days = 10 + (7 if abv >= 7.0 else 0)
         mat_temp = 8.0
+        shelf_life = 10 + (4 if abv >= 7.0 else 0)
     elif "weizen" in yt or "wheat" in yt:
         cat = "wheat"
         default_ferm_temp = 20.0
         ferm_days = 8 + (3 if abv >= 6.0 else 0)
         mat_days = 10 + (7 if abv >= 6.0 else 0)
         mat_temp = 8.0
+        shelf_life = 8 + (4 if abv >= 6.5 else 0)
     elif "sauer" in yt or "brett" in yt or "spontan" in yt or "sour" in yt:
         cat = "sour"
         default_ferm_temp = 20.0
         ferm_days = 28
         mat_days = 90
         mat_temp = 12.0
+        shelf_life = 52
     else:
         cat = "ale"
         default_ferm_temp = 19.0
         ferm_days = 10 + (4 if abv >= 6.5 else 0) + (4 if abv >= 8.0 else 0)
         mat_days = 14 + (14 if abv >= 6.0 else 0) + (14 if abv >= 7.5 else 0) + (14 if abv >= 9.0 else 0)
         mat_temp = 10.0 if abv >= 7.5 else 8.0
+        shelf_life = 12 + (8 if abv >= 6.5 else 0) + (16 if abv >= 8.0 else 0) + (16 if abv >= 9.5 else 0)
+
+    # Hop-forward dry-hopped beers lose volatile aromatics faster than malt-forward styles
+    if cat != "sour" and dry_hop >= 2.0:
+        hop_cap = 6 if dry_hop >= 4.0 else 8
+        if abv >= 7.5:
+            hop_cap += 2
+        shelf_life = min(shelf_life, hop_cap)
 
     if yeast_temp_min_c is not None and yeast_temp_max_c is not None and yeast_temp_max_c >= yeast_temp_min_c:
         ferm_temp = round((yeast_temp_min_c + yeast_temp_max_c) / 2.0, 1)
@@ -2050,4 +2066,86 @@ def estimate_fermentation_maturation_schedule(
         fermentation_temp_c=ferm_temp,
         maturation_days=mat_days,
         maturation_temp_c=mat_temp,
+        shelf_life_weeks=shelf_life,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Brew Calendar Window Calculation (Earliest / Latest Brew Day & Fit Check)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class BrewWindowResult:
+    earliest_brew_date: date
+    latest_brew_date: date
+    window_status: str  # upcoming | in_window | overdue | done | scheduled | past
+    reminder_active: bool
+    days_until_target: int
+    days_until_window_open: int
+    days_until_latest_brew: int
+    brew_fit_status: str | None = None  # on_track | too_early | too_late | None
+    brew_fit_delta_days: int | None = None
+
+
+def calculate_brew_window(
+    target_date: date,
+    lead_time_weeks: int,
+    shelf_life_weeks: int,
+    today: date,
+    *,
+    linked_brew_date: date | None = None,
+    linked_brew_started: bool = False,
+    preview_days: int = 14,
+) -> BrewWindowResult:
+    """Compute the earliest and latest brew dates for an event or order target date."""
+    lead = max(0, int(lead_time_weeks))
+    shelf = max(0, int(shelf_life_weeks))
+    latest_brew_date = target_date - timedelta(weeks=lead)
+    earliest_brew_date = latest_brew_date - timedelta(weeks=shelf)
+
+    days_until_target = (target_date - today).days
+    days_until_open = (earliest_brew_date - today).days
+    days_until_latest = (latest_brew_date - today).days
+
+    if days_until_target < 0:
+        window_status = "past"
+    elif linked_brew_started:
+        window_status = "done"
+    elif lead == 0 and shelf == 0:
+        window_status = "scheduled"
+    elif today > latest_brew_date:
+        window_status = "overdue"
+    elif today >= earliest_brew_date:
+        window_status = "in_window"
+    elif days_until_open <= preview_days:
+        window_status = "upcoming"
+    else:
+        window_status = "scheduled"
+
+    reminder_active = window_status in ("upcoming", "in_window", "overdue")
+
+    brew_fit_status: str | None = None
+    brew_fit_delta_days: int | None = None
+    if linked_brew_date is not None and (lead > 0 or shelf > 0):
+        if linked_brew_date < earliest_brew_date:
+            brew_fit_status = "too_early"
+            brew_fit_delta_days = (earliest_brew_date - linked_brew_date).days
+        elif linked_brew_date > latest_brew_date:
+            brew_fit_status = "too_late"
+            brew_fit_delta_days = (linked_brew_date - latest_brew_date).days
+        else:
+            brew_fit_status = "on_track"
+            brew_fit_delta_days = 0
+
+    return BrewWindowResult(
+        earliest_brew_date=earliest_brew_date,
+        latest_brew_date=latest_brew_date,
+        window_status=window_status,
+        reminder_active=reminder_active,
+        days_until_target=days_until_target,
+        days_until_window_open=days_until_open,
+        days_until_latest_brew=days_until_latest,
+        brew_fit_status=brew_fit_status,
+        brew_fit_delta_days=brew_fit_delta_days,
     )

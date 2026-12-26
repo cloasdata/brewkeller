@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date
 from typing import ClassVar
 
 from litestar import Controller, delete, get, patch, post
@@ -16,9 +16,24 @@ from brewkeller.schemas import (
     OrderRead,
     OrderUpdate,
 )
+from brewkeller.services.brewing_math import calculate_brew_window
 
 
-def _to_order_read(o: Order) -> OrderRead:
+def _to_order_read(o: Order, today: date | None = None) -> OrderRead:
+    ref_today = today or date.today()
+    brew_started = o.status in ("gebraut", "geliefert", "abgeschlossen", "storniert") or (
+        o.brew is not None
+        and o.brew.status in ("brautag", "gaerung", "reifung", "abgefuellt", "verbraucht")
+    )
+    linked_brew_date = o.brew.brewed_at.date() if (o.brew is not None and o.brew.brewed_at) else None
+    win = calculate_brew_window(
+        target_date=o.due_date,
+        lead_time_weeks=o.lead_time_weeks,
+        shelf_life_weeks=o.shelf_life_weeks,
+        today=ref_today,
+        linked_brew_date=linked_brew_date,
+        linked_brew_started=brew_started,
+    )
     return OrderRead(
         id=o.id,
         customer_id=o.customer_id,
@@ -34,7 +49,13 @@ def _to_order_read(o: Order) -> OrderRead:
         unit_label=o.unit_label,
         due_date=o.due_date,
         lead_time_weeks=o.lead_time_weeks,
-        brew_reminder_date=o.due_date - timedelta(weeks=max(0, o.lead_time_weeks)),
+        shelf_life_weeks=o.shelf_life_weeks,
+        brew_reminder_date=win.latest_brew_date,
+        earliest_brew_date=win.earliest_brew_date,
+        latest_brew_date=win.latest_brew_date,
+        window_status=win.window_status,  # type: ignore[arg-type]
+        brew_fit_status=win.brew_fit_status,  # type: ignore[arg-type]
+        brew_fit_delta_days=win.brew_fit_delta_days,
         status=o.status,  # type: ignore[arg-type]
         price_eur=o.price_eur,
         notes=o.notes,

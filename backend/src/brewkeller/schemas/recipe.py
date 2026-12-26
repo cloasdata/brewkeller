@@ -192,6 +192,7 @@ class RecipeCreate(BaseModel):
     fermentation_temp_c: float | None = Field(default=None, ge=-2.0, le=45.0)
     maturation_days: int | None = Field(default=None, ge=0, le=730)
     maturation_temp_c: float | None = Field(default=None, ge=-2.0, le=35.0)
+    shelf_life_weeks: int | None = Field(default=None, ge=0, le=260)
     notes: str = ""
 
 
@@ -242,6 +243,7 @@ class RecipeUpdate(BaseModel):
     fermentation_temp_c: float | None = Field(default=None, ge=-2.0, le=45.0)
     maturation_days: int | None = Field(default=None, ge=0, le=730)
     maturation_temp_c: float | None = Field(default=None, ge=-2.0, le=35.0)
+    shelf_life_weeks: int | None = Field(default=None, ge=0, le=260)
     grain_temp_c: float | None = Field(default=None, ge=-5.0, le=50.0)
     mash_in_target_temp_c: float | None = Field(default=None, ge=30.0, le=85.0)
 
@@ -292,6 +294,8 @@ class RecipeSummaryRead(BaseModel):
     review_score: int
     review_status: str
     brew_count: int
+    recommended_lead_time_weeks: int = 8
+    shelf_life_weeks: int = 12
     created_at: datetime
     updated_at: datetime
 
@@ -341,6 +345,7 @@ class RecipeDetailRead(BaseModel):
     fermentation_temp_c: float | None = None
     maturation_days: int | None = None
     maturation_temp_c: float | None = None
+    shelf_life_weeks: int | None = None
     grain_temp_c: float
     mash_in_target_temp_c: float
 

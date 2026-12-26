@@ -48,6 +48,7 @@ class Order(TimestampMixin, Base):
     unit_label: Mapped[str] = mapped_column(String(40), nullable=False, default="L")
     due_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     lead_time_weeks: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
+    shelf_life_weeks: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="offen")
     price_eur: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")

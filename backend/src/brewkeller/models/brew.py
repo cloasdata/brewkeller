@@ -94,6 +94,7 @@ class Brew(TimestampMixin, Base):
     fermentation_temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)
     maturation_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     maturation_temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    shelf_life_weeks: Mapped[int | None] = mapped_column(Integer, nullable=True)
     grain_temp_c: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
     mash_in_target_temp_c: Mapped[float] = mapped_column(Float, nullable=False, default=57.0)
     inventory_deducted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

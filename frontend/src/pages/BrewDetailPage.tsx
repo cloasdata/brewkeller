@@ -79,6 +79,7 @@ function serializeBrewPayload(d: BrewDetail) {
     fermentation_temp_c: d.fermentation_temp_c,
     maturation_days: d.maturation_days,
     maturation_temp_c: d.maturation_temp_c,
+    shelf_life_weeks: d.shelf_life_weeks,
     grain_temp_c: d.grain_temp_c,
     mash_in_target_temp_c: d.mash_in_target_temp_c,
     brewed_at: d.brewed_at,

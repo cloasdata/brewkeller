@@ -252,17 +252,19 @@ class BrewingReviewSchema(BaseModel):
 
 
 class FermentationPlanSchema(BaseModel):
-    """Recommended (from yeast + ABV) and effective fermentation/maturation schedule."""
+    """Recommended (from yeast, ABV & dry hopping) and effective fermentation/maturation/freshness schedule."""
 
     yeast_category: Literal["lager", "ale", "wheat", "kveik", "sour"] = "ale"
     recommended_fermentation_days: int
     recommended_fermentation_temp_c: float
     recommended_maturation_days: int
     recommended_maturation_temp_c: float
+    recommended_shelf_life_weeks: int = 12
     effective_fermentation_days: int
     effective_fermentation_temp_c: float
     effective_maturation_days: int
     effective_maturation_temp_c: float
+    effective_shelf_life_weeks: int = 12
 
 
 class BrewCalculationsSchema(BaseModel):

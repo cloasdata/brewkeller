@@ -106,38 +106,84 @@ export function DashboardPage() {
       </div>
 
       {/* Brew Calendar Reminders */}
-      {calendar && calendar.active_reminders.length > 0 && (
-        <Card className="border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30">
-          <div className="p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <Bell className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs space-y-0.5">
-                <div className="font-bold text-amber-950 dark:text-amber-200">
-                  {tr("Braukalender-Erinnerung", "Brew Calendar Reminder")}:{" "}
-                  {lang === "en"
-                    ? calendar.active_reminders[0].title_en || calendar.active_reminders[0].title
-                    : calendar.active_reminders[0].title}
-                </div>
-                <div className="text-stone-600 dark:text-stone-300">
-                  {tr("Braustart ab", "Brew start from")} {formatDate(calendar.active_reminders[0].date)} ·{" "}
-                  {lang === "en"
-                    ? calendar.active_reminders[0].subtitle_en || calendar.active_reminders[0].subtitle
-                    : calendar.active_reminders[0].subtitle}
-                  {calendar.active_reminders.length > 1
-                    ? ` (+${calendar.active_reminders.length - 1} ${tr("weitere", "more")})`
-                    : ""}
+      {calendar && calendar.active_reminders.length > 0 && (() => {
+        const first = calendar.active_reminders[0];
+        const status = first.window_status;
+        const isOverdue = status === "overdue";
+        const isInWindow = status === "in_window";
+        const cardStyle = isOverdue
+          ? "border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30"
+          : isInWindow
+            ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30"
+            : "border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30";
+        const statusLabel = isOverdue
+          ? tr("Spätester Brautag überschritten", "Past latest brew day")
+          : isInWindow
+            ? tr("Im Braufenster", "In brew window")
+            : tr("Braufenster öffnet bald", "Brew window opens soon");
+        const statusPill = isOverdue
+          ? "bg-rose-100 text-rose-800 dark:bg-rose-900/70 dark:text-rose-200"
+          : isInWindow
+            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/70 dark:text-emerald-200"
+            : "bg-amber-100 text-amber-900 dark:bg-amber-900/70 dark:text-amber-200";
+        const hasWindowRange =
+          first.earliest_brew_date &&
+          first.latest_brew_date &&
+          first.earliest_brew_date !== first.latest_brew_date;
+        return (
+          <Card className={cardStyle}>
+            <div className="p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <Bell
+                  className={`h-4 w-4 shrink-0 mt-0.5 ${
+                    isOverdue
+                      ? "text-rose-700 dark:text-rose-400"
+                      : isInWindow
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-amber-700 dark:text-amber-400"
+                  }`}
+                />
+                <div className="text-xs space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-stone-900 dark:text-stone-100">
+                      {lang === "en" ? first.title_en || first.title : first.title}
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusPill}`}>
+                      {statusLabel}
+                    </span>
+                  </div>
+                  <div className="text-stone-600 dark:text-stone-300">
+                    {hasWindowRange ? (
+                      <>
+                        {tr("Braufenster:", "Brew window:")}{" "}
+                        <strong>
+                          {formatDate(first.earliest_brew_date!)} – {formatDate(first.latest_brew_date!)}
+                        </strong>{" "}
+                        ·{" "}
+                      </>
+                    ) : (
+                      <>
+                        {tr("Braustart ab", "Brew start from")}{" "}
+                        <strong>{formatDate(first.date)}</strong> ·{" "}
+                      </>
+                    )}
+                    {lang === "en" ? first.subtitle_en || first.subtitle : first.subtitle}
+                    {calendar.active_reminders.length > 1
+                      ? ` (+${calendar.active_reminders.length - 1} ${tr("weitere", "more")})`
+                      : ""}
+                  </div>
                 </div>
               </div>
+              <Link
+                to="/kalender"
+                className="rounded-lg bg-[var(--bk-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bk-primary-fg)] hover:opacity-90"
+              >
+                {tr("Braukalender öffnen", "Open Brew Calendar")}
+              </Link>
             </div>
-            <Link
-              to="/kalender"
-              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700"
-            >
-              {tr("Braukalender öffnen", "Open Brew Calendar")}
-            </Link>
-          </div>
-        </Card>
-      )}
+          </Card>
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">

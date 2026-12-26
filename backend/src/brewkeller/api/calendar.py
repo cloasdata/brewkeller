@@ -14,27 +14,68 @@ from brewkeller.schemas import (
     CalendarEventUpdate,
     CalendarOverviewRead,
     CalendarTimelineItem,
+    CalendarTrackItem,
+    CalendarTrackMilestone,
+    CalendarTrackSegment,
 )
+from brewkeller.services.brewing_math import calculate_brew_window
 from brewkeller.services.calculation_service import compute_calculations
+
+_EVENT_TYPE_LABELS: dict[str, tuple[str, str]] = {
+    "fest": ("Fest", "Celebration"),
+    "verkostung": ("Verkostung", "Tasting"),
+    "wettbewerb": ("Wettbewerb", "Competition"),
+    "lieferung": ("Lieferung", "Delivery"),
+    "sonstiges": ("Termin", "Event"),
+}
+
+_REMINDER_PRIORITY: dict[str, int] = {
+    "overdue": 0,
+    "in_window": 1,
+    "upcoming": 2,
+}
+
+
+def _plural_weeks_de(weeks: int) -> str:
+    return "Woche" if weeks == 1 else "Wochen"
+
+
+def _plural_weeks_en(weeks: int) -> str:
+    return "week" if weeks == 1 else "weeks"
+
+
+def _plural_days_de(days: int) -> str:
+    return "Tag" if days == 1 else "Tage"
+
+
+def _plural_days_en(days: int) -> str:
+    return "day" if days == 1 else "days"
 
 
 def _to_event_read(ev: BrewCalendarEvent, today: date) -> CalendarEventRead:
-    reminder_date = ev.event_date - timedelta(weeks=max(0, ev.lead_time_weeks))
-    days_until = (ev.event_date - today).days
-    brew_done = ev.brew is not None and ev.brew.status in (
+    brew_started = ev.brew is not None and ev.brew.status in (
         "brautag",
         "gaerung",
         "reifung",
         "abgefuellt",
         "verbraucht",
     )
-    reminder_active = (not brew_done) and (reminder_date <= today + timedelta(days=30)) and (days_until >= 0)
+    linked_brew_date = ev.brew.brewed_at.date() if (ev.brew is not None and ev.brew.brewed_at) else None
+    win = calculate_brew_window(
+        target_date=ev.event_date,
+        lead_time_weeks=ev.lead_time_weeks,
+        shelf_life_weeks=ev.shelf_life_weeks,
+        today=today,
+        linked_brew_date=linked_brew_date,
+        linked_brew_started=brew_started,
+    )
     return CalendarEventRead(
         id=ev.id,
         title=ev.title,
         event_type=ev.event_type,  # type: ignore[arg-type]
         event_date=ev.event_date,
         lead_time_weeks=ev.lead_time_weeks,
+        shelf_life_weeks=ev.shelf_life_weeks,
         planned_volume_l=ev.planned_volume_l,
         is_recurring_yearly=ev.is_recurring_yearly,
         recipe_id=ev.recipe_id,
@@ -44,9 +85,17 @@ def _to_event_read(ev: BrewCalendarEvent, today: date) -> CalendarEventRead:
         feedback_rating=ev.feedback_rating,
         feedback_notes=ev.feedback_notes,
         notes=ev.notes,
-        brew_reminder_date=reminder_date,
-        reminder_active=reminder_active,
-        days_until_event=days_until,
+        brew_reminder_date=win.latest_brew_date,
+        earliest_brew_date=win.earliest_brew_date,
+        latest_brew_date=win.latest_brew_date,
+        window_status=win.window_status,  # type: ignore[arg-type]
+        reminder_active=win.reminder_active,
+        days_until_event=win.days_until_target,
+        days_until_window_open=win.days_until_window_open,
+        days_until_latest_brew=win.days_until_latest_brew,
+        brew_fit_status=win.brew_fit_status,  # type: ignore[arg-type]
+        brew_fit_delta_days=win.brew_fit_delta_days,
+        brew_date=linked_brew_date,
         recipe_name=ev.recipe.name if ev.recipe else None,
         brew_name=ev.brew.name if ev.brew else None,
         brew_number=ev.brew.brew_number if ev.brew else None,
@@ -83,9 +132,27 @@ class CalendarController(Controller):
         event_reads = [_to_event_read(ev, today) for ev in events]
         timeline: list[CalendarTimelineItem] = []
         reminders: list[CalendarTimelineItem] = []
+        tracks: list[CalendarTrackItem] = []
 
-        # 1. Events, tastings & brew lead-time reminders
+        # 1. Events, tastings, brew windows & Gantt tracks
         for ev in event_reads:
+            ev_type_de, ev_type_en = _EVENT_TYPE_LABELS.get(ev.event_type, ("Termin", "Event"))
+            sub_de = (
+                f"Sud #{ev.brew_number} {ev.brew_name}"
+                if ev.brew_name
+                else (f"Rezept: {ev.recipe_name}" if ev.recipe_name else ev_type_de)
+            )
+            sub_en = (
+                f"Brew #{ev.brew_number} {ev.brew_name}"
+                if ev.brew_name
+                else (f"Recipe: {ev.recipe_name}" if ev.recipe_name else ev_type_en)
+            )
+            link_path = (
+                f"/sude/{ev.brew_id}"
+                if ev.brew_id
+                else (f"/rezepte/{ev.recipe_id}" if ev.recipe_id else None)
+            )
+
             timeline.append(
                 CalendarTimelineItem(
                     id=f"event-{ev.id}",
@@ -93,37 +160,82 @@ class CalendarController(Controller):
                     date=ev.event_date,
                     title=ev.title,
                     title_en=ev.title,
-                    subtitle=(
-                        f"Sud #{ev.brew_number} {ev.brew_name}"
-                        if ev.brew_name
-                        else (f"Rezept: {ev.recipe_name}" if ev.recipe_name else ev.event_type)
-                    ),
-                    subtitle_en=(
-                        f"Brew #{ev.brew_number} {ev.brew_name}"
-                        if ev.brew_name
-                        else (f"Recipe: {ev.recipe_name}" if ev.recipe_name else ev.event_type)
-                    ),
+                    subtitle=sub_de,
+                    subtitle_en=sub_en,
                     status=ev.event_type,
-                    link_path=f"/sude/{ev.brew_id}" if ev.brew_id else (f"/rezepte/{ev.recipe_id}" if ev.recipe_id else None),
+                    window_status=ev.window_status,
+                    link_path=link_path,
                     volume_l=ev.planned_volume_l,
                     event_id=ev.id,
                     brew_id=ev.brew_id,
                 )
             )
-            if ev.lead_time_weeks > 0:
-                wk_de = "Woche" if ev.lead_time_weeks == 1 else "Wochen"
-                wk_en = "week" if ev.lead_time_weeks == 1 else "weeks"
+
+            brew_done = ev.brew_status in ("brautag", "gaerung", "reifung", "abgefuellt", "verbraucht")
+            has_window = ev.shelf_life_weeks > 0 and ev.earliest_brew_date < ev.latest_brew_date
+
+            if has_window:
+                shelf_de = _plural_weeks_de(ev.shelf_life_weeks)
+                shelf_en = _plural_weeks_en(ev.shelf_life_weeks)
+                timeline.append(
+                    CalendarTimelineItem(
+                        id=f"event-win-{ev.id}",
+                        kind="brew_window_open",
+                        date=ev.earliest_brew_date,
+                        end_date=ev.latest_brew_date,
+                        earliest_brew_date=ev.earliest_brew_date,
+                        latest_brew_date=ev.latest_brew_date,
+                        window_status=ev.window_status,
+                        title=f"Braufenster öffnet: „{ev.title}“",
+                        title_en=f'Brew window opens: "{ev.title}"',
+                        subtitle=(
+                            f"Spätestens bis {ev.latest_brew_date.strftime('%d.%m.%Y')} "
+                            f"({ev.shelf_life_weeks} {shelf_de} Frischefenster)"
+                        ),
+                        subtitle_en=(
+                            f"Brew by {ev.latest_brew_date.isoformat()} "
+                            f"({ev.shelf_life_weeks} {shelf_en} freshness window)"
+                        ),
+                        status="erledigt" if brew_done else ev.window_status,
+                        link_path=f"/rezepte/{ev.recipe_id}" if ev.recipe_id else "/rezepte",
+                        volume_l=ev.planned_volume_l,
+                        event_id=ev.id,
+                    )
+                )
+
+            if ev.lead_time_weeks > 0 or has_window:
+                wk_de = _plural_weeks_de(ev.lead_time_weeks)
+                wk_en = _plural_weeks_en(ev.lead_time_weeks)
+                if has_window:
+                    rem_title_de = f"Spätester Brautag: „{ev.title}“"
+                    rem_title_en = f'Latest brew day: "{ev.title}"'
+                    rem_sub_de = (
+                        f"Braufenster {ev.earliest_brew_date.strftime('%d.%m.%Y')} bis "
+                        f"{ev.latest_brew_date.strftime('%d.%m.%Y')} · Termin am {ev.event_date.strftime('%d.%m.%Y')}"
+                    )
+                    rem_sub_en = (
+                        f"Brew window {ev.earliest_brew_date.isoformat()} to "
+                        f"{ev.latest_brew_date.isoformat()} · Event on {ev.event_date.isoformat()}"
+                    )
+                else:
+                    rem_title_de = f"Braustart für „{ev.title}“"
+                    rem_title_en = f'Start brewing for "{ev.title}"'
+                    rem_sub_de = f"{ev.lead_time_weeks} {wk_de} Vorlauf bis {ev.event_date.strftime('%d.%m.%Y')}"
+                    rem_sub_en = f"{ev.lead_time_weeks} {wk_en} lead time before {ev.event_date.isoformat()}"
+
                 rem = CalendarTimelineItem(
                     id=f"event-rem-{ev.id}",
                     kind="brew_reminder",
-                    date=ev.brew_reminder_date,
-                    title=f"Braustart für „{ev.title}“",
-                    title_en=f'Start brewing for "{ev.title}"',
-                    subtitle=f"{ev.lead_time_weeks} {wk_de} Vorlauf bis {ev.event_date.strftime('%d.%m.%Y')}",
-                    subtitle_en=f"{ev.lead_time_weeks} {wk_en} lead time before {ev.event_date.isoformat()}",
-                    status="erledigt"
-                    if (ev.brew_status in ("brautag", "gaerung", "reifung", "abgefuellt", "verbraucht"))
-                    else "erinnerung",
+                    date=ev.latest_brew_date,
+                    end_date=ev.latest_brew_date,
+                    earliest_brew_date=ev.earliest_brew_date,
+                    latest_brew_date=ev.latest_brew_date,
+                    window_status=ev.window_status,
+                    title=rem_title_de,
+                    title_en=rem_title_en,
+                    subtitle=rem_sub_de,
+                    subtitle_en=rem_sub_en,
+                    status="erledigt" if brew_done else "erinnerung",
                     link_path=f"/rezepte/{ev.recipe_id}" if ev.recipe_id else "/rezepte",
                     volume_l=ev.planned_volume_l,
                     event_id=ev.id,
@@ -132,7 +244,78 @@ class CalendarController(Controller):
                 if ev.reminder_active:
                     reminders.append(rem)
 
-        # 2. Brews (visualize planned/actual brew day, bottling & maturation readiness in the calendar)
+            # Build Gantt track for this event
+            ev_segments: list[CalendarTrackSegment] = []
+            if has_window:
+                shelf_de = _plural_weeks_de(ev.shelf_life_weeks)
+                shelf_en = _plural_weeks_en(ev.shelf_life_weeks)
+                ev_segments.append(
+                    CalendarTrackSegment(
+                        kind="brew_window",
+                        start_date=ev.earliest_brew_date,
+                        end_date=ev.latest_brew_date,
+                        label=f"Braufenster ({ev.shelf_life_weeks} {shelf_de})",
+                        label_en=f"Brew window ({ev.shelf_life_weeks} {shelf_en})",
+                    )
+                )
+            if ev.lead_time_weeks > 0 and ev.latest_brew_date < ev.event_date:
+                lead_de = _plural_weeks_de(ev.lead_time_weeks)
+                lead_en = _plural_weeks_en(ev.lead_time_weeks)
+                ev_segments.append(
+                    CalendarTrackSegment(
+                        kind="lead_time",
+                        start_date=ev.latest_brew_date,
+                        end_date=ev.event_date,
+                        label=f"Gärung und Reifung ({ev.lead_time_weeks} {lead_de})",
+                        label_en=f"Fermentation and maturation ({ev.lead_time_weeks} {lead_en})",
+                    )
+                )
+
+            ev_milestones: list[CalendarTrackMilestone] = [
+                CalendarTrackMilestone(
+                    kind="event",
+                    date=ev.event_date,
+                    label=f"{ev_type_de}: {ev.title}",
+                    label_en=f"{ev_type_en}: {ev.title}",
+                )
+            ]
+            if ev.brew_date is not None:
+                ev_milestones.append(
+                    CalendarTrackMilestone(
+                        kind="linked_brew",
+                        date=ev.brew_date,
+                        label=f"Sud #{ev.brew_number} {ev.brew_name or ''}".strip(),
+                        label_en=f"Brew #{ev.brew_number} {ev.brew_name or ''}".strip(),
+                    )
+                )
+
+            ev_dates = [ev.earliest_brew_date, ev.latest_brew_date, ev.event_date]
+            if ev.brew_date is not None:
+                ev_dates.append(ev.brew_date)
+            tracks.append(
+                CalendarTrackItem(
+                    id=f"track-event-{ev.id}",
+                    track_type="event",
+                    title=ev.title,
+                    title_en=ev.title,
+                    subtitle=sub_de,
+                    subtitle_en=sub_en,
+                    status=ev.event_type,
+                    window_status=ev.window_status,
+                    brew_fit_status=ev.brew_fit_status,
+                    brew_fit_delta_days=ev.brew_fit_delta_days,
+                    volume_l=ev.planned_volume_l,
+                    link_path=link_path,
+                    event_id=ev.id,
+                    brew_id=ev.brew_id,
+                    start_date=min(ev_dates),
+                    end_date=max(ev_dates),
+                    segments=ev_segments,
+                    milestones=ev_milestones,
+                )
+            )
+
+        # 2. Brews (planned/actual brew day, packaging, maturation & freshness window)
         for b in brews:
             if not b.brewed_at and not b.bottled_at:
                 continue
@@ -140,19 +323,26 @@ class CalendarController(Controller):
             fp = calc.fermentation_plan
             ferm_temp_str = f"{fp.effective_fermentation_temp_c:g} °C"
             mat_temp_str = f"{fp.effective_maturation_temp_c:g} °C"
-            ferm_days_de = "Tag" if fp.effective_fermentation_days == 1 else "Tage"
-            ferm_days_en = "day" if fp.effective_fermentation_days == 1 else "days"
-            mat_days_de = "Tag" if fp.effective_maturation_days == 1 else "Tage"
-            mat_days_en = "day" if fp.effective_maturation_days == 1 else "days"
+            ferm_days_de = _plural_days_de(fp.effective_fermentation_days)
+            ferm_days_en = _plural_days_en(fp.effective_fermentation_days)
+            mat_days_de = _plural_days_de(fp.effective_maturation_days)
+            mat_days_en = _plural_days_en(fp.effective_maturation_days)
 
+            brew_segments: list[CalendarTrackSegment] = []
+            brew_milestones: list[CalendarTrackMilestone] = []
+            brew_dates: list[date] = []
+
+            brew_day_date: date | None = None
             if b.brewed_at:
+                brew_day_date = b.brewed_at.date()
+                brew_dates.append(brew_day_date)
                 prefix_de = "Geplanter Brautag" if b.status == "geplant" else "Brautag"
                 prefix_en = "Planned Brew Day" if b.status == "geplant" else "Brew Day"
                 timeline.append(
                     CalendarTimelineItem(
                         id=f"brew-day-{b.id}",
                         kind="brew_day",
-                        date=b.brewed_at.date(),
+                        date=brew_day_date,
                         title=f"{prefix_de}: #{b.brew_number} {b.name}",
                         title_en=f"{prefix_en}: #{b.brew_number} {b.name}",
                         subtitle=(
@@ -169,10 +359,19 @@ class CalendarController(Controller):
                         brew_id=b.id,
                     )
                 )
+                brew_milestones.append(
+                    CalendarTrackMilestone(
+                        kind="brew_day",
+                        date=brew_day_date,
+                        label=prefix_de,
+                        label_en=prefix_en,
+                    )
+                )
 
             bottling_date: date | None = None
             if b.bottled_at:
                 bottling_date = b.bottled_at.date()
+                brew_dates.append(bottling_date)
                 timeline.append(
                     CalendarTimelineItem(
                         id=f"brew-bottling-{b.id}",
@@ -194,8 +393,17 @@ class CalendarController(Controller):
                         brew_id=b.id,
                     )
                 )
-            elif b.brewed_at:
-                bottling_date = b.brewed_at.date() + timedelta(days=fp.effective_fermentation_days)
+                brew_milestones.append(
+                    CalendarTrackMilestone(
+                        kind="bottling",
+                        date=bottling_date,
+                        label="Abgefüllt",
+                        label_en="Packaged",
+                    )
+                )
+            elif brew_day_date is not None:
+                bottling_date = brew_day_date + timedelta(days=fp.effective_fermentation_days)
+                brew_dates.append(bottling_date)
                 timeline.append(
                     CalendarTimelineItem(
                         id=f"brew-bottling-{b.id}",
@@ -215,9 +423,30 @@ class CalendarController(Controller):
                         brew_id=b.id,
                     )
                 )
+                brew_milestones.append(
+                    CalendarTrackMilestone(
+                        kind="bottling",
+                        date=bottling_date,
+                        label="Geplante Abfüllung",
+                        label_en="Planned packaging",
+                    )
+                )
 
+            if brew_day_date is not None and bottling_date is not None and bottling_date > brew_day_date:
+                brew_segments.append(
+                    CalendarTrackSegment(
+                        kind="fermentation",
+                        start_date=brew_day_date,
+                        end_date=bottling_date,
+                        label=f"Hauptgärung ({fp.effective_fermentation_days} {ferm_days_de} bei {ferm_temp_str})",
+                        label_en=f"Primary fermentation ({fp.effective_fermentation_days} {ferm_days_en} at {ferm_temp_str})",
+                    )
+                )
+
+            ready_date: date | None = None
             if bottling_date is not None and fp.effective_maturation_days > 0:
                 ready_date = bottling_date + timedelta(days=fp.effective_maturation_days)
+                brew_dates.append(ready_date)
                 ready_prefix_de = "Trinkreif" if b.bottled_at else "Voraussichtlich trinkreif"
                 ready_prefix_en = "Ready to Drink" if b.bottled_at else "Expected Ready"
                 timeline.append(
@@ -241,18 +470,116 @@ class CalendarController(Controller):
                         brew_id=b.id,
                     )
                 )
+                brew_segments.append(
+                    CalendarTrackSegment(
+                        kind="maturation",
+                        start_date=bottling_date,
+                        end_date=ready_date,
+                        label=f"Reifung ({fp.effective_maturation_days} {mat_days_de} bei {mat_temp_str})",
+                        label_en=f"Maturation ({fp.effective_maturation_days} {mat_days_en} at {mat_temp_str})",
+                    )
+                )
+                brew_milestones.append(
+                    CalendarTrackMilestone(
+                        kind="ready",
+                        date=ready_date,
+                        label=ready_prefix_de,
+                        label_en=ready_prefix_en,
+                    )
+                )
+            elif bottling_date is not None:
+                ready_date = bottling_date
 
-        # 3. Orders & associated brew reminders
+            if ready_date is not None and fp.effective_shelf_life_weeks > 0:
+                best_before_est = ready_date + timedelta(weeks=fp.effective_shelf_life_weeks)
+                brew_dates.append(best_before_est)
+                shelf_de = _plural_weeks_de(fp.effective_shelf_life_weeks)
+                shelf_en = _plural_weeks_en(fp.effective_shelf_life_weeks)
+                timeline.append(
+                    CalendarTimelineItem(
+                        id=f"brew-fresh-{b.id}",
+                        kind="brew_best_before",
+                        date=best_before_est,
+                        title=f"Frischefenster endet: #{b.brew_number} {b.name}",
+                        title_en=f"Freshness window ends: #{b.brew_number} {b.name}",
+                        subtitle=(
+                            f"+{fp.effective_shelf_life_weeks} {shelf_de} ab Trinkreife "
+                            f"({ready_date.strftime('%d.%m.%Y')})"
+                        ),
+                        subtitle_en=(
+                            f"+{fp.effective_shelf_life_weeks} {shelf_en} from ready date "
+                            f"({ready_date.isoformat()})"
+                        ),
+                        status=b.status,
+                        link_path=f"/sude/{b.id}",
+                        volume_l=b.bottled_volume_l or b.target_volume_l,
+                        brew_id=b.id,
+                    )
+                )
+                brew_segments.append(
+                    CalendarTrackSegment(
+                        kind="freshness",
+                        start_date=ready_date,
+                        end_date=best_before_est,
+                        label=f"Frischefenster ({fp.effective_shelf_life_weeks} {shelf_de})",
+                        label_en=f"Freshness window ({fp.effective_shelf_life_weeks} {shelf_en})",
+                    )
+                )
+                brew_milestones.append(
+                    CalendarTrackMilestone(
+                        kind="best_before",
+                        date=best_before_est,
+                        label="Optimal bis",
+                        label_en="Optimal until",
+                    )
+                )
+
+            if brew_dates:
+                tracks.append(
+                    CalendarTrackItem(
+                        id=f"track-brew-{b.id}",
+                        track_type="brew",
+                        title=f"#{b.brew_number} {b.name}",
+                        title_en=f"#{b.brew_number} {b.name}",
+                        subtitle=b.style or "Sud",
+                        subtitle_en=b.style or "Brew",
+                        status=b.status,
+                        volume_l=b.bottled_volume_l or b.target_volume_l,
+                        link_path=f"/sude/{b.id}",
+                        brew_id=b.id,
+                        start_date=min(brew_dates),
+                        end_date=max(brew_dates),
+                        segments=brew_segments,
+                        milestones=brew_milestones,
+                    )
+                )
+
+        # 3. Orders & associated brew windows
         for o in orders:
             if o.status == "storniert":
                 continue
             cust_name = o.customer.name if o.customer else (o.customer_name_fallback or "Kunde")
             cust_name_en = o.customer.name if o.customer else (o.customer_name_fallback or "Customer")
+            order_brew_started = o.status in ("gebraut", "geliefert", "abgeschlossen") or (
+                o.brew is not None
+                and o.brew.status in ("brautag", "gaerung", "reifung", "abgefuellt", "verbraucht")
+            )
+            order_brew_date = o.brew.brewed_at.date() if (o.brew is not None and o.brew.brewed_at) else None
+            owin = calculate_brew_window(
+                target_date=o.due_date,
+                lead_time_weeks=o.lead_time_weeks,
+                shelf_life_weeks=o.shelf_life_weeks,
+                today=today,
+                linked_brew_date=order_brew_date,
+                linked_brew_started=order_brew_started,
+            )
+
             timeline.append(
                 CalendarTimelineItem(
                     id=f"order-{o.id}",
                     kind="order_due",
                     date=o.due_date,
+                    window_status=owin.window_status,  # type: ignore[arg-type]
                     title=f"Bestellung: {o.title}",
                     title_en=f"Order: {o.title}",
                     subtitle=f"{cust_name} · {o.quantity_l:.0f} {o.unit_label}",
@@ -263,34 +590,158 @@ class CalendarController(Controller):
                     order_id=o.id,
                 )
             )
-            if o.lead_time_weeks > 0 and o.status in ("offen", "in_planung"):
-                wk_de = "Woche" if o.lead_time_weeks == 1 else "Wochen"
-                wk_en = "week" if o.lead_time_weeks == 1 else "weeks"
-                o_rem_date = o.due_date - timedelta(weeks=o.lead_time_weeks)
-                o_rem = CalendarTimelineItem(
-                    id=f"order-rem-{o.id}",
-                    kind="order_reminder",
-                    date=o_rem_date,
-                    title=f"Brauen für Bestellung „{o.title}“ ({cust_name})",
-                    title_en=f'Brew for order "{o.title}" ({cust_name_en})',
-                    subtitle=f"{o.lead_time_weeks} {wk_de} Vorlauf bis {o.due_date.strftime('%d.%m.%Y')}",
-                    subtitle_en=f"{o.lead_time_weeks} {wk_en} lead time before {o.due_date.isoformat()}",
-                    status=o.status,
-                    link_path=f"/rezepte/{o.recipe_id}" if o.recipe_id else "/crm",
-                    volume_l=o.quantity_l,
-                    order_id=o.id,
+
+            o_has_window = o.shelf_life_weeks > 0 and owin.earliest_brew_date < owin.latest_brew_date
+            if o.status in ("offen", "in_planung"):
+                if o_has_window:
+                    o_shelf_de = _plural_weeks_de(o.shelf_life_weeks)
+                    o_shelf_en = _plural_weeks_en(o.shelf_life_weeks)
+                    timeline.append(
+                        CalendarTimelineItem(
+                            id=f"order-win-{o.id}",
+                            kind="order_window_open",
+                            date=owin.earliest_brew_date,
+                            end_date=owin.latest_brew_date,
+                            earliest_brew_date=owin.earliest_brew_date,
+                            latest_brew_date=owin.latest_brew_date,
+                            window_status=owin.window_status,  # type: ignore[arg-type]
+                            title=f"Braufenster öffnet: {o.title} ({cust_name})",
+                            title_en=f"Brew window opens: {o.title} ({cust_name_en})",
+                            subtitle=(
+                                f"Spätestens bis {owin.latest_brew_date.strftime('%d.%m.%Y')} "
+                                f"({o.shelf_life_weeks} {o_shelf_de} Frischefenster)"
+                            ),
+                            subtitle_en=(
+                                f"Brew by {owin.latest_brew_date.isoformat()} "
+                                f"({o.shelf_life_weeks} {o_shelf_en} freshness window)"
+                            ),
+                            status=o.status,
+                            link_path=f"/rezepte/{o.recipe_id}" if o.recipe_id else "/crm",
+                            volume_l=o.quantity_l,
+                            order_id=o.id,
+                        )
+                    )
+
+                if o.lead_time_weeks > 0 or o_has_window:
+                    wk_de = _plural_weeks_de(o.lead_time_weeks)
+                    wk_en = _plural_weeks_en(o.lead_time_weeks)
+                    if o_has_window:
+                        o_rem_sub_de = (
+                            f"Braufenster {owin.earliest_brew_date.strftime('%d.%m.%Y')} bis "
+                            f"{owin.latest_brew_date.strftime('%d.%m.%Y')} · Liefertermin {o.due_date.strftime('%d.%m.%Y')}"
+                        )
+                        o_rem_sub_en = (
+                            f"Brew window {owin.earliest_brew_date.isoformat()} to "
+                            f"{owin.latest_brew_date.isoformat()} · Due on {o.due_date.isoformat()}"
+                        )
+                    else:
+                        o_rem_sub_de = f"{o.lead_time_weeks} {wk_de} Vorlauf bis {o.due_date.strftime('%d.%m.%Y')}"
+                        o_rem_sub_en = f"{o.lead_time_weeks} {wk_en} lead time before {o.due_date.isoformat()}"
+
+                    o_rem = CalendarTimelineItem(
+                        id=f"order-rem-{o.id}",
+                        kind="order_reminder",
+                        date=owin.latest_brew_date,
+                        end_date=owin.latest_brew_date,
+                        earliest_brew_date=owin.earliest_brew_date,
+                        latest_brew_date=owin.latest_brew_date,
+                        window_status=owin.window_status,  # type: ignore[arg-type]
+                        title=f"Brauen für Bestellung „{o.title}“ ({cust_name})",
+                        title_en=f'Brew for order "{o.title}" ({cust_name_en})',
+                        subtitle=o_rem_sub_de,
+                        subtitle_en=o_rem_sub_en,
+                        status=o.status,
+                        link_path=f"/rezepte/{o.recipe_id}" if o.recipe_id else "/crm",
+                        volume_l=o.quantity_l,
+                        order_id=o.id,
+                    )
+                    timeline.append(o_rem)
+                    if owin.reminder_active:
+                        reminders.append(o_rem)
+
+            # Build Gantt track for this order
+            o_segments: list[CalendarTrackSegment] = []
+            if o_has_window:
+                o_shelf_de = _plural_weeks_de(o.shelf_life_weeks)
+                o_shelf_en = _plural_weeks_en(o.shelf_life_weeks)
+                o_segments.append(
+                    CalendarTrackSegment(
+                        kind="brew_window",
+                        start_date=owin.earliest_brew_date,
+                        end_date=owin.latest_brew_date,
+                        label=f"Braufenster ({o.shelf_life_weeks} {o_shelf_de})",
+                        label_en=f"Brew window ({o.shelf_life_weeks} {o_shelf_en})",
+                    )
                 )
-                timeline.append(o_rem)
-                if o_rem_date <= today + timedelta(days=30) and o.due_date >= today:
-                    reminders.append(o_rem)
+            if o.lead_time_weeks > 0 and owin.latest_brew_date < o.due_date:
+                o_lead_de = _plural_weeks_de(o.lead_time_weeks)
+                o_lead_en = _plural_weeks_en(o.lead_time_weeks)
+                o_segments.append(
+                    CalendarTrackSegment(
+                        kind="lead_time",
+                        start_date=owin.latest_brew_date,
+                        end_date=o.due_date,
+                        label=f"Vorlauf ({o.lead_time_weeks} {o_lead_de})",
+                        label_en=f"Lead time ({o.lead_time_weeks} {o_lead_en})",
+                    )
+                )
+            o_milestones: list[CalendarTrackMilestone] = [
+                CalendarTrackMilestone(
+                    kind="order_due",
+                    date=o.due_date,
+                    label=f"Liefertermin: {o.title}",
+                    label_en=f"Due date: {o.title}",
+                )
+            ]
+            if order_brew_date is not None and o.brew is not None:
+                o_milestones.append(
+                    CalendarTrackMilestone(
+                        kind="linked_brew",
+                        date=order_brew_date,
+                        label=f"Sud #{o.brew.brew_number} {o.brew.name}",
+                        label_en=f"Brew #{o.brew.brew_number} {o.brew.name}",
+                    )
+                )
+            o_dates = [owin.earliest_brew_date, owin.latest_brew_date, o.due_date]
+            if order_brew_date is not None:
+                o_dates.append(order_brew_date)
+            tracks.append(
+                CalendarTrackItem(
+                    id=f"track-order-{o.id}",
+                    track_type="order",
+                    title=o.title,
+                    title_en=o.title,
+                    subtitle=f"{cust_name} · {o.quantity_l:.0f} {o.unit_label}",
+                    subtitle_en=f"{cust_name_en} · {o.quantity_l:.0f} {o.unit_label}",
+                    status=o.status,
+                    window_status=owin.window_status,  # type: ignore[arg-type]
+                    brew_fit_status=owin.brew_fit_status,  # type: ignore[arg-type]
+                    brew_fit_delta_days=owin.brew_fit_delta_days,
+                    volume_l=o.quantity_l,
+                    link_path=f"/sude/{o.brew_id}" if o.brew_id else "/crm",
+                    brew_id=o.brew_id,
+                    order_id=o.id,
+                    start_date=min(o_dates),
+                    end_date=max(o_dates),
+                    segments=o_segments,
+                    milestones=o_milestones,
+                )
+            )
 
         timeline.sort(key=lambda item: item.date)
-        reminders.sort(key=lambda item: item.date)
+        reminders.sort(
+            key=lambda item: (
+                _REMINDER_PRIORITY.get(item.window_status or "", 9),
+                item.date,
+            )
+        )
+        tracks.sort(key=lambda t: (t.start_date, t.end_date, t.title.lower()))
 
         return CalendarOverviewRead(
             events=event_reads,
             timeline=timeline,
             active_reminders=reminders,
+            tracks=tracks,
         )
 
     @post("/events", status_code=HTTP_201_CREATED)

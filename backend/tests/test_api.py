@@ -1586,6 +1586,119 @@ async def test_dynamic_public_ingredients_and_bilingual_calendar(
         assert " T @" not in item["subtitle_en"]
 
 
+@pytest.mark.asyncio
+async def test_calendar_brew_windows_gantt_tracks_and_recipe_shelf_life(
+    client: AsyncTestClient,
+) -> None:
+    """Verify brew windows, shelf-life propagation, brew fit checks, and Gantt tracks."""
+    # 1. Create a recipe with explicit freshness window and verify summary + brew inheritance
+    rec = (
+        await client.post(
+            "/api/recipes",
+            json={
+                "name": "Sommer-IPA Fenster",
+                "style": "IPA",
+                "target_volume_l": 20.0,
+                "fermentation_days": 10,
+                "maturation_days": 14,
+                "shelf_life_weeks": 6,
+            },
+        )
+    ).json()
+    assert rec["shelf_life_weeks"] == 6
+    assert rec["calculations"]["fermentation_plan"]["effective_shelf_life_weeks"] == 6
+
+    rec_list = (await client.get("/api/recipes")).json()
+    rec_sum = next(r for r in rec_list if r["id"] == rec["id"])
+    assert rec_sum["recommended_lead_time_weeks"] == 4
+    assert rec_sum["shelf_life_weeks"] == 6
+
+    brew = (
+        await client.post(
+            f"/api/recipes/{rec['id']}/create-brew",
+            json={"name": "IPA Fest-Sud", "brewed_at": "2027-06-10T10:00:00Z"},
+        )
+    ).json()
+    assert brew["shelf_life_weeks"] == 6
+    assert brew["calculations"]["fermentation_plan"]["effective_shelf_life_weeks"] == 6
+
+    # 2. Event with default shelf_life_weeks (8) and linked brew inside the window -> on_track
+    ev_on = (
+        await client.post(
+            "/api/calendar/events",
+            json={
+                "title": "Sommerfest 2027",
+                "event_type": "fest",
+                "event_date": "2027-08-05",
+                "lead_time_weeks": 4,
+                "planned_volume_l": 20.0,
+                "recipe_id": rec["id"],
+                "brew_id": brew["id"],
+            },
+        )
+    ).json()
+    assert ev_on["shelf_life_weeks"] == 8
+    assert ev_on["latest_brew_date"] == "2027-07-08"
+    assert ev_on["earliest_brew_date"] == "2027-05-13"
+    assert ev_on["brew_fit_status"] == "on_track"
+    assert ev_on["brew_fit_delta_days"] == 0
+
+    # Narrow freshness window to 2 weeks -> earliest = 2027-06-24 -> brew on 2027-06-10 is too_early
+    ev_early = (
+        await client.patch(
+            f"/api/calendar/events/{ev_on['id']}",
+            json={"shelf_life_weeks": 2},
+        )
+    ).json()
+    assert ev_early["earliest_brew_date"] == "2027-06-24"
+    assert ev_early["brew_fit_status"] == "too_early"
+    assert ev_early["brew_fit_delta_days"] == 14
+
+    # 3. CRM order with shelf_life_weeks produces order_window_open + Gantt order track
+    await client.patch("/api/system/settings", json={"crm_enabled": True})
+    order = (
+        await client.post(
+            "/api/crm/orders",
+            json={
+                "customer_name_fallback": "Brauclub",
+                "title": "Fass IPA",
+                "recipe_id": rec["id"],
+                "quantity_l": 30.0,
+                "due_date": "2027-09-01",
+                "lead_time_weeks": 5,
+                "shelf_life_weeks": 6,
+            },
+        )
+    ).json()
+    assert order["shelf_life_weeks"] == 6
+    assert order["latest_brew_date"] == "2027-07-28"
+    assert order["earliest_brew_date"] == "2027-06-16"
+
+    # 4. Calendar overview includes bilingual Gantt tracks for events, brews, and orders
+    cal = (await client.get("/api/calendar")).json()
+    assert len(cal["tracks"]) >= 3
+
+    ev_track = next(t for t in cal["tracks"] if t["event_id"] == ev_on["id"])
+    assert [s["kind"] for s in ev_track["segments"]] == ["brew_window", "lead_time"]
+    assert any(m["kind"] == "linked_brew" for m in ev_track["milestones"])
+    assert ev_track["brew_fit_status"] == "too_early"
+
+    brew_track = next(t for t in cal["tracks"] if t["brew_id"] == brew["id"] and t["track_type"] == "brew")
+    assert [s["kind"] for s in brew_track["segments"]] == ["fermentation", "maturation", "freshness"]
+    assert any(m["kind"] == "best_before" for m in brew_track["milestones"])
+
+    order_track = next(t for t in cal["tracks"] if t["order_id"] == order["id"])
+    assert [s["kind"] for s in order_track["segments"]] == ["brew_window", "lead_time"]
+
+    for track in cal["tracks"]:
+        assert track["title_en"]
+        for seg in track["segments"]:
+            assert seg["label_en"]
+        for ms in track["milestones"]:
+            assert ms["label_en"]
+
+
+
 
 
 

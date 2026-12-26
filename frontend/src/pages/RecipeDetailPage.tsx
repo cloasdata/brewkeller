@@ -75,6 +75,7 @@ function serializeRecipePayload(d: RecipeDetail) {
     fermentation_temp_c: d.fermentation_temp_c,
     maturation_days: d.maturation_days,
     maturation_temp_c: d.maturation_temp_c,
+    shelf_life_weeks: d.shelf_life_weeks,
     grain_temp_c: d.grain_temp_c,
     mash_in_target_temp_c: d.mash_in_target_temp_c,
     malts: d.malts.map(({ id: _id, ...rest }) => rest),
@@ -572,13 +573,15 @@ export function RecipeDetailPage() {
             bottle.setDate(bottle.getDate() + fp.effective_fermentation_days);
             const ready = new Date(bottle);
             ready.setDate(ready.getDate() + fp.effective_maturation_days);
+            const bestBefore = new Date(ready);
+            bestBefore.setDate(bestBefore.getDate() + fp.effective_shelf_life_weeks * 7);
             return (
               <div className="rounded-xl border border-sky-200/80 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-3.5 py-2.5 text-xs space-y-1 text-sky-950 dark:text-sky-100">
                 <div className="font-semibold">
                   {tr("Automatische Kalender-Termine:", "Projected Calendar Milestones:")}
                 </div>
                 <div>
-                  • {tr("Geplante Abfüllung:", "Planned Bottling:")}{" "}
+                  • {tr("Geplante Abfüllung:", "Planned Packaging:")}{" "}
                   <strong>{formatDate(bottle.toISOString())}</strong> ({fp.effective_fermentation_days}{" "}
                   {tr("Tage bei", "days at")} {formatNum(fp.effective_fermentation_temp_c, 1)} °C)
                 </div>
@@ -587,6 +590,17 @@ export function RecipeDetailPage() {
                   <strong>{formatDate(ready.toISOString())}</strong> (+{fp.effective_maturation_days}{" "}
                   {tr("Tage bei", "days at")} {formatNum(fp.effective_maturation_temp_c, 1)} °C)
                 </div>
+                {fp.effective_shelf_life_weeks > 0 && (
+                  <div>
+                    • {tr("Frischefenster bis:", "Freshness Window Until:")}{" "}
+                    <strong>{formatDate(bestBefore.toISOString())}</strong> (+{fp.effective_shelf_life_weeks}{" "}
+                    {tr(
+                      fp.effective_shelf_life_weeks === 1 ? "Woche" : "Wochen",
+                      fp.effective_shelf_life_weeks === 1 ? "week" : "weeks"
+                    )}
+                    )
+                  </div>
+                )}
               </div>
             );
           })()}
