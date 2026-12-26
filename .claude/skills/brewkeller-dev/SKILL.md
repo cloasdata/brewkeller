@@ -46,11 +46,14 @@ Follow these concrete workflows whenever extending or modifying BrewKeller.
    - Register protected routes inside `ProtectedAppShell` in `frontend/src/App.tsx`. Public QR routes go outside `ProtectedAppShell`.
    - Add navigation items to the appropriate workflow group (`overview`, `brewing`, `inventory`, `sales`) in `frontend/src/components/Layout.tsx`.
 
-## 4. Pre-Commit Verification Checklist
+## 4. Pre-Commit & Pull Request Checklist
 
-Run all checks and confirm zero errors before committing:
+Follow GitHub Flow (`feat/*`, `fix/*`, `docs/*`, `chore/*` -> PR -> `main`). Do not commit or push directly to `main`.
+
+Run all checks and confirm zero errors before opening a Pull Request:
 
 ```bash
+python scripts/check_version.py
 ruff check backend/src backend/tests
 pytest backend -v
 npm --prefix frontend run build
@@ -60,3 +63,4 @@ When modifying `Dockerfile`, `docker-compose*.yml`, or `main.py` static serving,
 - `GET /` and `HEAD /` return `200` with `text/html` and `content-disposition: inline`.
 - Static assets (e.g. `/brewkeller-logo.jpg`) return `200` with their real MIME type, not `index.html`.
 - No secrets, `.env`, or local `*.sqlite3` files are staged (`git status`).
+- `CHANGELOG.md` (`[Unreleased]`) documents user-visible changes.

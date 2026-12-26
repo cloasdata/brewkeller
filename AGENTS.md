@@ -63,16 +63,19 @@ frontend/src/
 
 ## 4. Development & Verification Commands
 
-Run all three checks before committing:
+Run all four checks before opening a Pull Request:
 
 ```bash
-# 1. Backend linting (must pass with 0 errors)
+# 1. Version parity check
+python scripts/check_version.py
+
+# 2. Backend linting (must pass with 0 errors)
 ruff check backend/src backend/tests
 
-# 2. Backend unit & API tests (SQLite in-memory)
+# 3. Backend unit & API tests (SQLite in-memory)
 pytest backend -v
 
-# 3. Frontend strict TypeScript check & production build
+# 4. Frontend strict TypeScript check & production build
 npm --prefix frontend run build
 ```
 
@@ -82,11 +85,24 @@ Local dev launcher:
 
 GitHub Actions CI (`.github/workflows/ci.yml`) runs `backend`, `frontend`, and a full `docker` build + live smoke test against both **SQLite** and **PostgreSQL 16**.
 
-## 5. Git & Contribution Hygiene
+## 5. Git, Branching & Release Rules (GitHub Flow)
 
-- Never commit `.env`, `*.sqlite3`, `.venv/`, `node_modules/`, or `frontend/dist/`.
-- Keep commits focused with clear English commit messages.
-- Update `docs/DEPLOYMENT.md` or `README.md` whenever adding new environment variables (`BREWKELLER_*`) or deployment requirements.
+1. **Protected `main` Branch (No Direct Pushes):**
+   - Never commit or push directly to `main`.
+   - Create a short-lived branch from `main` using a clear prefix (`feat/<slug>`, `fix/<slug>`, `docs/<slug>`, `refactor/<slug>`, or `chore/<slug>`).
+   - Open a Pull Request into `main` and merge only after all CI checks (`backend`, `frontend`, `docker`) pass.
+2. **Commits & Repository Hygiene:**
+   - Never commit `.env`, `*.sqlite3`, `.venv/`, `node_modules/`, or `frontend/dist/`.
+   - Use specific Conventional Commits in English (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`). Do not use generic messages like `Update BrewKeller`.
+   - Update `CHANGELOG.md` (`[Unreleased]`) for user-visible changes, and update `docs/DEPLOYMENT.md` or `README.md` whenever adding environment variables (`BREWKELLER_*`) or deployment requirements.
+3. **GitHub Releases as Primary Distribution Source:**
+   - Users install and update from GitHub Release tags (`vX.Y.Z`) by default (`BREWKELLER_UPDATE_CHANNEL=release`). Tracking `main` (`BREWKELLER_UPDATE_CHANNEL=main`) is opt-in.
+   - To publish a release:
+     1. Bump the version consistently in `backend/src/brewkeller/config.py`, `backend/pyproject.toml`, and `frontend/package.json`.
+     2. Move entries from `[Unreleased]` to `[X.Y.Z]` in `CHANGELOG.md` and run `python scripts/check_version.py`.
+     3. Merge the release-prep PR into `main` with green CI.
+     4. Create and push an annotated SemVer tag on `main`: `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`.
+   - The release workflow verifies that the tag is on `main`, matches all version files, passes tests, builds the Windows Portable ZIP, and publishes the GitHub Release.
 
 ## 6. Copy & Technical Writing Rules (ASD-STE100 & Anti-Slop)
 

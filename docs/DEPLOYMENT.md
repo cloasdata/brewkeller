@@ -12,10 +12,12 @@ This guide covers four workflows:
 
 | Goal | Linux / macOS (`deploy.sh`) | Windows PowerShell (`deploy.ps1`) |
 | :--- | :--- | :--- |
-| Push to GitHub | `git push origin main` | `.\deploy.ps1 -Mode push -RepoUrl "https://github.com/cloasdata/brewkeller.git"` |
+| Push feature branch to GitHub | `git push -u origin <branch>` | `.\deploy.ps1 -Mode push -CommitMessage "feat: ..."` |
 | Deploy to Linux VPS (HTTPS) | `./deploy.sh vps` | *(run on VPS via SSH)* |
 | Deploy locally (Docker + LAN QR) | `./deploy.sh local` | `.\deploy.ps1 -Mode local` |
-| Pull & rebuild update | `./deploy.sh update` | `.\deploy.ps1 -Mode update` |
+| Update to latest GitHub Release | `./deploy.sh update` | `.\deploy.ps1 -Mode update` |
+| Update from `main` (opt-in) | `./deploy.sh update main` | `.\deploy.ps1 -Mode update -Ref main` |
+| Pin or roll back to a tag | `./deploy.sh update v0.3.0` | `.\deploy.ps1 -Mode update -Ref v0.3.0` |
 | Backup database | `./deploy.sh backup` | `.\deploy.ps1 -Mode backup` |
 | Show status / logs | `./deploy.sh status` / `./deploy.sh logs` | `.\deploy.ps1 -Mode status` |
 
@@ -64,14 +66,39 @@ git push -u origin main
 
 After pushing, `.github/workflows/ci.yml` runs `ruff`, `pytest`, `tsc -b`, `vite build`, and Docker smoke tests on SQLite and PostgreSQL 16.
 
-### 1.4 Pushing future changes
+### 1.4 Branching, Pull Requests, and Releases (GitHub Flow)
+
+Protect `main` on GitHub under **Settings > Rules > Rulesets** (or **Branches > Branch protection rules**):
+- Require a pull request before merging into `main`.
+- Require status checks to pass (`backend`, `frontend`, and `docker`).
+- Block force pushes and branch deletion.
+
+Work on short-lived branches and open a Pull Request for every change:
 
 ```bash
+git checkout -b feat/your-change
 git status
 git add .
-git commit -m "Describe your change"
-git push
+git commit -m "feat: describe your change"
+git push -u origin feat/your-change
 ```
+
+To publish a new GitHub Release after merging to `main`:
+
+```bash
+# 1. Update version in backend/src/brewkeller/config.py, backend/pyproject.toml,
+#    frontend/package.json, and CHANGELOG.md via Pull Request to main.
+# 2. Verify version parity locally:
+python scripts/check_version.py
+
+# 3. Pull the merged main branch and push an annotated SemVer tag:
+git checkout main
+git pull --ff-only origin main
+git tag -a v0.4.0 -m "Release v0.4.0"
+git push origin v0.4.0
+```
+
+Pushing `v*` triggers `.github/workflows/release-windows.yml`, which verifies that the tag is on `main`, checks version parity, runs backend tests, builds the Windows Portable ZIP, and publishes the GitHub Release.
 
 ---
 
@@ -195,14 +222,24 @@ Within about 30 seconds, Caddy gets a TLS certificate from Let's Encrypt. Open `
 > }
 > ```
 
-### 2.5 Updating BrewKeller on the VPS (from GitHub)
+### 2.5 Updating BrewKeller on the VPS (GitHub Releases & Optional `main`)
 
-After pushing new commits to GitHub, update your VPS with one command:
+By default, `./deploy.sh update` uses the latest stable **GitHub Release tag** (`vX.Y.Z`):
 
 ```bash
 cd /opt/brewkeller
 ./deploy.sh update
 ```
+
+What `./deploy.sh update` does:
+1. Creates an automatic database backup in `./backups/` before changing containers (skip with `BREWKELLER_SKIP_BACKUP=1`).
+2. Fetches tags and branches from GitHub and checks out the latest stable release tag (skips automatic downgrades if your checkout is already newer than the latest release).
+3. Rebuilds and restarts the active Docker Compose stack.
+4. Waits for `/api/health` inside the container and prints a rollback command if the check fails.
+
+Optional update targets:
+- **Pin or roll back to a specific release tag:** `./deploy.sh update v0.3.0`
+- **Pull directly from `main` (development preview):** `./deploy.sh update main` (or set `BREWKELLER_UPDATE_CHANNEL=main` in `.env` to make `main` the default).
 
 PostgreSQL (`brewkeller_pg`) and uploaded data (`brewkeller_data`) are stored in named Docker volumes and persist across rebuilds.
 
@@ -249,9 +286,9 @@ Docker, Python, and Node.js are not required:
   # Build & smoke-test locally on Windows:
   .\packaging\windows\build_portable.ps1
 
-  # Or trigger automatic GitHub Release build via Git tag:
-  git tag v0.3.0
-  git push origin v0.3.0
+  # Or trigger automatic GitHub Release build via an annotated Git tag on main:
+  git tag -a v0.4.0 -m "Release v0.4.0"
+  git push origin v0.4.0
   ```
 
 ### Option B: Local Docker (Single Container + SQLite, Recommended for Home Servers)

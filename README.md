@@ -170,7 +170,7 @@ chmod +x deploy.sh
 ./deploy.sh vps
 ```
 
-The script installs Docker if missing, generates random secrets in `.env`, optionally configures UFW (`80`/`443`), and starts BrewKeller, PostgreSQL 16, and Caddy (automatic Let's Encrypt HTTPS). Run `./deploy.sh update` for updates and `./deploy.sh backup` for database backups.
+The script installs Docker if missing, generates random secrets in `.env`, optionally configures UFW (`80`/`443`), checks out the latest stable GitHub Release, and starts BrewKeller, PostgreSQL 16, and Caddy (automatic Let's Encrypt HTTPS). Run `./deploy.sh update` for release updates (with automatic pre-update database backups), `./deploy.sh update main` for optional direct `main` pulls, and `./deploy.sh backup` for manual database backups.
 
 ### Option 4: Local Development (Windows / Linux / macOS)
 
@@ -219,6 +219,7 @@ Configure backend settings via environment variables or a `.env` file. Legacy `B
 | `BREWKELLER_ALLOWED_HOSTS` | *(auto)* | Optional JSON array of allowed `Host` headers. When auth is disabled, localhost and LAN IPs are enforced against DNS rebinding |
 | `BREWKELLER_EXPOSE_OPENAPI` | *(auto)* | Expose `/schema` without sign-in (`false` when auth is enabled, `true` in unauthenticated mode) |
 | `BREWKELLER_BACKUP_BASE_DIR` | `/data/backups` *(Docker)* | Optional base directory restricting local backup target paths |
+| `BREWKELLER_UPDATE_CHANNEL` | `release` | Default update source for `deploy.sh` and `deploy.ps1` (`release` for latest stable `vX.Y.Z` GitHub Release tag, or `main` for direct pulls from `main`) |
 | `BREWKELLER_SEED_DEMO_DATA` | `false` | Load sample recipes and brews automatically on an empty database |
 | `BREWKELLER_STATIC_DIR` | *(unset)* | Path to built `frontend/dist` for single-container serving |
 | `BREWKELLER_CORS_ORIGINS` | `["http://localhost:5173", ...]` | JSON array of allowed CORS origins |

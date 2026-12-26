@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "brewkeller-backend"
-version = "0.2.0"
-description = "BrewKeller – Modern server/client reimplementation of Kleiner Brauhelfer (Litestar + SQLAlchemy)"
+version = "0.3.0"
+description = "BrewKeller backend API built with Litestar and SQLAlchemy 2.0 Async"
 requires-python = ">=3.11"
 dependencies = [
     "litestar[standard]>=2.12.0",
