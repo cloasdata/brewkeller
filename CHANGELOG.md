@@ -6,6 +6,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 ### Added
 - Release-first update channel (`BREWKELLER_UPDATE_CHANNEL=release`) in `deploy.sh` and `deploy.ps1` with optional `main` tracking, explicit tag pinning/rollback, automatic pre-update database backups, and post-update health checks.
 - Version consistency check (`scripts/check_version.py`), pull request template, and release workflow checks for GitHub Flow on `main`.
