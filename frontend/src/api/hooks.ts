@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "./client";
+import { ApiError, apiRequest, getAuthToken } from "./client";
 import type {
   AppSettings,
+  BackupConfig,
+  BackupConfigUpdatePayload,
+  BackupRestoreResponse,
+  BackupRun,
+  BackupTargetKind,
+  BackupTestPayload,
+  BackupTestResponse,
   BrewDetail,
   BreweryProfile,
   BrewSummary,
@@ -12,6 +19,7 @@ import type {
   Equipment,
   HealthResponse,
   Hop,
+  LocalBackupFile,
   Malt,
   MiscIngredient,
   OpenBreweryDbSubmission,
@@ -827,3 +835,147 @@ export const useTastingMutations = () => {
     }),
   };
 };
+
+// --- In-App Backup & Restore ---
+export const useBackupConfig = (enabled = true) =>
+  useQuery({
+    queryKey: ["backup-config"],
+    queryFn: () => apiRequest<BackupConfig>("/api/system/backup/config"),
+    enabled,
+  });
+
+export const useUpdateBackupConfig = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: BackupConfigUpdatePayload) =>
+      apiRequest<BackupConfig>("/api/system/backup/config", {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (updated) => {
+      qc.setQueryData(["backup-config"], updated);
+      qc.invalidateQueries({ queryKey: ["backup-local-files"] });
+    },
+  });
+};
+
+export const useBackupHistory = (enabled = true) =>
+  useQuery({
+    queryKey: ["backup-history"],
+    queryFn: () => apiRequest<BackupRun[]>("/api/system/backup/history?limit=20"),
+    enabled,
+  });
+
+export const useLocalBackupFiles = (enabled = true) =>
+  useQuery({
+    queryKey: ["backup-local-files"],
+    queryFn: () => apiRequest<LocalBackupFile[]>("/api/system/backup/local-files"),
+    enabled,
+  });
+
+export const useTestBackupTarget = () =>
+  useMutation({
+    mutationFn: ({
+      target,
+      payload,
+    }: {
+      target: BackupTargetKind;
+      payload?: BackupTestPayload;
+    }) =>
+      apiRequest<BackupTestResponse>(`/api/system/backup/test/${target}`, {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      }),
+  });
+
+export const useRunBackupNow = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (targets?: BackupTargetKind[]) =>
+      apiRequest<BackupRun>("/api/system/backup/run", {
+        method: "POST",
+        body: JSON.stringify(targets ? { targets } : {}),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["backup-history"] });
+      qc.invalidateQueries({ queryKey: ["backup-local-files"] });
+      qc.invalidateQueries({ queryKey: ["backup-config"] });
+    },
+  });
+};
+
+export const useRestoreLocalBackup = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (filename: string) =>
+      apiRequest<BackupRestoreResponse>(
+        `/api/system/backup/local-files/${encodeURIComponent(filename)}/restore`,
+        { method: "POST" }
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries();
+    },
+  });
+};
+
+export const useRestoreUploadedBackup = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const token = getAuthToken();
+      const headers: Record<string, string> = {
+        "Content-Type": "application/octet-stream",
+        "X-Backup-Filename": file.name,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+      const resp = await fetch("/api/system/backup/restore", {
+        method: "POST",
+        headers,
+        body: file,
+      });
+      if (!resp.ok) {
+        let detail = `Fehler ${resp.status}`;
+        try {
+          const errBody = await resp.json();
+          detail = errBody.detail || errBody.message || detail;
+        } catch {
+          // ignore
+        }
+        throw new ApiError(resp.status, detail);
+      }
+      return (await resp.json()) as BackupRestoreResponse;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries();
+    },
+  });
+};
+
+export async function downloadBackupBlob(url: string, fallbackName: string): Promise<void> {
+  const token = getAuthToken();
+  const resp = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!resp.ok) {
+    let detail = `Fehler ${resp.status}`;
+    try {
+      const errBody = await resp.json();
+      detail = errBody.detail || errBody.message || detail;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(resp.status, detail);
+  }
+  const cd = resp.headers.get("content-disposition") || "";
+  const match = cd.match(/filename="([^"]+)"/i);
+  const filename = match?.[1] || fallbackName;
+  const blob = await resp.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objUrl);
+}

@@ -39,6 +39,7 @@ from brewkeller.db.seed import seed_demo_data_if_empty
 from brewkeller.db.session import DatabaseManager, db_manager
 from brewkeller.models import User
 from brewkeller.security import decode_access_token
+from brewkeller.services.backup_scheduler import BackupScheduler
 from brewkeller.services.og_preview import build_og_metadata, inject_og_tags
 
 PUBLIC_PREFIXES = (
@@ -178,12 +179,18 @@ def create_app(
     seed_demo_data: bool | None = None,
     auth_enabled: bool | None = None,
     static_dir: str | None = None,
+    enable_backup_scheduler: bool | None = None,
 ) -> Litestar:
     """Factory for the Litestar application (production, single-container Docker & tests)."""
     manager = DatabaseManager(database_url=database_url) if database_url else db_manager
     should_seed = settings.seed_demo_data if seed_demo_data is None else seed_demo_data
     enforce_auth = settings.auth_enabled if auth_enabled is None else auth_enabled
     resolved_static = settings.static_dir if static_dir is None else static_dir
+    run_scheduler = (
+        (":memory:" not in manager.database_url)
+        if enable_backup_scheduler is None
+        else enable_backup_scheduler
+    )
 
     async def auth_before_request(request: Request[Any, Any, Any]) -> None:
         if not enforce_auth:
@@ -233,9 +240,16 @@ def create_app(
             async with manager.session_factory() as session:
                 await seed_demo_data_if_empty(session)
                 await session.commit()
+        scheduler: BackupScheduler | None = None
+        if run_scheduler:
+            scheduler = BackupScheduler(manager)
+            scheduler.start()
+        app.state.backup_scheduler = scheduler
         try:
             yield
         finally:
+            if scheduler is not None:
+                await scheduler.stop()
             await manager.dispose()
 
     cors_config = CORSConfig(

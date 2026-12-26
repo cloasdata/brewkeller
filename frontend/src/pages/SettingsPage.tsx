@@ -51,6 +51,7 @@ import { usePwa } from "../context/PwaContext";
 import { COLOR_PALETTES, useTheme, type ThemeMode } from "../context/ThemeContext";
 import { fileToResizedDataUrl } from "../utils/image";
 import { Button, Card, CardHeader, Field, Input, Select } from "../components/ui/primitives";
+import { BackupSettingsPanel } from "../components/BackupSettingsPanel";
 import { SetupWizardModal } from "../components/SetupWizardModal";
 
 type SettingsTab = "appearance" | "brewery" | "modules" | "security" | "system";
@@ -1605,7 +1606,10 @@ export function SettingsPage() {
 
       {/* TAB 5: Database & System */}
       {activeTab === "system" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-6">
+          <BackupSettingsPanel />
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card>
             <CardHeader
               title={tr("Datenbank & API-Status", "Database & API Status")}
@@ -1700,6 +1704,7 @@ export function SettingsPage() {
               </div>
             </div>
           </Card>
+          </div>
         </div>
       )}
 

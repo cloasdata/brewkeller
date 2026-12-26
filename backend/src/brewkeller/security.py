@@ -86,3 +86,58 @@ def decode_access_token(token: str, secret_key: str | None = None) -> dict[str, 
         return payload
     except (ValueError, TypeError, json.JSONDecodeError):
         return None
+
+
+def _derive_subkey(secret: str, purpose: bytes) -> bytes:
+    return hmac.new(secret.encode("utf-8"), purpose, hashlib.sha256).digest()
+
+
+def _keystream(enc_key: bytes, nonce: bytes, length: int) -> bytes:
+    chunks: list[bytes] = []
+    counter = 0
+    produced = 0
+    while produced < length:
+        block = hashlib.sha256(enc_key + nonce + counter.to_bytes(4, "big")).digest()
+        chunks.append(block)
+        produced += len(block)
+        counter += 1
+    return b"".join(chunks)[:length]
+
+
+def encrypt_secret(plaintext: str, secret_key: str | None = None) -> str:
+    """Encrypt a secret string for at-rest DB storage (Encrypt-then-MAC, stdlib only)."""
+    if not plaintext:
+        return ""
+    key_material = secret_key or settings.secret_key
+    enc_key = _derive_subkey(key_material, b"brewkeller-secret-enc-v1")
+    mac_key = _derive_subkey(key_material, b"brewkeller-secret-mac-v1")
+    nonce = secrets.token_bytes(16)
+    plain_bytes = plaintext.encode("utf-8")
+    stream = _keystream(enc_key, nonce, len(plain_bytes))
+    ciphertext = bytes(a ^ b for a, b in zip(plain_bytes, stream, strict=True))
+    mac = hmac.new(mac_key, b"enc1" + nonce + ciphertext, hashlib.sha256).digest()
+    return f"enc1${_b64url_encode(nonce)}${_b64url_encode(ciphertext)}${_b64url_encode(mac)}"
+
+
+def decrypt_secret(stored: str, secret_key: str | None = None) -> str:
+    """Decrypt a secret previously created by `encrypt_secret`. Returns '' on empty/invalid input."""
+    if not stored:
+        return ""
+    try:
+        scheme, nonce_b64, ct_b64, mac_b64 = stored.split("$", 3)
+        if scheme != "enc1":
+            return ""
+        nonce = _b64url_decode(nonce_b64)
+        ciphertext = _b64url_decode(ct_b64)
+        mac = _b64url_decode(mac_b64)
+        key_material = secret_key or settings.secret_key
+        enc_key = _derive_subkey(key_material, b"brewkeller-secret-enc-v1")
+        mac_key = _derive_subkey(key_material, b"brewkeller-secret-mac-v1")
+        expected_mac = hmac.new(mac_key, b"enc1" + nonce + ciphertext, hashlib.sha256).digest()
+        if not hmac.compare_digest(mac, expected_mac):
+            return ""
+        stream = _keystream(enc_key, nonce, len(ciphertext))
+        plain_bytes = bytes(a ^ b for a, b in zip(ciphertext, stream, strict=True))
+        return plain_bytes.decode("utf-8")
+    except (ValueError, TypeError, UnicodeDecodeError):
+        return ""

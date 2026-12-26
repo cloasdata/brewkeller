@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from brewkeller.db.session import DatabaseManager
-from brewkeller.models import AppSettings, Brew, Equipment, Recipe, User, Yeast
+from brewkeller.models import AppSettings, BackupConfig, Brew, Equipment, Recipe, User, Yeast
 from brewkeller.services.calculation_service import compute_calculations
 
 
@@ -290,6 +290,12 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             assert user.username == "master"
             assert user.role == "braumeister"
             assert user.is_admin is True
+
+            # Verify new backup_config table exists and is usable on upgraded legacy DB
+            backup_cfg = BackupConfig(local_enabled=True, local_path="./backups")
+            session.add(backup_cfg)
+            await session.flush()
+            assert backup_cfg.id is not None
     finally:
         await dm.dispose()
 

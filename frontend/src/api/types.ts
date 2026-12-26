@@ -1073,3 +1073,120 @@ export interface DashboardStats {
     volume_l: number;
   }>;
 }
+
+// --- In-App Backup & Restore ---
+export type BackupScheduleMode = "disabled" | "daily" | "weekly";
+export type BackupTargetKind = "local" | "webdav" | "s3";
+
+export interface BackupConfig {
+  id: number;
+  schedule_mode: BackupScheduleMode;
+  schedule_hour: number;
+  schedule_minute: number;
+  schedule_weekday: number;
+  retention_count: number;
+  last_scheduled_run_at: string | null;
+  next_scheduled_run_at: string | null;
+
+  local_enabled: boolean;
+  local_path: string;
+
+  webdav_enabled: boolean;
+  webdav_url: string;
+  webdav_username: string;
+  webdav_password_set: boolean;
+  webdav_remote_path: string;
+
+  s3_enabled: boolean;
+  s3_endpoint_url: string;
+  s3_bucket: string;
+  s3_region: string;
+  s3_prefix: string;
+  s3_access_key_id: string;
+  s3_secret_access_key_set: boolean;
+  s3_path_style: boolean;
+}
+
+export interface BackupConfigUpdatePayload {
+  schedule_mode?: BackupScheduleMode;
+  schedule_hour?: number;
+  schedule_minute?: number;
+  schedule_weekday?: number;
+  retention_count?: number;
+
+  local_enabled?: boolean;
+  local_path?: string;
+
+  webdav_enabled?: boolean;
+  webdav_url?: string;
+  webdav_username?: string;
+  webdav_password?: string;
+  clear_webdav_password?: boolean;
+  webdav_remote_path?: string;
+
+  s3_enabled?: boolean;
+  s3_endpoint_url?: string;
+  s3_bucket?: string;
+  s3_region?: string;
+  s3_prefix?: string;
+  s3_access_key_id?: string;
+  s3_secret_access_key?: string;
+  clear_s3_secret_access_key?: boolean;
+  s3_path_style?: boolean;
+}
+
+export interface BackupTargetResult {
+  target: BackupTargetKind;
+  status: "success" | "failed" | "skipped";
+  message: string;
+  location: string;
+  pruned: number;
+}
+
+export interface BackupRun {
+  id: number;
+  started_at: string;
+  finished_at: string | null;
+  trigger: string;
+  status: string;
+  filename: string;
+  size_bytes: number;
+  targets: BackupTargetResult[];
+  error_message: string;
+}
+
+export interface BackupTestPayload {
+  local_path?: string;
+  webdav_url?: string;
+  webdav_username?: string;
+  webdav_password?: string;
+  webdav_remote_path?: string;
+  s3_endpoint_url?: string;
+  s3_bucket?: string;
+  s3_region?: string;
+  s3_prefix?: string;
+  s3_access_key_id?: string;
+  s3_secret_access_key?: string;
+  s3_path_style?: boolean;
+}
+
+export interface BackupTestResponse {
+  target: BackupTargetKind;
+  ok: boolean;
+  message: string;
+}
+
+export interface LocalBackupFile {
+  filename: string;
+  size_bytes: number;
+  modified_at: string;
+}
+
+export interface BackupRestoreResponse {
+  ok: boolean;
+  tables_restored: number;
+  rows_restored: number;
+  source_dialect: string;
+  created_at: string;
+  message: string;
+}

@@ -258,6 +258,36 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
     _add_missing_columns(sync_conn, inspector, tables, "recipe_mash_steps", mash_step_additions)
     _add_missing_columns(sync_conn, inspector, tables, "brew_mash_steps", mash_step_additions)
 
+    _add_missing_columns(
+        sync_conn,
+        inspector,
+        tables,
+        "backup_config",
+        [
+            ("schedule_mode", "VARCHAR(20) NOT NULL DEFAULT 'disabled'"),
+            ("schedule_hour", "INTEGER NOT NULL DEFAULT 3"),
+            ("schedule_minute", "INTEGER NOT NULL DEFAULT 0"),
+            ("schedule_weekday", "INTEGER NOT NULL DEFAULT 6"),
+            ("retention_count", "INTEGER NOT NULL DEFAULT 14"),
+            ("last_scheduled_run_at", "DATETIME"),
+            ("local_enabled", "BOOLEAN NOT NULL DEFAULT TRUE"),
+            ("local_path", "VARCHAR(500) NOT NULL DEFAULT './backups'"),
+            ("webdav_enabled", "BOOLEAN NOT NULL DEFAULT FALSE"),
+            ("webdav_url", "VARCHAR(500) NOT NULL DEFAULT ''"),
+            ("webdav_username", "VARCHAR(200) NOT NULL DEFAULT ''"),
+            ("webdav_password_enc", "TEXT NOT NULL DEFAULT ''"),
+            ("webdav_remote_path", "VARCHAR(300) NOT NULL DEFAULT ''"),
+            ("s3_enabled", "BOOLEAN NOT NULL DEFAULT FALSE"),
+            ("s3_endpoint_url", "VARCHAR(500) NOT NULL DEFAULT ''"),
+            ("s3_bucket", "VARCHAR(200) NOT NULL DEFAULT ''"),
+            ("s3_region", "VARCHAR(80) NOT NULL DEFAULT 'auto'"),
+            ("s3_prefix", "VARCHAR(300) NOT NULL DEFAULT 'brewkeller-backups/'"),
+            ("s3_access_key_id", "VARCHAR(200) NOT NULL DEFAULT ''"),
+            ("s3_secret_access_key_enc", "TEXT NOT NULL DEFAULT ''"),
+            ("s3_path_style", "BOOLEAN NOT NULL DEFAULT TRUE"),
+        ],
+    )
+
     if "brews" in tables:
         # Backfill empty QR keys & Lot codes for pre-existing brews
         rows = sync_conn.execute(

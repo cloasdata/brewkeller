@@ -1,3 +1,4 @@
+from brewkeller.models.backup import BackupConfig, BackupRun
 from brewkeller.models.brew import (
     Brew,
     BrewHop,
@@ -28,6 +29,8 @@ from brewkeller.models.user import User
 
 __all__ = [
     "AppSettings",
+    "BackupConfig",
+    "BackupRun",
     "Brew",
     "BrewCalendarEvent",
     "BrewHop",
