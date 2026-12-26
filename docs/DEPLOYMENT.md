@@ -70,7 +70,7 @@ After pushing, `.github/workflows/ci.yml` runs `ruff`, `pytest`, `tsc -b`, `vite
 
 Protect `main` on GitHub under **Settings > Rules > Rulesets** (or **Branches > Branch protection rules**):
 - Require a pull request before merging into `main`.
-- Require status checks to pass (`backend`, `frontend`, and `docker`).
+- Require status checks to pass (`backend`, `frontend`, and `Docker Build & Smoke Test (SQLite + PostgreSQL 16)`).
 - Block force pushes and branch deletion.
 
 Work on short-lived branches and open a Pull Request for every change:
