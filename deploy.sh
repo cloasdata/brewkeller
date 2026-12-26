@@ -3,12 +3,12 @@
 # BrewKeller: One-Command Deployment, Update & Backup Script (Linux / macOS)
 #
 # Usage:
-#   ./deploy.sh vps       # Production Linux VPS (Docker + PostgreSQL 16 + Caddy HTTPS)
-#   ./deploy.sh local     # Local / LAN Home Server (Single Container + SQLite)
-#   ./deploy.sh update    # Pull latest from GitHub & rebuild active Docker stack
-#   ./deploy.sh backup    # Backup PostgreSQL or SQLite database to ./backups/
-#   ./deploy.sh logs      # Tail logs of the active Docker stack
-#   ./deploy.sh status    # Show container status & health check
+#   ./deploy.sh vps                # Production Linux VPS (Docker + PostgreSQL 16 + Caddy HTTPS)
+#   ./deploy.sh local              # Local / LAN Home Server (Single Container + SQLite)
+#   ./deploy.sh update [target]    # Update to latest release tag (default), 'main', or 'vX.Y.Z'
+#   ./deploy.sh backup             # Backup PostgreSQL or SQLite database to ./backups/
+#   ./deploy.sh logs               # Tail logs of the active Docker stack
+#   ./deploy.sh status             # Show container status & current version
 # =============================================================================
 set -euo pipefail
 
@@ -16,6 +16,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
 MODE="${1:-help}"
+TARGET_ARG="${2:-}"
 ENV_FILE="$ROOT_DIR/.env"
 BACKUP_DIR="$ROOT_DIR/backups"
 DOCKER_CMD=(docker)
@@ -133,8 +134,62 @@ run_git() {
   git "$@"
 }
 
-pull_latest_repo() {
+current_git_ref_label() {
+  if ! command -v git >/dev/null 2>&1 || [ ! -d "$ROOT_DIR/.git" ]; then
+    echo "unknown"
+    return 0
+  fi
+  local exact_tag branch short_sha
+  exact_tag="$(run_git describe --tags --exact-match HEAD 2>/dev/null || true)"
+  if [ -n "$exact_tag" ]; then
+    echo "$exact_tag"
+    return 0
+  fi
+  branch="$(run_git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "detached")"
+  short_sha="$(run_git rev-parse --short HEAD 2>/dev/null || echo "unknown")"
+  echo "${branch} (${short_sha})"
+}
+
+resolve_update_target() {
+  if [ -n "$TARGET_ARG" ]; then
+    printf '%s\n' "$TARGET_ARG"
+    return 0
+  fi
+  local channel="${BREWKELLER_UPDATE_CHANNEL:-}"
+  if [ -z "$channel" ]; then
+    channel="$(get_env_var "BREWKELLER_UPDATE_CHANNEL" | tr -d '[:space:]')"
+  fi
+  printf '%s\n' "${channel:-release}"
+}
+
+get_latest_release_tag() {
+  run_git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname 2>/dev/null \
+    | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+    | head -n 1 || true
+}
+
+checkout_main_branch() {
   local strict="${1:-false}"
+  if run_git show-ref --verify --quiet refs/heads/main; then
+    run_git checkout --quiet main
+    if ! run_git merge --ff-only origin/main; then
+      if [ "$strict" = "true" ]; then
+        error "Fast-forward merge from origin/main failed. Resolve local Git changes and try again."
+      else
+        warn "Could not fast-forward main from origin/main (continuing with local files)."
+        return 1
+      fi
+    fi
+  else
+    run_git checkout --quiet -B main origin/main
+  fi
+  return 0
+}
+
+sync_repo_target() {
+  local strict="${1:-false}"
+  local target="${2:-$(resolve_update_target)}"
+
   if [ "${BREWKELLER_SKIP_PULL:-${BREWFORGE_SKIP_PULL:-0}}" = "1" ]; then
     return 0
   fi
@@ -144,28 +199,94 @@ pull_latest_repo() {
     return 0
   fi
 
-  if ! run_git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
-    [ "$strict" = "true" ] && error "No upstream Git branch configured."
+  if ! run_git remote get-url origin >/dev/null 2>&1; then
+    [ "$strict" = "true" ] && error "Git remote 'origin' is not configured."
     return 0
   fi
 
-  local before_hash after_hash
-  before_hash="$(run_git hash-object "$ROOT_DIR/deploy.sh" 2>/dev/null || true)"
-  info "Pulling latest changes from Git..."
-  if ! run_git pull --ff-only; then
+  if [ -n "$(run_git status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
     if [ "$strict" = "true" ]; then
-      error "git pull --ff-only failed. Resolve local Git changes and try again."
+      error "Working tree has uncommitted changes to tracked files. Commit or stash them before updating."
     else
-      warn "Could not fast-forward from Git (continuing with local files)."
+      warn "Working tree has local modifications (skipping Git sync and continuing with local files)."
       return 0
     fi
   fi
 
+  local before_hash after_hash prev_ref
+  before_hash="$(run_git hash-object "$ROOT_DIR/deploy.sh" 2>/dev/null || true)"
+  prev_ref="$(current_git_ref_label)"
+
+  info "Fetching releases and branches from origin..."
+  if ! run_git fetch --tags --prune origin; then
+    if [ "$strict" = "true" ]; then
+      error "git fetch from origin failed. Check your network connection or Git credentials."
+    else
+      warn "Could not fetch from origin (continuing with local files)."
+      return 0
+    fi
+  fi
+
+  case "$target" in
+    release)
+      local latest_tag
+      latest_tag="$(get_latest_release_tag)"
+      if [ -z "$latest_tag" ]; then
+        warn "No stable release tag (vX.Y.Z) found on origin. Falling back to origin/main."
+        checkout_main_branch "$strict" || return 0
+        ok "Checked out main ($(run_git rev-parse --short HEAD))."
+      else
+        local head_sha tag_sha
+        head_sha="$(run_git rev-parse HEAD)"
+        tag_sha="$(run_git rev-parse "${latest_tag}^{commit}")"
+        if [ "$head_sha" = "$tag_sha" ]; then
+          ok "Already on latest stable release ${latest_tag}."
+        elif run_git merge-base --is-ancestor "$tag_sha" "$head_sha" 2>/dev/null; then
+          warn "Current checkout (${prev_ref}) is newer than the latest stable release (${latest_tag})."
+          warn "Skipping automatic downgrade. Run './deploy.sh update main' to track main, or './deploy.sh update ${latest_tag}' to switch explicitly."
+        else
+          run_git checkout --quiet "$latest_tag"
+          ok "Checked out stable release ${latest_tag} (was ${prev_ref})."
+        fi
+      fi
+      ;;
+    main)
+      checkout_main_branch "$strict" || return 0
+      ok "Updated to latest main ($(run_git rev-parse --short HEAD), was ${prev_ref})."
+      ;;
+    *)
+      if ! run_git rev-parse -q --verify "refs/tags/${target}" >/dev/null 2>&1; then
+        error "Release tag '${target}' was not found. Run 'git tag -l \"v*\" --sort=-v:refname' to list available releases."
+      fi
+      run_git checkout --quiet "$target"
+      ok "Checked out release tag ${target} (was ${prev_ref})."
+      ;;
+  esac
+
   after_hash="$(run_git hash-object "$ROOT_DIR/deploy.sh" 2>/dev/null || true)"
   if [ -n "$before_hash" ] && [ "$before_hash" != "$after_hash" ]; then
     info "Updated deploy.sh. Restarting with the new version..."
-    BREWKELLER_SKIP_PULL=1 exec bash "$ROOT_DIR/deploy.sh" "$MODE"
+    if [ -n "$TARGET_ARG" ]; then
+      BREWKELLER_SKIP_PULL=1 BREWKELLER_SKIP_BACKUP=1 exec bash "$ROOT_DIR/deploy.sh" "$MODE" "$TARGET_ARG"
+    else
+      BREWKELLER_SKIP_PULL=1 BREWKELLER_SKIP_BACKUP=1 exec bash "$ROOT_DIR/deploy.sh" "$MODE"
+    fi
   fi
+}
+
+wait_for_health() {
+  info "Waiting for BrewKeller health check (/api/health)..."
+  local i
+  for i in $(seq 1 30); do
+    if run_compose exec -T brewkeller python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)" >/dev/null 2>&1; then
+      ok "Health check passed. Running $(current_git_ref_label)."
+      return 0
+    fi
+    sleep 1
+  done
+  warn "Health check did not pass within 30 seconds. Recent brewkeller logs:"
+  run_compose logs --tail=30 brewkeller || true
+  return 1
 }
 
 ensure_docker() {
@@ -341,7 +462,7 @@ ensure_proxy_network() {
 }
 
 cmd_vps() {
-  pull_latest_repo false
+  sync_repo_target false
   ensure_docker
   migrate_legacy_brewforge_env
   info "Starting BrewKeller Production VPS Setup (PostgreSQL 16 + HTTPS)"
@@ -372,6 +493,7 @@ cmd_vps() {
 BREWKELLER_DOMAIN=${domain}
 BREWKELLER_SECRET_KEY=${secret_key}
 POSTGRES_PASSWORD=${pg_pass}
+BREWKELLER_UPDATE_CHANNEL=release
 EOF
     if [ -n "$proxy_net" ]; then
       printf 'BREWKELLER_PROXY_NETWORK=%s\n' "$proxy_net" >> "$ENV_FILE"
@@ -439,7 +561,7 @@ EOF
 }
 
 cmd_local() {
-  pull_latest_repo false
+  sync_repo_target false
   ensure_docker
   migrate_legacy_brewforge_env
   info "Starting BrewKeller Local / LAN Docker Setup (Single Container + SQLite)"
@@ -460,6 +582,7 @@ BREWKELLER_SECRET_KEY=${secret_key}
 BREWKELLER_PUBLIC_BASE_URL=${public_url}
 BREWKELLER_AUTH_ENABLED=true
 BREWKELLER_SEED_DEMO_DATA=false
+BREWKELLER_UPDATE_CHANNEL=release
 EOF
     chmod 600 "$ENV_FILE"
     ok "Created local .env."
@@ -483,16 +606,33 @@ EOF
 }
 
 cmd_update() {
-  pull_latest_repo true
+  local prev_ref target compose_file running_services
+  prev_ref="$(current_git_ref_label)"
+  target="$(resolve_update_target)"
+
   ensure_docker
   migrate_legacy_brewforge_env
-  local compose_file
+
+  if [ "${BREWKELLER_SKIP_BACKUP:-0}" != "1" ]; then
+    running_services="$(run_compose ps --status running --services 2>/dev/null || true)"
+    if [ -n "$running_services" ]; then
+      info "Creating pre-update database backup..."
+      cmd_backup || warn "Pre-update backup failed. Continuing update."
+    fi
+  fi
+
+  sync_repo_target true "$target"
+
   compose_file="$(active_compose_file)"
   if [ "$compose_file" = "docker-compose.proxy.yml" ]; then
     ensure_proxy_network
   fi
   info "Rebuilding stack (${compose_file})..."
   run_compose up -d --build --remove-orphans
+  if ! wait_for_health; then
+    warn "To roll back to the previous ref, run: ./deploy.sh update ${prev_ref%% *}"
+    exit 1
+  fi
   ok "BrewKeller update complete."
 }
 
@@ -538,6 +678,7 @@ cmd_logs() {
 cmd_status() {
   ensure_docker
   migrate_legacy_brewforge_env
+  info "Checked out ref: $(current_git_ref_label) (channel: $(resolve_update_target))"
   run_compose ps
 }
 
@@ -552,15 +693,16 @@ case "$MODE" in
     cat <<EOF
 BrewKeller Deployment Helper
 
-Usage: ./deploy.sh <command>
+Usage: ./deploy.sh <command> [target]
 
 Commands:
-  vps      Guided production VPS setup (Docker + PostgreSQL 16 + Caddy HTTPS)
-  local    Guided local / LAN single-container Docker setup (SQLite)
-  update   Pull latest commits from GitHub and rebuild the active stack
-  backup   Create a timestamped database backup in ./backups/
-  logs     Follow container logs
-  status   Show running container status
+  vps                  Guided production VPS setup (Docker + PostgreSQL 16 + Caddy HTTPS)
+  local                Guided local / LAN single-container Docker setup (SQLite)
+  update [target]      Update active stack with automatic pre-update backup and health check
+                       Targets: 'release' (default latest vX.Y.Z tag), 'main', or 'vX.Y.Z'
+  backup               Create a timestamped database backup in ./backups/
+  logs                 Follow container logs
+  status               Show checked-out version and running container status
 EOF
     ;;
 esac

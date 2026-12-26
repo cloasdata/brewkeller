@@ -18,6 +18,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
+      - run: python ../scripts/check_version.py
+      - run: bash -n ../deploy.sh
       - run: ruff check src tests
       - run: pytest -v
 
