@@ -299,7 +299,107 @@ export function TastingsPage() {
                   </div>
                 )}
 
-                <div className="overflow-x-auto">
+                {/* Mobile Tasting Cards */}
+                <div className="md:hidden print:hidden divide-y divide-stone-100 dark:divide-stone-800">
+                  {sortedEntries.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-xs text-stone-400">
+                      {tr(
+                        "Noch keine Bewertungen erfasst. Klicke oben auf „+ Bewertung“.",
+                        'No ratings recorded yet. Click "+ Rating" above.'
+                      )}
+                    </div>
+                  ) : (
+                    sortedEntries.map((e, idx) => (
+                      <div key={e.id} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2 min-w-0">
+                            {idx === 0 && sortedEntries.length > 1 && (
+                              <Award className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm text-stone-900 dark:text-stone-100">
+                                {hideIdentity
+                                  ? e.sample_code
+                                  : `${e.beer_name || e.sample_code}${
+                                      e.brew_number
+                                        ? ` (${tr(`Sud #${e.brew_number}`, `Brew #${e.brew_number}`)})`
+                                        : ""
+                                    }`}
+                              </div>
+                              <div className="text-[11px] text-stone-400">
+                                {hideIdentity
+                                  ? tr(
+                                      "Identität verdeckt (Blindverkostung)",
+                                      "Identity hidden (blind tasting)"
+                                    )
+                                  : [e.sample_code, e.beer_style].filter(Boolean).join(" · ")}
+                                {e.taster_name ? ` · ${e.taster_name}` : ""}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span className="rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-xs font-extrabold tabular-nums text-amber-800 dark:text-amber-300">
+                              {e.total_points}/30
+                            </span>
+                            {!isReadOnly && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => mut.deleteEntry.mutate({ sessionId: s.id, entryId: e.id })}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-5 gap-1.5 rounded-lg bg-stone-50 dark:bg-stone-800/60 p-2 text-center text-[11px] tabular-nums">
+                          <div>
+                            <div className="text-[10px] text-stone-400">{tr("Optik", "App.")}</div>
+                            <div className="font-semibold">{e.appearance_score}/5</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-stone-400">{tr("Aroma", "Aroma")}</div>
+                            <div className="font-semibold">{e.aroma_score}/5</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-stone-400">{tr("Geschm.", "Flavor")}</div>
+                            <div className="font-semibold">{e.taste_score}/5</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-stone-400">{tr("Mundg.", "Feel")}</div>
+                            <div className="font-semibold">{e.mouthfeel_score}/5</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-stone-400">{tr("Gesamt", "Over.")}</div>
+                            <div className="font-bold text-amber-700 dark:text-amber-400">
+                              {e.overall_score}/10
+                            </div>
+                          </div>
+                        </div>
+
+                        {(e.aroma_notes || e.off_flavors || e.notes) && (
+                          <div className="text-xs space-y-1">
+                            {e.aroma_notes && (
+                              <div className="text-stone-700 dark:text-stone-300">
+                                <strong>{tr("Aroma:", "Aroma:")}</strong> {e.aroma_notes}
+                              </div>
+                            )}
+                            {e.off_flavors && (
+                              <div className="text-rose-600 dark:text-rose-400 font-medium">
+                                {tr("Fehlaromen:", "Off-flavors:")} {e.off_flavors}
+                              </div>
+                            )}
+                            {e.notes && <div className="text-stone-500 dark:text-stone-400">{e.notes}</div>}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop & Print Tasting Table */}
+                <div className="hidden md:block print:block overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-800/60 text-left text-xs font-semibold text-stone-500 dark:text-stone-400">
@@ -421,7 +521,7 @@ export function TastingsPage() {
               onChange={(e) => setSessionForm({ ...sessionForm, title: e.target.value })}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Datum", "Date")}>
               <Input
                 type="date"
@@ -477,7 +577,7 @@ export function TastingsPage() {
         onClose={() => setEntrySession(null)}
       >
         <form onSubmit={handleAddEntry} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field
               label={tr("Proben-Code *", "Sample Code *")}
               hint={tr("Wird bei Blindverkostung angezeigt", "Shown during blind tastings")}
@@ -497,7 +597,7 @@ export function TastingsPage() {
             </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Eigener Sud (optional)", "Own Brew (optional)")}>
               <Select
                 value={entryForm.brew_id}

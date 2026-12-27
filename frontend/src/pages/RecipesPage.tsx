@@ -138,8 +138,8 @@ export function RecipesPage() {
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-60">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <div className="relative w-full sm:w-60">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-stone-400" />
             <Input
               placeholder={tr("Rezept oder Stil suchen…", "Search recipe or style…")}
@@ -332,8 +332,8 @@ export function RecipesPage() {
         onClose={() => setCreateOpen(false)}
       >
         <form onSubmit={handleCreateRecipe} className="space-y-4">
-          <div className="grid grid-cols-3 gap-3">
-            <Field label={tr("Rezeptname *", "Recipe Name *")} className="col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label={tr("Rezeptname *", "Recipe Name *")} className="sm:col-span-2">
               <Input
                 required
                 placeholder={tr("z. B. Böhmisches Pilsner", "e.g. Bohemian Pilsner")}
@@ -355,7 +355,7 @@ export function RecipesPage() {
               onChange={(e) => setNewForm({ ...newForm, style: e.target.value })}
             />
           </Field>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label={tr("Basis-Menge (L)", "Base Volume (L)")}>
               <Input
                 type="number"
@@ -410,7 +410,7 @@ export function RecipesPage() {
               onChange={(e) => setBrewForm({ ...brewForm, name: e.target.value })}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Ziel-Ausschlagmenge (L)", "Target Batch Volume (L)")}>
               <Input
                 type="number"
@@ -433,7 +433,7 @@ export function RecipesPage() {
               </Select>
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Wasserprofil", "Water Profile")}>
               <Select
                 value={brewForm.water_profile_id}

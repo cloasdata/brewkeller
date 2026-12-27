@@ -255,7 +255,109 @@ export function CrmPage() {
 
       {tab === "orders" ? (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Orders Cards */}
+          <div className="md:hidden divide-y divide-stone-100 dark:divide-stone-800">
+            {orders.length === 0 ? (
+              <div className="px-4 py-8 text-center text-xs text-stone-400">
+                {tr("Noch keine Bestellungen erfasst.", "No orders recorded yet.")}
+              </div>
+            ) : (
+              orders.map((o) => (
+                <div key={o.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-stone-900 dark:text-stone-100">
+                        {o.title}
+                      </div>
+                      <div className="text-xs text-stone-500 dark:text-stone-400">{o.customer_name}</div>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums text-xs">
+                      <div className="font-bold text-stone-900 dark:text-stone-100">
+                        {formatNum(o.quantity_l, 0)} {o.unit_label}
+                      </div>
+                      {o.price_eur > 0 && (
+                        <div className="text-stone-500">{formatNum(o.price_eur, 2)} €</div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 dark:text-stone-300 tabular-nums">
+                    <span>
+                      {tr("Liefertermin", "Due")}: <strong>{formatDate(o.due_date)}</strong>
+                    </span>
+                    {o.brew_name ? (
+                      <Link
+                        to={`/sude/${o.brew_id}`}
+                        className="text-amber-700 dark:text-amber-400 hover:underline font-medium"
+                      >
+                        {tr(`Sud #${o.brew_number}`, `Brew #${o.brew_number}`)} {o.brew_name}
+                      </Link>
+                    ) : o.recipe_name ? (
+                      <span>{o.recipe_name}</span>
+                    ) : null}
+                  </div>
+
+                  <div className="text-xs tabular-nums">
+                    {o.shelf_life_weeks > 0 && o.earliest_brew_date !== o.latest_brew_date ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-stone-500 dark:text-stone-400">
+                          {tr("Braufenster", "Brew window")}: {formatDate(o.earliest_brew_date)} –{" "}
+                          {formatDate(o.latest_brew_date)}
+                        </span>
+                        {o.window_status === "in_window" && (
+                          <span className="inline-flex rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:text-emerald-300">
+                            {tr("Im Braufenster", "In brew window")}
+                          </span>
+                        )}
+                        {o.window_status === "overdue" && (
+                          <span className="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-medium text-rose-800 dark:text-rose-300">
+                            {tr("Überfällig", "Overdue")}
+                          </span>
+                        )}
+                        {o.window_status === "upcoming" && (
+                          <span className="inline-flex rounded-full bg-amber-100 dark:bg-amber-950/70 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:text-amber-300">
+                            {tr("Öffnet bald", "Opens soon")}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-rose-700 dark:text-rose-400">
+                        {tr("Spätestens brauen", "Brew by")}: {formatDate(o.brew_reminder_date)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <Select
+                      className="flex-1 text-xs py-1.5"
+                      value={o.status}
+                      onChange={(e) =>
+                        orderMut.update.mutate({
+                          id: o.id,
+                          payload: { status: e.target.value as OrderStatus },
+                        })
+                      }
+                    >
+                      {Object.entries(dict.orderStatus).map(([k, lbl]) => (
+                        <option key={k} value={k}>
+                          {lbl}
+                        </option>
+                      ))}
+                    </Select>
+                    <Button size="sm" variant="ghost" onClick={() => openEditOrder(o)}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => orderMut.remove.mutate(o.id)}>
+                      <Trash2 className="h-4 w-4 text-rose-600" />
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Orders Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-800/60 text-left text-xs font-semibold text-stone-500 dark:text-stone-400">
@@ -423,7 +525,7 @@ export function CrmPage() {
         onClose={() => setCustModalOpen(false)}
       >
         <form onSubmit={handleSaveCust} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Name *", "Name *")}>
               <Input
                 required
@@ -446,7 +548,7 @@ export function CrmPage() {
               </Select>
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("E-Mail", "Email")}>
               <Input
                 type="email"
@@ -504,7 +606,7 @@ export function CrmPage() {
               onChange={(e) => setOrderForm({ ...orderForm, title: e.target.value })}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Kontakt", "Contact")}>
               <Select
                 value={orderForm.customer_id}
@@ -528,7 +630,7 @@ export function CrmPage() {
               />
             </Field>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label={tr("Menge", "Quantity")}>
               <Input
                 type="number"
@@ -552,7 +654,7 @@ export function CrmPage() {
               />
             </Field>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label={tr("Liefer-/Abholdatum *", "Delivery / Pickup Date *")}>
               <Input
                 type="date"
@@ -613,7 +715,7 @@ export function CrmPage() {
               </div>
             );
           })()}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Rezept", "Recipe")}>
               <Select
                 value={orderForm.recipe_id}

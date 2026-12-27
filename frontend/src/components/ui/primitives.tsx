@@ -20,7 +20,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-xl border border-stone-200 bg-white shadow-xs dark:border-stone-800 dark:bg-stone-900",
+        "min-w-0 rounded-xl border border-stone-200 bg-white shadow-xs dark:border-stone-800 dark:bg-stone-900",
         className
       )}
     >
@@ -43,15 +43,15 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 dark:border-stone-800 px-5 py-3.5",
+        "flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-stone-100 dark:border-stone-800 px-4 sm:px-5 py-3 sm:py-3.5",
         className
       )}
     >
-      <div>
+      <div className="min-w-0">
         <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">{title}</h3>
         {subtitle && <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{subtitle}</p>}
       </div>
-      {action && <div className="flex items-center gap-2">{action}</div>}
+      {action && <div className="flex flex-wrap items-center gap-2 max-w-full">{action}</div>}
     </div>
   );
 }
@@ -95,7 +95,7 @@ export function Input({
     <input
       {...props}
       className={cn(
-        "w-full rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500",
+        "w-full min-w-0 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-base sm:text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500",
         className
       )}
     />
@@ -110,7 +110,7 @@ export function Select({
     <select
       {...props}
       className={cn(
-        "w-full rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100",
+        "w-full min-w-0 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-base sm:text-sm text-stone-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100",
         className
       )}
     />
@@ -217,19 +217,21 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/55 p-4 backdrop-blur-[1px]">
-      <div className="w-full max-w-lg rounded-2xl border border-stone-200 bg-white shadow-xl dark:border-stone-800 dark:bg-stone-900">
-        <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 px-5 py-3.5">
-          <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">{title}</h2>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-stone-950/55 p-2 sm:p-4 backdrop-blur-[1px]">
+      <div className="flex w-full max-w-lg max-h-[92dvh] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl dark:border-stone-800 dark:bg-stone-900">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-100 dark:border-stone-800 px-4 sm:px-5 py-3">
+          <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100 truncate">
+            {title}
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md px-2 py-1 text-sm text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800 cursor-pointer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800 cursor-pointer"
           >
             ✕
           </button>
         </div>
-        <div className="p-5 max-h-[80vh] overflow-y-auto">{children}</div>
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
       </div>
     </div>
   );

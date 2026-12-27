@@ -44,7 +44,7 @@ export function BrewReportPage() {
   return (
     <div className="space-y-4">
       {/* Toolbar (hidden when printing) */}
-      <div className="flex items-center justify-between print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Link
           to={`/sude/${brew.id}`}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900"
@@ -65,9 +65,9 @@ export function BrewReportPage() {
       </div>
 
       {/* Printable A4 Sheet */}
-      <article className="mx-auto max-w-[210mm] rounded-xl border border-stone-200 bg-white p-8 shadow-sm print:border-0 print:shadow-none print:p-0 text-stone-900 space-y-6">
+      <article className="mx-auto max-w-[210mm] rounded-xl border border-stone-200 bg-white p-4 sm:p-8 shadow-sm print:border-0 print:shadow-none print:p-0 text-stone-900 space-y-6">
         {/* Header */}
-        <header className="flex items-start justify-between border-b-2 border-stone-900 pb-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-stone-900 pb-4">
           <div className="flex items-center gap-3.5">
             <img
               src={brew.label_image_url || brewery?.logo_data_url || "/brewkeller-logo.jpg"}
@@ -110,7 +110,7 @@ export function BrewReportPage() {
         </header>
 
         {/* Metrics Bar */}
-        <section className="grid grid-cols-6 gap-2 rounded-lg border border-stone-200 bg-stone-50 p-3 text-center text-xs">
+        <section className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 print:grid-cols-6 gap-2 rounded-lg border border-stone-200 bg-stone-50 p-3 text-center text-xs">
           <div>
             <div className="text-stone-500">{tr("Ausschlag", "Batch Vol.")}</div>
             <div className="font-bold text-sm tabular-nums">{formatNum(brew.target_volume_l, 1)} L</div>
@@ -140,31 +140,33 @@ export function BrewReportPage() {
         </section>
 
         {/* Water Balance & Grain Bill */}
-        <section className="grid grid-cols-2 gap-6">
+        <section className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-6">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 border-b border-stone-200 pb-1 mb-2">
               {tr("Schüttung", "Grain Bill")} ({tr("Gesamt", "Total")}: {formatNum(calc.total_grain_kg, 2)} kg)
             </h2>
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-stone-500 border-b border-stone-100">
-                  <th className="py-1">{tr("Malz", "Malt")}</th>
-                  <th className="py-1 text-right">{tr("Anteil", "Share")}</th>
-                  <th className="py-1 text-right">{tr("Menge", "Amount")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {calc.malts.map((m, idx) => (
-                  <tr key={idx}>
-                    <td className="py-1 font-medium">{m.name}</td>
-                    <td className="py-1 text-right tabular-nums">{formatNum(m.share_pct, 1)} %</td>
-                    <td className="py-1 text-right font-bold tabular-nums">
-                      {formatNum(m.amount_kg, 2)} kg
-                    </td>
+            <div className="overflow-x-auto print:overflow-visible">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-stone-500 border-b border-stone-100">
+                    <th className="py-1">{tr("Malz", "Malt")}</th>
+                    <th className="py-1 text-right">{tr("Anteil", "Share")}</th>
+                    <th className="py-1 text-right">{tr("Menge", "Amount")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {calc.malts.map((m, idx) => (
+                    <tr key={idx}>
+                      <td className="py-1 font-medium">{m.name}</td>
+                      <td className="py-1 text-right tabular-nums">{formatNum(m.share_pct, 1)} %</td>
+                      <td className="py-1 text-right font-bold tabular-nums">
+                        {formatNum(m.amount_kg, 2)} kg
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div>
@@ -280,6 +282,7 @@ export function BrewReportPage() {
             {tr("Maischplan", "Mash Schedule")} ({tr("Gesamtdauer ca.", "Total duration approx.")}{" "}
             {calc.total_mash_time_min} min{hasDecoction ? ` · ${tr("Dekoktionsverfahren", "Decoction")}` : ""})
           </h2>
+          <div className="overflow-x-auto print:overflow-visible">
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-stone-500 border-b border-stone-100">
@@ -342,48 +345,51 @@ export function BrewReportPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
 
         {/* Hops & Yeast */}
-        <section className="grid grid-cols-2 gap-6">
+        <section className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-6">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 border-b border-stone-200 pb-1 mb-2">
               {tr("Hopfengaben", "Hop Additions")} ({formatNum(calc.total_hop_g, 0)} g · {formatNum(calc.total_ibu, 1)} IBU)
             </h2>
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-stone-500 border-b border-stone-100">
-                  <th className="py-1 w-5">☐</th>
-                  <th className="py-1">{tr("Hopfen", "Hop")}</th>
-                  <th className="py-1">{tr("Gabe", "Addition")}</th>
-                  <th className="py-1 text-right">{tr("Menge", "Amount")}</th>
-                  <th className="py-1 text-right">IBU</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {brew.hops.map((h, idx) => {
-                  const ch = calc.hops[idx];
-                  return (
-                    <tr key={idx}>
-                      <td className="py-1">☐</td>
-                      <td className="py-1 font-medium">
-                        {h.name} ({formatNum(h.alpha_acid_pct, 1)} %)
-                      </td>
-                      <td className="py-1">
-                        {dict.hopStage[h.addition_stage]}
-                        {h.addition_stage === "kochen" ? ` ${h.boil_time_min}'` : ""}
-                      </td>
-                      <td className="py-1 text-right font-bold tabular-nums">
-                        {formatNum(ch?.amount_g ?? h.amount_g, 0)} g
-                      </td>
-                      <td className="py-1 text-right tabular-nums">
-                        {formatNum(ch?.ibu_contribution ?? 0, 1)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto print:overflow-visible">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-stone-500 border-b border-stone-100">
+                    <th className="py-1 w-5">☐</th>
+                    <th className="py-1">{tr("Hopfen", "Hop")}</th>
+                    <th className="py-1">{tr("Gabe", "Addition")}</th>
+                    <th className="py-1 text-right">{tr("Menge", "Amount")}</th>
+                    <th className="py-1 text-right">IBU</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {brew.hops.map((h, idx) => {
+                    const ch = calc.hops[idx];
+                    return (
+                      <tr key={idx}>
+                        <td className="py-1">☐</td>
+                        <td className="py-1 font-medium">
+                          {h.name} ({formatNum(h.alpha_acid_pct, 1)} %)
+                        </td>
+                        <td className="py-1">
+                          {dict.hopStage[h.addition_stage]}
+                          {h.addition_stage === "kochen" ? ` ${h.boil_time_min}'` : ""}
+                        </td>
+                        <td className="py-1 text-right font-bold tabular-nums">
+                          {formatNum(ch?.amount_g ?? h.amount_g, 0)} g
+                        </td>
+                        <td className="py-1 text-right tabular-nums">
+                          {formatNum(ch?.ibu_contribution ?? 0, 1)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div>
@@ -420,7 +426,7 @@ export function BrewReportPage() {
           <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 border-b border-stone-200 pb-1 mb-2">
             {tr("Brautag-Messprotokoll (Ist-Werte)", "Brew Day Measurement Log (Actuals)")}
           </h2>
-          <div className="grid grid-cols-5 gap-2.5 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 print:grid-cols-5 gap-2.5 text-xs">
             <div className="rounded border border-stone-200 p-2">
               <div className="text-stone-500">{tr("Pfannevoll (L)", "Pre-Boil (L)")}</div>
               <div className="font-bold text-sm mt-1 tabular-nums">

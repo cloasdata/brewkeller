@@ -324,9 +324,9 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
               return (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 gap-2 items-center rounded-lg border border-stone-100 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/50 p-2.5"
+                  className="grid grid-cols-12 gap-2.5 items-center rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/50 p-3"
                 >
-                  <div className="col-span-12 md:col-span-3">
+                  <div className="col-span-12 lg:col-span-3">
                     <Select
                       disabled={readOnly}
                       value={w.agent}
@@ -357,9 +357,10 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
                       </optgroup>
                     </Select>
                   </div>
-                  <div className="col-span-6 md:col-span-3 flex items-center gap-1.5">
+                  <div className="col-span-12 sm:col-span-6 lg:col-span-3 flex items-center gap-1.5">
                     <Input
                       type="number"
+                      inputMode="decimal"
                       step="0.2"
                       disabled={readOnly}
                       value={w.use_ratio_dosage ? w.amount_per_10l : w.amount}
@@ -380,12 +381,12 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
                         upd[idx] = { ...w, use_ratio_dosage: !w.use_ratio_dosage };
                         onChange({ water_additions: upd } as Partial<T>);
                       }}
-                      className="rounded border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2 py-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+                      className="shrink-0 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                     >
                       {w.use_ratio_dosage ? `${unit}/10L` : `${unit} ${tr("fix", "fixed")}`}
                     </button>
                   </div>
-                  <div className="col-span-6 md:col-span-2">
+                  <div className="col-span-12 sm:col-span-6 lg:col-span-2">
                     <Select
                       disabled={readOnly || isAcidMalt}
                       value={isAcidMalt ? "hauptguss" : w.target_water}
@@ -404,18 +405,7 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
                         ))}
                     </Select>
                   </div>
-                  <div className="col-span-7 md:col-span-2 text-right tabular-nums">
-                    <div className="text-xs font-semibold text-sky-800 dark:text-sky-300">
-                      {eff ? `${formatNum(eff.effective_amount, 1)} ${unit}` : "–"}
-                    </div>
-                    {eff && (mashAmt > 0 || spargeAmt > 0) && (
-                      <div className="text-[10px] text-stone-500 dark:text-stone-400">
-                        {tr("HG", "Mash")} {formatNum(mashAmt, 1)} · {tr("NG", "Sparge")}{" "}
-                        {formatNum(spargeAmt, 1)} {unit}
-                      </div>
-                    )}
-                  </div>
-                  <div className="col-span-4 md:col-span-1">
+                  <div className="col-span-12 lg:col-span-2">
                     <Input
                       disabled={readOnly}
                       placeholder={tr("Notiz", "Note")}
@@ -428,18 +418,30 @@ export function WaterTab<T extends BrewableEntity>({ draft, onChange, readOnly =
                       }}
                     />
                   </div>
-                  <div className="col-span-1 text-right">
+                  <div className="col-span-12 lg:col-span-2 flex items-center justify-between lg:justify-end gap-2 pt-1 lg:pt-0 border-t border-stone-200/70 dark:border-stone-700/70 lg:border-t-0">
+                    <div className="text-left lg:text-right tabular-nums">
+                      <div className="text-xs font-semibold text-sky-800 dark:text-sky-300">
+                        {eff ? `${formatNum(eff.effective_amount, 1)} ${unit}` : "–"}
+                      </div>
+                      {eff && (mashAmt > 0 || spargeAmt > 0) && (
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400">
+                          {tr("HG", "Mash")} {formatNum(mashAmt, 1)} · {tr("NG", "Sparge")}{" "}
+                          {formatNum(spargeAmt, 1)} {unit}
+                        </div>
+                      )}
+                    </div>
                     {!readOnly && (
                       <Button
                         size="sm"
                         variant="ghost"
+                        aria-label={tr("Zugabe entfernen", "Remove treatment")}
                         onClick={() =>
                           onChange({
                             water_additions: draft.water_additions.filter((_, i) => i !== idx),
                           } as Partial<T>)
                         }
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                        <Trash2 className="h-4 w-4 text-rose-600" />
                       </Button>
                     )}
                   </div>

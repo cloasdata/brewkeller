@@ -4,9 +4,12 @@ import {
   ArrowLeft,
   Beer,
   Check,
+  ChevronDown,
+  ChevronUp,
   Download,
   Loader2,
   Lock,
+  MoreVertical,
   ShieldCheck,
   Sparkles,
   Unlock,
@@ -101,6 +104,8 @@ export function RecipeDetailPage() {
   const [tab, setTab] = useState<TabKey>("rezept");
   const [draft, setDraft] = useState<RecipeDetail | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("saved");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileKpiExpanded, setMobileKpiExpanded] = useState(false);
   const [brewModalOpen, setBrewModalOpen] = useState(false);
   const [brewLaunchError, setBrewLaunchError] = useState<string | null>(null);
   const [brewLaunch, setBrewLaunch] = useState({
@@ -183,9 +188,137 @@ export function RecipeDetailPage() {
   const calc = draft.calculations;
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Compact Mobile & Landscape-Phone Header */}
+      <div className="lg:hidden space-y-2">
+        <div className="flex items-center gap-2">
+          <Link
+            to="/rezepte"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="rounded bg-amber-100 dark:bg-amber-950/70 px-1.5 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-300 shrink-0">
+                v{draft.version}
+              </span>
+              <h1 className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                {draft.name}
+              </h1>
+            </div>
+            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-stone-500">
+              {draft.style && <span className="truncate">{draft.style}</span>}
+              <span className="inline-flex items-center gap-1 shrink-0">
+                {effectiveReadOnly ? (
+                  <>
+                    <Lock className="h-3 w-3 text-amber-600" />
+                    {tr("Nur Lesen", "Read-only")}
+                  </>
+                ) : saveState === "saving" ? (
+                  <>
+                    <Loader2 className="h-3 w-3 animate-spin text-amber-600" />
+                    {dict.common.saving}
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-600" />
+                    {tr("Gespeichert", "Saved")}
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+          {!isReadOnly && (
+            <Button
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                setBrewLaunchError(null);
+                setBrewLaunch({
+                  brew_number: "",
+                  name: draft.name,
+                  target_volume_l: String(draft.target_volume_l),
+                  equipment_id: draft.equipment_id ? String(draft.equipment_id) : "",
+                  planned_date: new Date().toISOString().slice(0, 10),
+                });
+                setBrewModalOpen(true);
+              }}
+            >
+              <Beer className="h-3.5 w-3.5" /> {tr("Brauen", "Brew")}
+            </Button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label={tr("Weitere Aktionen", "More actions")}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300 cursor-pointer"
+          >
+            <MoreVertical className="h-4 w-4" />
+          </button>
+        </div>
+
+        {mobileMenuOpen && (
+          <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-3 space-y-2.5 shadow-sm">
+            <Input
+              disabled={effectiveReadOnly}
+              value={draft.name}
+              placeholder={tr("Rezeptname", "Recipe name")}
+              onChange={(e) => handlePatch({ name: e.target.value })}
+              className="font-semibold"
+            />
+            <div className="grid grid-cols-3 gap-2">
+              <Input
+                disabled={effectiveReadOnly}
+                value={draft.style}
+                placeholder={tr("Bierstil", "Beer style")}
+                onChange={(e) => handlePatch({ style: e.target.value })}
+                className="col-span-2"
+              />
+              <Input
+                disabled={effectiveReadOnly}
+                value={draft.version}
+                placeholder="v1.0"
+                onChange={(e) => handlePatch({ version: e.target.value })}
+                className="text-center"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {!isReadOnly && (
+                <>
+                  <Button
+                    size="sm"
+                    variant={draft.is_locked ? "primary" : "secondary"}
+                    onClick={handleToggleLock}
+                  >
+                    {draft.is_locked ? (
+                      <>
+                        <Unlock className="h-3.5 w-3.5" /> {tr("Entsperren", "Unlock")}
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3.5 w-3.5" /> {tr("Sperren", "Lock")}
+                      </>
+                    )}
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={handleExport}>
+                    <Download className="h-3.5 w-3.5" /> {tr("Export", "Export")}
+                  </Button>
+                </>
+              )}
+              <Link
+                to={`/rezepte/${draft.id}/steckbrief`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-200"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-600" /> {tr("Steckbrief", "Beer Profile")}
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Header */}
+      <div className="hidden lg:flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             to="/rezepte"
@@ -298,76 +431,137 @@ export function RecipeDetailPage() {
         </div>
       </div>
 
-      {/* Live KPI Strip incl. Ranges */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-3.5 shadow-xs">
-        <div>
-          <div className="text-[11px] text-stone-500">{tr("Stammwürze", "Original Gravity")}</div>
-          <div className="text-base font-bold tabular-nums">{formatNum(calc.og_plato, 1)} °P</div>
-          <div className="text-[11px] text-stone-400 tabular-nums">SG {formatNum(calc.og_sg, 3)}</div>
+      {/* Live KPI Strip incl. Ranges (compact collapsible on mobile/tablet, full 7-col on desktop) */}
+      <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-3 sm:p-3.5 shadow-xs space-y-2.5">
+        <div className="grid grid-cols-4 lg:grid-cols-7 gap-2 sm:gap-2.5">
+          <div>
+            <div className="text-[10px] sm:text-[11px] text-stone-500">{tr("Stammw.", "OG")}</div>
+            <div className="text-sm sm:text-base font-bold tabular-nums">
+              {formatNum(calc.og_plato, 1)} °P
+            </div>
+            <div className="hidden sm:block text-[11px] text-stone-400 tabular-nums">
+              SG {formatNum(calc.og_sg, 3)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] sm:text-[11px] text-stone-500 dark:text-stone-400">
+              {tr("Alkohol", "ABV")}
+            </div>
+            <div className="text-sm sm:text-base font-bold tabular-nums text-amber-800 dark:text-amber-300">
+              {formatNum(calc.expected_abv_pct, 1)} %
+            </div>
+            <div className="hidden sm:block text-[11px] text-stone-400 tabular-nums">
+              {formatNum(calc.expected_abv_min_pct, 1)}–{formatNum(calc.expected_abv_max_pct, 1)} %
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] sm:text-[11px] text-stone-500 dark:text-stone-400">
+              {tr("Bittere", "IBU")}
+            </div>
+            <div className="text-sm sm:text-base font-bold tabular-nums text-emerald-800 dark:text-emerald-400">
+              {formatNum(calc.total_ibu, 0)}
+            </div>
+            <div className="hidden sm:block text-[11px] text-stone-400 tabular-nums">
+              {formatNum(calc.total_ibu_min, 0)}–{formatNum(calc.total_ibu_max, 0)} · BU/GU{" "}
+              {formatNum(calc.bu_gu_ratio, 2)}
+            </div>
+          </div>
+          <div className="hidden lg:block">
+            <div className="text-[11px] text-stone-500">{tr("Farbspanne", "Color Range")}</div>
+            <div className="mt-0.5">
+              <BeerColorBadge
+                ebc={calc.color_ebc}
+                ebcMin={calc.color_ebc_min}
+                ebcMax={calc.color_ebc_max}
+              />
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] sm:text-[11px] text-stone-500">{tr("Schüttung", "Grain")}</div>
+            <div className="text-sm sm:text-base font-bold tabular-nums">
+              {formatNum(calc.total_grain_kg, 2)} kg
+            </div>
+            <div className="hidden sm:block text-[11px] text-stone-400">
+              {tr("Wasser", "Water")} {formatNum(calc.water_balance.total_water_l, 1)} L
+            </div>
+          </div>
+          <div className="hidden lg:block">
+            <div className="text-[11px] text-stone-500">{tr("Kosten", "Cost")}</div>
+            <div className="text-base font-bold tabular-nums">
+              {formatNum(calc.costs.total_cost_eur, 2)} €
+            </div>
+            <div className="text-[11px] text-stone-400">
+              {formatNum(calc.costs.cost_per_liter_eur, 2)} €/L
+            </div>
+          </div>
+          <div className="hidden lg:block">
+            <div className="text-[11px] text-stone-500">{tr("Review-Score", "Review Score")}</div>
+            <button
+              type="button"
+              onClick={() => setTab("review")}
+              className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold cursor-pointer ${reviewBadgeStyle(
+                calc.review.status
+              )}`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" /> {calc.review.score}/100
+            </button>
+          </div>
         </div>
-        <div>
-          <div className="text-[11px] text-stone-500 dark:text-stone-400">{tr("Alkohol", "ABV")}</div>
-          <div className="text-base font-bold tabular-nums text-amber-800 dark:text-amber-300">
-            {formatNum(calc.expected_abv_pct, 1)} %
-          </div>
-          <div className="text-[11px] text-stone-400 tabular-nums">
-            {formatNum(calc.expected_abv_min_pct, 1)}–{formatNum(calc.expected_abv_max_pct, 1)} %
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-stone-500 dark:text-stone-400">{tr("Bittere", "Bitterness")}</div>
-          <div className="text-base font-bold tabular-nums text-emerald-800 dark:text-emerald-400">
-            {formatNum(calc.total_ibu, 0)} IBU
-          </div>
-          <div className="text-[11px] text-stone-400 tabular-nums">
-            {formatNum(calc.total_ibu_min, 0)}–{formatNum(calc.total_ibu_max, 0)} · BU/GU{" "}
-            {formatNum(calc.bu_gu_ratio, 2)}
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-stone-500">{tr("Farbspanne", "Color Range")}</div>
-          <div className="mt-0.5">
-            <BeerColorBadge
-              ebc={calc.color_ebc}
-              ebcMin={calc.color_ebc_min}
-              ebcMax={calc.color_ebc_max}
-            />
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-stone-500">{tr("Schüttung", "Grain Bill")}</div>
-          <div className="text-base font-bold tabular-nums">
-            {formatNum(calc.total_grain_kg, 2)} kg
-          </div>
-          <div className="text-[11px] text-stone-400">
-            {tr("Wasser", "Water")} {formatNum(calc.water_balance.total_water_l, 1)} L
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-stone-500">{tr("Kosten", "Cost")}</div>
-          <div className="text-base font-bold tabular-nums">
-            {formatNum(calc.costs.total_cost_eur, 2)} €
-          </div>
-          <div className="text-[11px] text-stone-400">
-            {formatNum(calc.costs.cost_per_liter_eur, 2)} €/L
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-stone-500">{tr("Review-Score", "Review Score")}</div>
+
+        <div className="lg:hidden">
+          {mobileKpiExpanded && (
+            <div className="grid grid-cols-3 gap-2 border-t border-stone-100 dark:border-stone-800 pt-2.5 text-xs">
+              <div>
+                <div className="text-[10px] text-stone-500">{tr("Farbe", "Color")}</div>
+                <div className="mt-0.5">
+                  <BeerColorBadge
+                    ebc={calc.color_ebc}
+                    ebcMin={calc.color_ebc_min}
+                    ebcMax={calc.color_ebc_max}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] text-stone-500">{tr("Kosten", "Cost")}</div>
+                <div className="font-bold tabular-nums">
+                  {formatNum(calc.costs.total_cost_eur, 2)} € ({formatNum(calc.costs.cost_per_liter_eur, 2)} €/L)
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] text-stone-500">{tr("Review", "Review")}</div>
+                <button
+                  type="button"
+                  onClick={() => setTab("review")}
+                  className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold cursor-pointer ${reviewBadgeStyle(
+                    calc.review.status
+                  )}`}
+                >
+                  <ShieldCheck className="h-3 w-3" /> {calc.review.score}/100
+                </button>
+              </div>
+            </div>
+          )}
           <button
             type="button"
-            onClick={() => setTab("review")}
-            className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold cursor-pointer ${reviewBadgeStyle(
-              calc.review.status
-            )}`}
+            onClick={() => setMobileKpiExpanded((v) => !v)}
+            className="w-full flex items-center justify-center gap-1 pt-1 text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 cursor-pointer"
           >
-            <ShieldCheck className="h-3.5 w-3.5" /> {calc.review.score}/100
+            {mobileKpiExpanded ? (
+              <>
+                <ChevronUp className="h-3.5 w-3.5" /> {tr("Weniger Kennwerte", "Fewer metrics")}
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3.5 w-3.5" />{" "}
+                {tr("Farbe, Kosten & Review", "Color, Costs & Review")} ({calc.review.score}/100)
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-stone-200 dark:border-stone-800 pb-2">
+      {/* Horizontally Swipeable Single-Row Tabs */}
+      <div className="flex flex-nowrap overflow-x-auto gap-1 border-b border-stone-200 dark:border-stone-800 pb-2 -mx-1 px-1">
         {(
           [
             ["rezept", tr("Rezept & Zutaten", "Recipe & Ingredients")],
@@ -382,9 +576,9 @@ export function RecipeDetailPage() {
             key={k}
             type="button"
             onClick={() => setTab(k)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
               tab === k
-                ? "bg-stone-900 text-white dark:bg-amber-600 shadow-xs"
+                ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] shadow-xs"
                 : "text-stone-600 dark:text-stone-400 hover:bg-stone-200/70 dark:hover:bg-stone-800"
             }`}
           >

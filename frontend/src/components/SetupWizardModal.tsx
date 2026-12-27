@@ -99,18 +99,18 @@ export function SetupWizardModal({ open, onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-xl rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 p-2 sm:p-4 backdrop-blur-[2px]">
+      <div className="flex w-full max-w-xl max-h-[92dvh] flex-col rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 bg-amber-50/70 dark:bg-amber-950/30 px-6 py-4">
-          <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-100 dark:border-stone-800 bg-amber-50/70 dark:bg-amber-950/30 px-4 sm:px-6 py-3 sm:py-4">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src="/brewkeller-logo.jpg"
               alt="BrewKeller"
-              className="h-10 w-10 rounded-xl object-cover border border-[#c87035]/60"
+              className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl object-cover border border-[#c87035]/60 shrink-0"
             />
-            <div>
-              <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-stone-100 truncate">
                 {tr(
                   "Willkommen bei BrewKeller (Einrichtungsassistent)",
                   "Welcome to BrewKeller (Setup Wizard)"
@@ -127,14 +127,14 @@ export function SetupWizardModal({ open, onClose }: Props) {
           <button
             type="button"
             onClick={handleSkip}
-            className="text-xs font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100 cursor-pointer"
+            className="shrink-0 text-xs font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100 cursor-pointer"
           >
             {tr("Überspringen", "Skip")}
           </button>
         </div>
 
         {/* Stepper */}
-        <div className="grid grid-cols-3 border-b border-stone-100 dark:border-stone-800 text-xs font-medium">
+        <div className="grid shrink-0 grid-cols-3 border-b border-stone-100 dark:border-stone-800 text-xs font-medium">
           {[
             [1, tr("1. Brauerei", "1. Brewery"), Building2],
             [2, tr("2. Brauanlage", "2. Equipment"), Factory],
@@ -148,7 +148,7 @@ export function SetupWizardModal({ open, onClose }: Props) {
                 key={String(num)}
                 type="button"
                 onClick={() => setStep(num as number)}
-                className={`flex items-center justify-center gap-1.5 py-2.5 border-b-2 cursor-pointer transition-colors ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 py-2.5 border-b-2 cursor-pointer transition-colors ${
                   active
                     ? "border-amber-600 text-amber-800 dark:text-amber-300 font-semibold"
                     : done
@@ -156,14 +156,14 @@ export function SetupWizardModal({ open, onClose }: Props) {
                       : "border-transparent text-stone-400"
                 }`}
               >
-                {done ? <Check className="h-3.5 w-3.5" /> : <Ic className="h-3.5 w-3.5" />}
-                {lbl as string}
+                {done ? <Check className="h-3.5 w-3.5 shrink-0" /> : <Ic className="h-3.5 w-3.5 shrink-0" />}
+                <span className="truncate">{lbl as string}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           {step === 1 && (
             <div className="space-y-3.5">
               <Field label={tr("Name deiner Brauerei", "Brewery Name")}>
@@ -172,7 +172,7 @@ export function SetupWizardModal({ open, onClose }: Props) {
                   onChange={(e) => setBreweryForm({ ...breweryForm, name: e.target.value })}
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label={tr("Brauer / Braumeister", "Brewer / Master Brewer")}>
                   <Input
                     placeholder={tr("z. B. Max", "e.g. Max")}
@@ -232,7 +232,7 @@ export function SetupWizardModal({ open, onClose }: Props) {
                       onChange={(e) => setEqForm({ ...eqForm, name: e.target.value })}
                     />
                   </Field>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Field label={tr("Maischebottich (L)", "Mash Tun (L)")}>
                       <Input
                         type="number"
@@ -379,7 +379,7 @@ export function SetupWizardModal({ open, onClose }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-stone-100 dark:border-stone-800 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-t border-stone-100 dark:border-stone-800 px-4 sm:px-6 py-3 sm:py-4">
           <Button
             type="button"
             variant="secondary"

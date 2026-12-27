@@ -314,8 +314,8 @@ export function IngredientsPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-52">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative w-full sm:w-52">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-stone-400" />
             <Input
               placeholder={dict.common.search}
@@ -327,8 +327,8 @@ export function IngredientsPage() {
 
           {tab !== "water" && (
             <>
-              <div className="flex items-center gap-1 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-0.5 text-xs">
-                <Filter className="h-3.5 w-3.5 text-stone-400 ml-2 mr-1" />
+              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-0.5 text-xs w-full sm:w-auto">
+                <Filter className="h-3.5 w-3.5 text-stone-400 ml-2 mr-1 shrink-0" />
                 {(
                   [
                     ["all", dict.common.all],
@@ -355,7 +355,7 @@ export function IngredientsPage() {
               </div>
 
               <Select
-                className="w-44 text-xs"
+                className="w-full sm:w-44 text-xs"
                 value={supplierFilter}
                 onChange={(e) => setSupplierFilter(e.target.value)}
               >
@@ -372,7 +372,290 @@ export function IngredientsPage() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Ingredient Cards */}
+        <div className="md:hidden divide-y divide-stone-100 dark:divide-stone-800">
+          {tab === "malts" &&
+            (filteredMalts.length === 0 ? (
+              <div className="px-4 py-8 text-center text-xs text-stone-400">
+                {tr("Keine Malze für den gewählten Filter gefunden.", "No malts match the selected filter.")}
+              </div>
+            ) : (
+              filteredMalts.map((m) => (
+                <div key={m.id} className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-stone-900 dark:text-stone-100">
+                        {m.name}
+                      </div>
+                      <div className="text-xs text-stone-500 dark:text-stone-400">
+                        {translateStoredLabel(m.category, lang)}
+                        {m.supplier_name ? ` · ${m.supplier_name}` : ""}
+                      </div>
+                    </div>
+                    <BeerColorBadge
+                      ebc={m.color_ebc}
+                      ebcMin={m.color_ebc_min}
+                      ebcMax={m.color_ebc_max}
+                      size="sm"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className={`font-semibold ${
+                          m.stock_kg <= 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : m.stock_kg < 2
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-stone-900 dark:text-stone-100"
+                        }`}
+                      >
+                        {formatNum(m.stock_kg, 2)} kg
+                      </span>
+                      <span className="text-stone-500">{formatNum(m.price_per_kg, 2)} €/kg</span>
+                      <span className="text-stone-400">max. {formatNum(m.max_share_pct, 0)} %</span>
+                    </div>
+                    {!isReadOnly && (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEdit(m as unknown as Record<string, unknown> & { id: number })}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => maltMut.remove.mutate(m.id)}>
+                          <Trash2 className="h-4 w-4 text-rose-600" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            ))}
+
+          {tab === "hops" &&
+            (filteredHops.length === 0 ? (
+              <div className="px-4 py-8 text-center text-xs text-stone-400">
+                {tr("Kein Hopfen für den gewählten Filter gefunden.", "No hops match the selected filter.")}
+              </div>
+            ) : (
+              filteredHops.map((h) => (
+                <div key={h.id} className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-stone-900 dark:text-stone-100">
+                        {h.name}
+                      </div>
+                      <div className="text-xs text-stone-500 dark:text-stone-400">
+                        {translateStoredLabel(h.hop_type, lang)} · {translateStoredLabel(h.hop_form, lang)}
+                        {h.supplier_name ? ` · ${h.supplier_name}` : ""}
+                      </div>
+                      {h.aroma_notes && (
+                        <div className="text-xs text-stone-400 mt-0.5">{h.aroma_notes}</div>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-semibold text-xs tabular-nums text-emerald-700 dark:text-emerald-400">
+                      {formatNum(h.alpha_acid_pct, 1)} % α
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`font-semibold ${
+                          h.stock_g <= 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : h.stock_g < 50
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-stone-900 dark:text-stone-100"
+                        }`}
+                      >
+                        {formatNum(h.stock_g, 0)} g
+                      </span>
+                      <span className="text-stone-500">{formatNum(h.price_per_100g, 2)} €/100 g</span>
+                    </div>
+                    {!isReadOnly && (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEdit(h as unknown as Record<string, unknown> & { id: number })}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => hopMut.remove.mutate(h.id)}>
+                          <Trash2 className="h-4 w-4 text-rose-600" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            ))}
+
+          {tab === "yeasts" &&
+            (filteredYeasts.length === 0 ? (
+              <div className="px-4 py-8 text-center text-xs text-stone-400">
+                {tr("Keine Hefen für den gewählten Filter gefunden.", "No yeasts match the selected filter.")}
+              </div>
+            ) : (
+              filteredYeasts.map((y) => (
+                <div key={y.id} className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-stone-900 dark:text-stone-100">
+                        {y.name}
+                      </div>
+                      <div className="text-xs text-stone-500 dark:text-stone-400">
+                        {translateStoredLabel(y.yeast_type, lang)} · {translateStoredLabel(y.yeast_form, lang)}
+                        {y.supplier_name ? ` · ${y.supplier_name}` : ""}
+                      </div>
+                      {y.aroma_profile && (
+                        <div className="text-xs text-stone-400 mt-0.5">{y.aroma_profile}</div>
+                      )}
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold tabular-nums text-stone-700 dark:text-stone-200">
+                      {formatNum(y.attenuation_pct, 0)} %
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className={`font-semibold ${
+                          y.stock_units <= 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : y.stock_units < 1
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-stone-900 dark:text-stone-100"
+                        }`}
+                      >
+                        {formatNum(y.stock_units, 1)} {tr("Pkg", "pk")}
+                      </span>
+                      <span className="text-stone-500">{formatNum(y.price_per_unit, 2)} €</span>
+                      <span className="text-stone-400">
+                        {y.temp_min_c}–{y.temp_max_c} °C
+                      </span>
+                    </div>
+                    {!isReadOnly && (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEdit(y as unknown as Record<string, unknown> & { id: number })}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => yeastMut.remove.mutate(y.id)}>
+                          <Trash2 className="h-4 w-4 text-rose-600" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            ))}
+
+          {tab === "misc" &&
+            (filteredMiscs.length === 0 ? (
+              <div className="px-4 py-8 text-center text-xs text-stone-400">
+                {tr(
+                  "Keine weiteren Zutaten für den gewählten Filter gefunden.",
+                  "No other ingredients match the selected filter."
+                )}
+              </div>
+            ) : (
+              filteredMiscs.map((m) => (
+                <div key={m.id} className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-stone-900 dark:text-stone-100">
+                        {m.name}
+                      </div>
+                      <div className="text-xs text-stone-500 dark:text-stone-400">
+                        {translateStoredLabel(m.category, lang)}
+                        {m.supplier_name ? ` · ${m.supplier_name}` : ""}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-xs tabular-nums text-stone-500">
+                      {tr("Extrakt", "Extract")} {formatNum(m.extract_potential_pct, 0)} %
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`font-semibold ${
+                          m.stock_amount <= 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-stone-900 dark:text-stone-100"
+                        }`}
+                      >
+                        {formatNum(m.stock_amount, 1)} {m.unit}
+                      </span>
+                      <span className="text-stone-500">
+                        {formatNum(m.price_per_unit, 3)} €/{m.unit}
+                      </span>
+                    </div>
+                    {!isReadOnly && (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEdit(m as unknown as Record<string, unknown> & { id: number })}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => miscMut.remove.mutate(m.id)}>
+                          <Trash2 className="h-4 w-4 text-rose-600" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            ))}
+
+          {tab === "water" &&
+            filteredWaters.map((w) => (
+              <div key={w.id} className="p-4 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 font-semibold text-sm text-stone-900 dark:text-stone-100">
+                    {w.name}{" "}
+                    {w.is_default && (
+                      <span className="ml-1 rounded bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                        {tr("Standard", "Default")}
+                      </span>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold tabular-nums text-sky-700 dark:text-sky-400">
+                    RA {formatNum(w.residual_alkalinity_dh, 1)} °dH
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+                  <span>
+                    Ca {w.calcium_mg_l} · Mg {w.magnesium_mg_l} · SO₄ {w.sulfate_mg_l} · Cl{" "}
+                    {w.chloride_mg_l} · HCO₃ {w.bicarbonate_mg_l}
+                  </span>
+                  {!isReadOnly && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openEdit(w as unknown as Record<string, unknown> & { id: number })}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => waterMut.remove.mutate(w.id)}>
+                        <Trash2 className="h-4 w-4 text-rose-600" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+        </div>
+
+        {/* Desktop Ingredient Tables */}
+        <div className="hidden md:block overflow-x-auto">
           {tab === "malts" && (
             <table className="w-full text-sm">
               <thead>

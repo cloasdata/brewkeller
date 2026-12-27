@@ -274,7 +274,50 @@ export function DashboardPage() {
             </Link>
           }
         />
-        <div className="overflow-x-auto">
+        {/* Mobile Recent Brews Cards */}
+        <div className="md:hidden divide-y divide-stone-100 dark:divide-stone-800">
+          {data.recent_brews.map((b) => (
+            <div key={b.id} className="p-4 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <Link
+                    to={`/sude/${b.id}`}
+                    className="font-semibold text-sm text-stone-900 dark:text-stone-100 hover:text-amber-700 dark:hover:text-amber-400"
+                  >
+                    #{b.brew_number} {b.name}
+                  </Link>
+                  {b.recipe_name && (
+                    <div className="text-xs text-stone-500 dark:text-stone-400 truncate">
+                      {tr("Rezept", "Recipe")}: {b.recipe_name}
+                    </div>
+                  )}
+                </div>
+                <BeerColorBadge ebc={b.color_ebc} size="sm" />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span
+                  className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusBadgeStyle(
+                    b.status
+                  )}`}
+                >
+                  {dict.status[b.status]}
+                </span>
+                <span className="text-stone-500 dark:text-stone-400 tabular-nums">
+                  {formatNum(b.target_volume_l, 1)} L · {formatNum(b.og_plato, 1)} °P ·{" "}
+                  {formatNum(b.ibu, 0)} IBU · {formatNum(b.abv_pct, 1)} %
+                </span>
+              </div>
+              {b.brewed_at && (
+                <div className="text-[11px] text-stone-400 tabular-nums">
+                  {tr("Braudatum", "Brew Date")}: {formatDate(b.brewed_at)}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Recent Brews Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-100 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/60 text-left text-xs font-semibold text-stone-500 dark:text-stone-400">

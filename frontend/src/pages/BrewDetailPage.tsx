@@ -206,8 +206,8 @@ export function BrewDetailPage() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Compact Mobile Header */}
-      <div className="md:hidden space-y-2">
+      {/* Compact Mobile & Landscape-Phone Header */}
+      <div className="lg:hidden space-y-2">
         <div className="flex items-center gap-2">
           <Link
             to="/sude"
@@ -345,7 +345,7 @@ export function BrewDetailPage() {
       </div>
 
       {/* Desktop Top Bar */}
-      <div className="hidden md:flex flex-wrap items-center justify-between gap-3">
+      <div className="hidden lg:flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <Link
             to="/sude"
@@ -661,11 +661,11 @@ export function BrewDetailPage() {
       )}
       {tab === "review" && <ReviewPanel review={calc.review} />}
 
-      {/* Floating Dipstick Quick-Access Button (Mobile) */}
+      {/* Floating Dipstick Quick-Access Button (Mobile & Landscape Phone) */}
       <button
         type="button"
         onClick={() => setDipstickOpen(true)}
-        className="md:hidden fixed bottom-5 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-[var(--bk-primary)] px-4 py-3 text-sm font-bold text-[var(--bk-primary-fg)] shadow-lg ring-2 ring-white/80 dark:ring-stone-900 cursor-pointer print:hidden"
+        className="lg:hidden fixed bottom-5 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-[var(--bk-primary)] px-4 py-3 text-sm font-bold text-[var(--bk-primary-fg)] shadow-lg ring-2 ring-white/80 dark:ring-stone-900 cursor-pointer print:hidden"
       >
         <Ruler className="h-4 w-4" />
         {tr("Peilen", "Dipstick")}

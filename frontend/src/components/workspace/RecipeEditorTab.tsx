@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GripVertical, Plus, Sparkles, Thermometer, Trash2 } from "lucide-react";
+import { GripVertical, PanelRightClose, PanelRightOpen, Plus, Sparkles, Thermometer, Trash2 } from "lucide-react";
 import { useEquipment, useHops, useMalts, useMiscIngredients, useYeasts } from "../../api/hooks";
 import type {
   BrewableEntity,
@@ -61,6 +61,25 @@ export function RecipeEditorTab<T extends BrewableEntity>({
 
   const [dragZone, setDragZone] = useState<string | null>(null);
   const [dragRow, setDragRow] = useState<{ kind: "malt" | "hop"; index: number } | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("brewkeller.paletteOpen") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const togglePalette = () => {
+    setPaletteOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("brewkeller.paletteOpen", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const calc = draft.calculations;
   const maltShareSum = draft.malts.reduce((a, m) => a + (Number(m.share_pct) || 0), 0);
@@ -213,7 +232,9 @@ export function RecipeEditorTab<T extends BrewableEntity>({
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Main Editor Column */}
-      <div className={`xl:col-span-9 space-y-6 ${readOnly ? "opacity-85" : ""}`}>
+      <div
+        className={`min-w-0 space-y-6 ${paletteOpen && !readOnly ? "xl:col-span-9" : "xl:col-span-12"} ${readOnly ? "opacity-85" : ""}`}
+      >
         {/* Target Values & Modes */}
         <Card>
           <CardHeader
@@ -221,13 +242,40 @@ export function RecipeEditorTab<T extends BrewableEntity>({
             subtitle={
               readOnly
                 ? tr(
-                    "Rezept ist gesperrt – zum Bearbeiten oben entsperren",
-                    "Recipe is locked – unlock above to edit"
+                    "Rezept ist gesperrt. Zum Bearbeiten oben entsperren.",
+                    "Recipe is locked. Unlock above to edit."
                   )
                 : tr(
-                    "Moduswechsel übernimmt automatisch die aktuellen Mengen & Kennwerte",
-                    "Switching modes automatically adopts current amounts & values"
+                    "Moduswechsel übernimmt automatisch die aktuellen Mengen und Kennwerte.",
+                    "Switching modes adopts current amounts and values automatically."
                   )
+            }
+            action={
+              !readOnly ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={togglePalette}
+                  className="hidden xl:inline-flex"
+                  title={
+                    paletteOpen
+                      ? tr("Zutaten-Palette ausblenden", "Hide ingredient palette")
+                      : tr("Zutaten-Palette für Drag & Drop einblenden", "Show drag & drop ingredient palette")
+                  }
+                >
+                  {paletteOpen ? (
+                    <>
+                      <PanelRightClose className="h-3.5 w-3.5" />{" "}
+                      {tr("Palette ausblenden", "Hide Palette")}
+                    </>
+                  ) : (
+                    <>
+                      <PanelRightOpen className="h-3.5 w-3.5" />{" "}
+                      {tr("Zutaten-Palette", "Ingredient Palette")}
+                    </>
+                  )}
+                </Button>
+              ) : undefined
             }
           />
           <div className="p-5 space-y-4">
@@ -843,7 +891,196 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                 )
               }
             />
-            <div className="overflow-x-auto">
+            {/* Mobile & Landscape-Phone Malt Cards */}
+            <div className="lg:hidden p-3 sm:p-4 space-y-2.5">
+              {draft.malts.length === 0 ? (
+                <p className="py-6 text-center text-xs text-stone-400">
+                  {tr(
+                    "Klicke auf „+ Malz“, um ein Malz hinzuzufügen.",
+                    'Click "+ Malt" to add a malt.'
+                  )}
+                </p>
+              ) : (
+                draft.malts.map((m, idx) => {
+                  const calcItem = calc.malts[idx];
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/45 p-3 space-y-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Select
+                          disabled={readOnly}
+                          className="flex-1"
+                          value={m.malt_id ?? ""}
+                          onChange={(e) => {
+                            const sel = invMalts.find((im) => im.id === Number(e.target.value));
+                            const upd = [...draft.malts];
+                            if (sel) {
+                              upd[idx] = {
+                                ...m,
+                                malt_id: sel.id,
+                                name: sel.name,
+                                category: sel.category,
+                                color_ebc: sel.color_ebc,
+                                color_ebc_min: sel.color_ebc_min,
+                                color_ebc_max: sel.color_ebc_max,
+                                extract_potential_pct: sel.extract_potential_pct,
+                                max_share_pct: sel.max_share_pct,
+                                price_per_kg: sel.price_per_kg,
+                              };
+                            } else {
+                              upd[idx] = { ...m, malt_id: null };
+                            }
+                            onChange({ malts: upd } as Partial<T>);
+                          }}
+                        >
+                          <option value="">{tr("Frei", "Custom")}</option>
+                          {invMalts.map((im) => (
+                            <option key={im.id} value={im.id}>
+                              {im.name} ({im.color_ebc} EBC)
+                            </option>
+                          ))}
+                        </Select>
+                        {!readOnly && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={tr("Malz entfernen", "Remove malt")}
+                            onClick={() =>
+                              onChange({
+                                malts: draft.malts.filter((_, i) => i !== idx),
+                              } as Partial<T>)
+                            }
+                          >
+                            <Trash2 className="h-4 w-4 text-rose-600" />
+                          </Button>
+                        )}
+                      </div>
+
+                      <Input
+                        disabled={readOnly}
+                        value={m.name}
+                        placeholder={tr("Malzname", "Malt name")}
+                        onChange={(e) => {
+                          const upd = [...draft.malts];
+                          upd[idx] = { ...m, name: e.target.value };
+                          onChange({ malts: upd } as Partial<T>);
+                        }}
+                      />
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <Field
+                          label={
+                            draft.og_mode === "target_og"
+                              ? tr("Anteil (%)", "Share (%)")
+                              : tr("Menge (kg)", "Amount (kg)")
+                          }
+                        >
+                          {draft.og_mode === "target_og" ? (
+                            <Input
+                              type="number"
+                              inputMode="decimal"
+                              step="1"
+                              disabled={readOnly}
+                              value={m.share_pct}
+                              onChange={(e) => {
+                                const upd = [...draft.malts];
+                                upd[idx] = { ...m, share_pct: Number(e.target.value) };
+                                onChange({ malts: upd } as Partial<T>);
+                              }}
+                            />
+                          ) : (
+                            <Input
+                              type="number"
+                              inputMode="decimal"
+                              step="0.1"
+                              disabled={readOnly}
+                              value={m.amount_kg}
+                              onChange={(e) => {
+                                const upd = [...draft.malts];
+                                upd[idx] = { ...m, amount_kg: Number(e.target.value) };
+                                onChange({ malts: upd } as Partial<T>);
+                              }}
+                            />
+                          )}
+                        </Field>
+
+                        <Field label={tr("Farbe (EBC)", "Color (EBC)")}>
+                          <div className="flex items-center gap-1.5">
+                            <Input
+                              type="number"
+                              inputMode="decimal"
+                              step="0.5"
+                              disabled={readOnly}
+                              value={m.color_ebc}
+                              onChange={(e) => {
+                                const upd = [...draft.malts];
+                                upd[idx] = { ...m, color_ebc: Number(e.target.value) };
+                                onChange({ malts: upd } as Partial<T>);
+                              }}
+                            />
+                            <BeerColorBadge
+                              ebc={m.color_ebc}
+                              ebcMin={m.color_ebc_min}
+                              ebcMax={m.color_ebc_max}
+                              size="sm"
+                            />
+                          </div>
+                        </Field>
+
+                        <Field label={tr("Zugabe (Maische)", "Mash Step")} className="col-span-2 sm:col-span-1">
+                          <Select
+                            disabled={readOnly}
+                            value={m.mash_step_index ?? ""}
+                            onChange={(e) => {
+                              const upd = [...draft.malts];
+                              upd[idx] = {
+                                ...m,
+                                mash_step_index:
+                                  e.target.value === "" ? null : Number(e.target.value),
+                              };
+                              onChange({ malts: upd } as Partial<T>);
+                            }}
+                          >
+                            <option value="">
+                              {draft.mash_steps[0]
+                                ? `1. ${draft.mash_steps[0].name}`
+                                : tr("Einmaischen", "Mash-In")}
+                            </option>
+                            {draft.mash_steps.map((step, sIdx) =>
+                              sIdx === 0 ? null : (
+                                <option key={sIdx} value={sIdx}>
+                                  {sIdx + 1}. {step.name} ({step.temp_c} °C)
+                                </option>
+                              )
+                            )}
+                          </Select>
+                        </Field>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-stone-200/70 dark:border-stone-700/70 pt-2 text-xs tabular-nums">
+                        <span className="font-semibold text-stone-900 dark:text-stone-100">
+                          {draft.og_mode === "target_og"
+                            ? calcItem
+                              ? `${formatNum(calcItem.amount_kg, 2)} kg`
+                              : "–"
+                            : calcItem
+                              ? `${formatNum(calcItem.share_pct, 1)} %`
+                              : "–"}
+                        </span>
+                        <span className="text-stone-500 dark:text-stone-400">
+                          {calcItem ? `${formatNum(calcItem.cost_eur, 2)} €` : "–"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Malt Table */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-800/60 text-left text-xs font-semibold text-stone-500 dark:text-stone-400">
@@ -870,8 +1107,8 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                     <tr>
                       <td colSpan={8} className="px-4 py-7 text-center text-stone-400">
                         {tr(
-                          "Ziehe Malze aus der Palette rechts hierher oder klicke auf „+ Malz“.",
-                          'Drag malts from the palette on the right or click "+ Malt".'
+                          "Klicke auf „+ Malz“ oder öffne die Zutaten-Palette.",
+                          'Click "+ Malt" or open the ingredient palette.'
                         )}
                       </td>
                     </tr>
@@ -1097,7 +1334,279 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                 )
               }
             />
-            <div className="overflow-x-auto">
+            {/* Mobile & Landscape-Phone Hop Cards */}
+            <div className="lg:hidden p-3 sm:p-4 space-y-2.5">
+              {draft.hops.length === 0 ? (
+                <p className="py-6 text-center text-xs text-stone-400">
+                  {tr(
+                    "Klicke auf „+ Hopfen“, um eine Hopfengabe hinzuzufügen.",
+                    'Click "+ Hop" to add a hop addition.'
+                  )}
+                </p>
+              ) : (
+                draft.hops.map((h, idx) => {
+                  const calcHop = calc.hops[idx];
+                  const isDry = h.addition_stage === "stopfen";
+                  const isWp = h.addition_stage === "whirlpool";
+                  const useTargetShare =
+                    draft.ibu_mode === "target_ibu" && !isDry && !h.use_ratio_dosage;
+
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/45 p-3 space-y-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Select
+                          disabled={readOnly}
+                          className="flex-1"
+                          value={h.hop_id ?? ""}
+                          onChange={(e) => {
+                            const sel = invHops.find((ih) => ih.id === Number(e.target.value));
+                            const upd = [...draft.hops];
+                            if (sel) {
+                              upd[idx] = {
+                                ...h,
+                                hop_id: sel.id,
+                                name: sel.name,
+                                alpha_acid_pct: sel.alpha_acid_pct,
+                                alpha_acid_min: sel.alpha_acid_min,
+                                alpha_acid_max: sel.alpha_acid_max,
+                                hop_form: sel.hop_form,
+                                aroma_notes: sel.aroma_notes,
+                                price_per_100g: sel.price_per_100g,
+                              };
+                            }
+                            onChange({ hops: upd } as Partial<T>);
+                          }}
+                        >
+                          <option value="">{h.name}</option>
+                          {invHops.map((ih) => (
+                            <option key={ih.id} value={ih.id}>
+                              {ih.name} ({ih.alpha_acid_pct}%)
+                            </option>
+                          ))}
+                        </Select>
+                        {!readOnly && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={tr("Hopfen entfernen", "Remove hop")}
+                            onClick={() =>
+                              onChange({
+                                hops: draft.hops.filter((_, i) => i !== idx),
+                              } as Partial<T>)
+                            }
+                          >
+                            <Trash2 className="h-4 w-4 text-rose-600" />
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <Field label={tr("Zeitpunkt", "Stage")}>
+                          <Select
+                            disabled={readOnly}
+                            value={h.addition_stage}
+                            onChange={(e) => {
+                              const stage = e.target.value as HopStage;
+                              const upd = [...draft.hops];
+                              upd[idx] = {
+                                ...h,
+                                addition_stage: stage,
+                                use_ratio_dosage:
+                                  stage === "stopfen" ? true : h.use_ratio_dosage,
+                                boil_time_min:
+                                  stage === "stopfen"
+                                    ? 0
+                                    : stage === "whirlpool"
+                                      ? h.boil_time_min || 15
+                                      : h.boil_time_min || draft.boil_time_min,
+                                whirlpool_temp_c:
+                                  stage === "whirlpool" ? h.whirlpool_temp_c ?? 80 : h.whirlpool_temp_c,
+                              };
+                              onChange({ hops: upd } as Partial<T>);
+                            }}
+                          >
+                            {Object.entries(dict.hopStage).map(([k, lbl]) => (
+                              <option key={k} value={k}>
+                                {lbl}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+
+                        <Field label={tr("Alphasäure (%)", "Alpha Acid (%)")}>
+                          <Input
+                            type="number"
+                            inputMode="decimal"
+                            step="0.1"
+                            disabled={readOnly}
+                            value={h.alpha_acid_pct}
+                            onChange={(e) => {
+                              const upd = [...draft.hops];
+                              upd[idx] = { ...h, alpha_acid_pct: Number(e.target.value) };
+                              onChange({ hops: upd } as Partial<T>);
+                            }}
+                          />
+                        </Field>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <Field
+                          label={
+                            isDry
+                              ? tr("Stopfdauer (Tage)", "Dry Hop Duration (days)")
+                              : isWp
+                                ? tr("Standzeit (min) / Temp. (°C)", "Steep Time (min) / Temp. (°C)")
+                                : tr("Kochzeit (min)", "Boil Time (min)")
+                          }
+                        >
+                          {isDry ? (
+                            <div className="flex items-center gap-1.5">
+                              <Input
+                                type="number"
+                                inputMode="numeric"
+                                disabled={readOnly}
+                                value={h.dry_hop_days ?? 4}
+                                onChange={(e) => {
+                                  const upd = [...draft.hops];
+                                  upd[idx] = { ...h, dry_hop_days: Number(e.target.value) };
+                                  onChange({ hops: upd } as Partial<T>);
+                                }}
+                              />
+                              <span className="text-xs text-stone-400 shrink-0">
+                                {tr("Tage", "days")}
+                              </span>
+                            </div>
+                          ) : isWp ? (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  type="number"
+                                  inputMode="numeric"
+                                  disabled={readOnly}
+                                  value={h.boil_time_min}
+                                  onChange={(e) => {
+                                    const upd = [...draft.hops];
+                                    upd[idx] = { ...h, boil_time_min: Number(e.target.value) };
+                                    onChange({ hops: upd } as Partial<T>);
+                                  }}
+                                />
+                                <span className="text-xs text-stone-400 shrink-0">min</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  type="number"
+                                  inputMode="decimal"
+                                  disabled={readOnly}
+                                  value={h.whirlpool_temp_c ?? 80}
+                                  onChange={(e) => {
+                                    const upd = [...draft.hops];
+                                    upd[idx] = { ...h, whirlpool_temp_c: Number(e.target.value) };
+                                    onChange({ hops: upd } as Partial<T>);
+                                  }}
+                                />
+                                <span className="text-xs text-stone-400 shrink-0">°C</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <Input
+                                type="number"
+                                inputMode="numeric"
+                                disabled={readOnly}
+                                value={h.boil_time_min}
+                                onChange={(e) => {
+                                  const upd = [...draft.hops];
+                                  upd[idx] = { ...h, boil_time_min: Number(e.target.value) };
+                                  onChange({ hops: upd } as Partial<T>);
+                                }}
+                              />
+                              <span className="text-xs text-stone-400 shrink-0">min</span>
+                            </div>
+                          )}
+                        </Field>
+
+                        <Field label={tr("Dosierung", "Dosage")}>
+                          <div className="flex items-center gap-1.5">
+                            {useTargetShare ? (
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                step="5"
+                                disabled={readOnly}
+                                value={h.ibu_share_pct}
+                                onChange={(e) => {
+                                  const upd = [...draft.hops];
+                                  upd[idx] = { ...h, ibu_share_pct: Number(e.target.value) };
+                                  onChange({ hops: upd } as Partial<T>);
+                                }}
+                              />
+                            ) : h.use_ratio_dosage ? (
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                step="0.1"
+                                disabled={readOnly}
+                                value={h.dosage_g_per_l}
+                                onChange={(e) => {
+                                  const upd = [...draft.hops];
+                                  upd[idx] = { ...h, dosage_g_per_l: Number(e.target.value) };
+                                  onChange({ hops: upd } as Partial<T>);
+                                }}
+                              />
+                            ) : (
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                step="1"
+                                disabled={readOnly}
+                                value={h.amount_g}
+                                onChange={(e) => {
+                                  const upd = [...draft.hops];
+                                  upd[idx] = { ...h, amount_g: Number(e.target.value) };
+                                  onChange({ hops: upd } as Partial<T>);
+                                }}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              disabled={readOnly}
+                              onClick={() => {
+                                const upd = [...draft.hops];
+                                upd[idx] = { ...h, use_ratio_dosage: !h.use_ratio_dosage };
+                                onChange({ hops: upd } as Partial<T>);
+                              }}
+                              className="shrink-0 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 whitespace-nowrap cursor-pointer"
+                            >
+                              {useTargetShare ? "% IBU" : h.use_ratio_dosage ? "g/L" : "g"}
+                            </button>
+                          </div>
+                        </Field>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-stone-200/70 dark:border-stone-700/70 pt-2 text-xs tabular-nums">
+                        <span className="font-semibold text-stone-900 dark:text-stone-100">
+                          {calcHop ? `${formatNum(calcHop.amount_g, 0)} g` : "–"}
+                          {calcHop && (
+                            <span className="ml-1.5 font-normal text-stone-500 dark:text-stone-400">
+                              ({formatNum(calcHop.dosage_g_per_l, 1)} g/L)
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          {calcHop ? `${formatNum(calcHop.ibu_contribution, 1)} IBU` : "–"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Hop Table */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-800/60 text-left text-xs font-semibold text-stone-500 dark:text-stone-400">
@@ -1117,8 +1626,8 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                     <tr>
                       <td colSpan={9} className="px-4 py-7 text-center text-stone-400">
                         {tr(
-                          "Ziehe Hopfen aus der Palette hierher oder klicke auf „+ Hopfen“.",
-                          'Drag hops from the palette or click "+ Hop".'
+                          "Klicke auf „+ Hopfen“ oder öffne die Zutaten-Palette.",
+                          'Click "+ Hop" or open the ingredient palette.'
                         )}
                       </td>
                     </tr>
@@ -1411,7 +1920,7 @@ export function RecipeEditorTab<T extends BrewableEntity>({
               <div className="p-4 space-y-2.5">
                 {draft.yeasts.length === 0 ? (
                   <p className="text-center text-xs text-stone-400 py-4">
-                    {tr("Hefe aus der Palette hierher ziehen…", "Drag yeast from the palette here…")}
+                    {tr("Klicke auf „+ Hefe“, um eine Hefe hinzuzufügen.", 'Click "+ Yeast" to add a yeast.')}
                   </p>
                 ) : (
                   draft.yeasts.map((y, idx) => {
@@ -1566,8 +2075,8 @@ export function RecipeEditorTab<T extends BrewableEntity>({
                 {draft.miscs.length === 0 ? (
                   <p className="text-center text-xs text-stone-400 py-4">
                     {tr(
-                      "Weitere Zutaten aus der Palette hierher ziehen…",
-                      "Drag other ingredients from the palette here…"
+                      "Klicke auf „+ Zutat“, um eine weitere Zutat hinzuzufügen.",
+                      'Click "+ Adjunct" to add another ingredient.'
                     )}
                   </p>
                 ) : (
@@ -1683,10 +2192,12 @@ export function RecipeEditorTab<T extends BrewableEntity>({
         </div>
       </div>
 
-      {/* Right Sticky DnD Ingredient Palette */}
-      <div className={`xl:col-span-3 ${readOnly ? "pointer-events-none opacity-50" : ""}`}>
-        <IngredientPalette onQuickAdd={handleAddFromPalette} />
-      </div>
+      {/* Right Sticky DnD Ingredient Palette (wide desktop only, collapsible) */}
+      {paletteOpen && !readOnly && (
+        <div className="hidden xl:block xl:col-span-3 min-w-0">
+          <IngredientPalette onQuickAdd={handleAddFromPalette} />
+        </div>
+      )}
     </div>
   );
 }

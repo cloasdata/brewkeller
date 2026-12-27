@@ -101,6 +101,7 @@ export function CalendarPage() {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(() => toIsoDate(new Date()));
 
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -501,33 +502,47 @@ export function CalendarPage() {
             ))}
           </div>
 
-          <div className="p-4">
-            <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-stone-500 dark:text-stone-400 mb-1.5">
+          <div className="p-3 sm:p-4 space-y-3">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] sm:text-xs font-semibold text-stone-500 dark:text-stone-400">
               {weekdays.map((w) => (
                 <div key={w} className="py-1">
                   {w}
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {monthCells.map((cell) => {
                 if (!cell.date) {
                   return (
                     <div
                       key={cell.iso}
-                      className="min-h-24 rounded-lg bg-stone-50/40 dark:bg-stone-950/30"
+                      className="min-h-12 sm:min-h-24 rounded-lg bg-stone-50/40 dark:bg-stone-950/30"
                     />
                   );
                 }
                 const items = timelineByDate.get(cell.iso) ?? [];
                 const isToday = cell.iso === todayIso;
+                const isSelected = cell.iso === selectedDateIso;
                 const inAnyBrewWindow = activeWindowRanges.some(
                   (r) => cell.iso >= r.start && cell.iso <= r.end
                 );
                 return (
                   <div
                     key={cell.iso}
-                    className={`min-h-24 rounded-lg border p-1.5 flex flex-col gap-1 ${
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedDateIso(cell.iso)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedDateIso(cell.iso);
+                      }
+                    }}
+                    className={`min-h-12 sm:min-h-24 rounded-lg border p-1 sm:p-1.5 flex flex-col gap-1 cursor-pointer sm:cursor-default transition-colors ${
+                      isSelected
+                        ? "ring-2 ring-[var(--bk-primary)] sm:ring-0"
+                        : ""
+                    } ${
                       isToday
                         ? "border-amber-500 bg-amber-50/40 dark:bg-amber-950/20"
                         : inAnyBrewWindow
@@ -552,7 +567,38 @@ export function CalendarPage() {
                         />
                       )}
                     </div>
-                    <div className="space-y-1">
+
+                    {/* Compact dot indicators on narrow mobile screens */}
+                    {items.length > 0 && (
+                      <div className="flex sm:hidden flex-wrap items-center gap-0.5 pt-0.5">
+                        {items.slice(0, 4).map((it) => (
+                          <span
+                            key={it.id}
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              it.kind === "event"
+                                ? "bg-amber-500"
+                                : it.kind === "brew_reminder" || it.kind === "order_reminder"
+                                  ? "bg-rose-500"
+                                  : it.kind === "brew_day"
+                                    ? "bg-sky-500"
+                                    : it.kind === "brew_bottling"
+                                      ? "bg-indigo-500"
+                                      : it.kind === "order_due"
+                                        ? "bg-violet-500"
+                                        : "bg-emerald-500"
+                            }`}
+                          />
+                        ))}
+                        {items.length > 4 && (
+                          <span className="text-[9px] font-bold text-stone-400 leading-none">
+                            +{items.length - 4}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Full event chips on wider screens */}
+                    <div className="hidden sm:block space-y-1">
                       {items.map((it) => {
                         const badge = KIND_BADGE[it.kind];
                         const itTitle = lang === "en" ? it.title_en || it.title : it.title;
@@ -578,6 +624,65 @@ export function CalendarPage() {
                 );
               })}
             </div>
+
+            {/* Mobile Selected Day Agenda */}
+            {(() => {
+              const dayItems = timelineByDate.get(selectedDateIso) ?? [];
+              return (
+                <div className="sm:hidden rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-950/60 p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-bold text-stone-800 dark:text-stone-200">
+                    <span>{formatDate(selectedDateIso)}</span>
+                    <span className="text-[11px] font-medium text-stone-500">
+                      {dayItems.length}{" "}
+                      {dayItems.length === 1
+                        ? tr("Eintrag", "entry")
+                        : tr("Einträge", "entries")}
+                    </span>
+                  </div>
+                  {dayItems.length === 0 ? (
+                    <p className="text-xs text-stone-400">
+                      {tr(
+                        "Keine Termine an diesem Tag. Tippe auf einen markierten Tag im Kalender.",
+                        "No entries on this day. Tap a marked date in the calendar."
+                      )}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {dayItems.map((it) => {
+                        const itTitle = lang === "en" ? it.title_en || it.title : it.title;
+                        const itSub = lang === "en" ? it.subtitle_en || it.subtitle : it.subtitle;
+                        const content = (
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-3 py-2 text-xs">
+                            <div className="min-w-0">
+                              <span
+                                className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${KIND_BADGE[it.kind]}`}
+                              >
+                                {kindLabel[it.kind]}
+                              </span>
+                              <div className="mt-1 font-semibold text-stone-900 dark:text-stone-100">
+                                {itTitle}
+                              </div>
+                              {itSub && (
+                                <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                                  {itSub}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                        return it.link_path ? (
+                          <Link key={it.id} to={it.link_path} className="block hover:opacity-90">
+                            {content}
+                          </Link>
+                        ) : (
+                          <div key={it.id}>{content}</div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </Card>
       )}
@@ -768,7 +873,7 @@ export function CalendarPage() {
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Art", "Type")}>
               <Select
                 value={form.event_type}
@@ -790,7 +895,7 @@ export function CalendarPage() {
               />
             </Field>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field
               label={tr("Mindestvorlauf (Wochen)", "Lead Time (Weeks)")}
               hint={tr("Spätester Brautag", "Latest brew day")}
@@ -883,7 +988,7 @@ export function CalendarPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Geplantes Rezept", "Planned Recipe")}>
               <Select
                 value={form.recipe_id}

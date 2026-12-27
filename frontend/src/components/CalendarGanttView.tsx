@@ -272,13 +272,16 @@ export function CalendarGanttView({
                   key={m}
                   type="button"
                   onClick={() => setZoomMonths(m)}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                  className={`rounded-md px-2 sm:px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                     zoomMonths === m
                       ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] shadow-xs"
                       : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100"
                   }`}
                 >
-                  {m} {tr("Monate", "Months")}
+                  <span className="sm:hidden">{m}M</span>
+                  <span className="hidden sm:inline">
+                    {m} {tr("Monate", "Months")}
+                  </span>
                 </button>
               ))}
             </div>
@@ -401,10 +404,10 @@ export function CalendarGanttView({
 
       {/* Gantt Grid */}
       <div className="overflow-x-auto">
-        <div className="min-w-[780px]">
+        <div className="min-w-[620px] sm:min-w-[780px]">
           {/* Timeline Header Row */}
-          <div className="flex border-b border-stone-200 dark:border-stone-800 bg-stone-50/80 dark:bg-stone-900/60">
-            <div className="w-60 sm:w-64 shrink-0 border-r border-stone-200 dark:border-stone-800 px-4 py-2.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
+          <div className="flex border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900">
+            <div className="sticky left-0 z-30 w-36 sm:w-56 lg:w-64 shrink-0 border-r border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900 px-3 sm:px-4 py-2.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
               {tr("Eintrag", "Item")}
             </div>
             <div className="relative flex-1 h-9">
@@ -463,8 +466,8 @@ export function CalendarGanttView({
                     key={track.id}
                     className="flex items-stretch hover:bg-stone-50/70 dark:hover:bg-stone-800/30 transition-colors"
                   >
-                    {/* Left Track Label */}
-                    <div className="w-60 sm:w-64 shrink-0 border-r border-stone-200/80 dark:border-stone-800 px-4 py-2.5 flex items-center justify-between gap-2">
+                    {/* Left Track Label (sticky for horizontal scrolling on narrow screens) */}
+                    <div className="sticky left-0 z-20 w-36 sm:w-56 lg:w-64 shrink-0 border-r border-stone-200/80 dark:border-stone-800 bg-white dark:bg-stone-900 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5 sm:gap-2">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-1.5 min-w-0">
                           {trackIcon(track.track_type)}
@@ -486,7 +489,7 @@ export function CalendarGanttView({
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400">
-                          <span className="truncate max-w-[130px]">{subtitle}</span>
+                          <span className="truncate max-w-[92px] sm:max-w-[130px]">{subtitle}</span>
                           {track.volume_l !== null && track.volume_l > 0 && (
                             <span className="tabular-nums text-stone-400">
                               · {formatNum(track.volume_l, 0)} L

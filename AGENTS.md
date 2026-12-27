@@ -103,6 +103,9 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs `backend`, `frontend`, and a
      3. Merge the release-prep PR into `main` with green CI.
      4. Create and push an annotated SemVer tag on `main`: `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`.
    - The release workflow verifies that the tag is on `main`, matches all version files, passes tests, builds the Windows Portable ZIP, and publishes the GitHub Release.
+4. **Copy-Paste Git Handoff Instructions:**
+   - Whenever code changes remain uncommitted at the end of a task, always include a step-by-step Git handoff section with ready-to-copy PowerShell code blocks.
+   - Cover branch creation (`feat/...`, `fix/...`, etc.), status check, staging, a concrete Conventional Commit message, pushing to `origin`, opening a Pull Request, and cleaning up locally after merge.
 
 ## 6. Copy & Technical Writing Rules (ASD-STE100 & Anti-Slop)
 

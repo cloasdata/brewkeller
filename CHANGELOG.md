@@ -6,6 +6,14 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Replaced the crowded mobile top navigation with a slide-over drawer below `1024px` (`lg:`), keeping full content width on portrait and landscape smartphones and adding mobile sign-out access.
+- Fixed horizontal viewport overflow caused by browser default `<fieldset>` minimum widths and fixed-width filter inputs.
+- Added responsive card layouts for malt and hop editors, water treatment rows, recent brews, ingredients, tastings, CRM orders, and user management on small viewports.
+- Made the drag-and-drop ingredient palette desktop-only (`xl:`) and collapsible so editors use the full width by default.
+- Improved Brew Calendar mobile usability with a sticky timeline label column and a tappable daily agenda in monthly view.
+- Made modals, the Setup Wizard, and the Brew Sheet screen preview fit portrait and landscape smartphone viewports while preserving A4 print layouts.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added
