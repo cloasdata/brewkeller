@@ -1,13 +1,16 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from brewkeller.schemas.validators import validate_http_url
 
 
 class MaltBase(BaseModel):
     name: str = Field(min_length=1, max_length=140)
     category: str = Field(default="Basismalz", max_length=50)
+    malt_form: str = Field(default="ungeschrotet", max_length=30)
     color_ebc: float = Field(default=3.5, ge=0.0, le=2000.0)
     color_ebc_min: float | None = Field(default=None, ge=0.0, le=2000.0)
     color_ebc_max: float | None = Field(default=None, ge=0.0, le=2000.0)
@@ -16,7 +19,18 @@ class MaltBase(BaseModel):
     stock_kg: float = Field(default=0.0, ge=0.0)
     price_per_kg: float = Field(default=2.8, ge=0.0)
     supplier_id: int | None = None
+    supplier_sku: str = Field(default="", max_length=80)
+    product_url: str = Field(default="", max_length=500)
+    storage_location: str = Field(default="", max_length=120)
+    lot_number: str = Field(default="", max_length=80)
+    best_before_date: date | None = None
+    received_date: date | None = None
     notes: str = ""
+
+    @field_validator("product_url")
+    @classmethod
+    def _check_product_url(cls, value: str) -> str:
+        return validate_http_url(value) or ""
 
 
 class MaltCreate(MaltBase):
@@ -26,6 +40,7 @@ class MaltCreate(MaltBase):
 class MaltUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=140)
     category: str | None = None
+    malt_form: str | None = Field(default=None, max_length=30)
     color_ebc: float | None = Field(default=None, ge=0.0, le=2000.0)
     color_ebc_min: float | None = Field(default=None, ge=0.0, le=2000.0)
     color_ebc_max: float | None = Field(default=None, ge=0.0, le=2000.0)
@@ -34,7 +49,18 @@ class MaltUpdate(BaseModel):
     stock_kg: float | None = Field(default=None, ge=0.0)
     price_per_kg: float | None = Field(default=None, ge=0.0)
     supplier_id: int | None = None
+    supplier_sku: str | None = Field(default=None, max_length=80)
+    product_url: str | None = Field(default=None, max_length=500)
+    storage_location: str | None = Field(default=None, max_length=120)
+    lot_number: str | None = Field(default=None, max_length=80)
+    best_before_date: date | None = None
+    received_date: date | None = None
     notes: str | None = None
+
+    @field_validator("product_url")
+    @classmethod
+    def _check_product_url(cls, value: str | None) -> str | None:
+        return validate_http_url(value)
 
 
 class MaltRead(MaltBase):
@@ -42,6 +68,7 @@ class MaltRead(MaltBase):
 
     id: int
     supplier_name: str = ""
+    supplier_search_url_template: str = ""
     created_at: datetime
     updated_at: datetime
 
@@ -57,8 +84,19 @@ class HopBase(BaseModel):
     stock_g: float = Field(default=0.0, ge=0.0)
     price_per_100g: float = Field(default=5.5, ge=0.0)
     supplier_id: int | None = None
+    supplier_sku: str = Field(default="", max_length=80)
+    product_url: str = Field(default="", max_length=500)
+    storage_location: str = Field(default="", max_length=120)
+    lot_number: str = Field(default="", max_length=80)
+    best_before_date: date | None = None
+    received_date: date | None = None
     aroma_notes: str = ""
     notes: str = ""
+
+    @field_validator("product_url")
+    @classmethod
+    def _check_product_url(cls, value: str) -> str:
+        return validate_http_url(value) or ""
 
 
 class HopCreate(HopBase):
@@ -76,8 +114,19 @@ class HopUpdate(BaseModel):
     stock_g: float | None = Field(default=None, ge=0.0)
     price_per_100g: float | None = Field(default=None, ge=0.0)
     supplier_id: int | None = None
+    supplier_sku: str | None = Field(default=None, max_length=80)
+    product_url: str | None = Field(default=None, max_length=500)
+    storage_location: str | None = Field(default=None, max_length=120)
+    lot_number: str | None = Field(default=None, max_length=80)
+    best_before_date: date | None = None
+    received_date: date | None = None
     aroma_notes: str | None = None
     notes: str | None = None
+
+    @field_validator("product_url")
+    @classmethod
+    def _check_product_url(cls, value: str | None) -> str | None:
+        return validate_http_url(value)
 
 
 class HopRead(HopBase):
@@ -85,6 +134,7 @@ class HopRead(HopBase):
 
     id: int
     supplier_name: str = ""
+    supplier_search_url_template: str = ""
     created_at: datetime
     updated_at: datetime
 
@@ -103,7 +153,18 @@ class YeastBase(BaseModel):
     stock_units: float = Field(default=0.0, ge=0.0)
     price_per_unit: float = Field(default=4.5, ge=0.0)
     supplier_id: int | None = None
+    supplier_sku: str = Field(default="", max_length=80)
+    product_url: str = Field(default="", max_length=500)
+    storage_location: str = Field(default="", max_length=120)
+    lot_number: str = Field(default="", max_length=80)
+    best_before_date: date | None = None
+    received_date: date | None = None
     notes: str = ""
+
+    @field_validator("product_url")
+    @classmethod
+    def _check_product_url(cls, value: str) -> str:
+        return validate_http_url(value) or ""
 
 
 class YeastCreate(YeastBase):
@@ -124,7 +185,18 @@ class YeastUpdate(BaseModel):
     stock_units: float | None = Field(default=None, ge=0.0)
     price_per_unit: float | None = Field(default=None, ge=0.0)
     supplier_id: int | None = None
+    supplier_sku: str | None = Field(default=None, max_length=80)
+    product_url: str | None = Field(default=None, max_length=500)
+    storage_location: str | None = Field(default=None, max_length=120)
+    lot_number: str | None = Field(default=None, max_length=80)
+    best_before_date: date | None = None
+    received_date: date | None = None
     notes: str | None = None
+
+    @field_validator("product_url")
+    @classmethod
+    def _check_product_url(cls, value: str | None) -> str | None:
+        return validate_http_url(value)
 
 
 class YeastRead(YeastBase):
@@ -132,6 +204,7 @@ class YeastRead(YeastBase):
 
     id: int
     supplier_name: str = ""
+    supplier_search_url_template: str = ""
     created_at: datetime
     updated_at: datetime
 
@@ -145,7 +218,18 @@ class MiscIngredientBase(BaseModel):
     stock_amount: float = Field(default=0.0, ge=0.0)
     price_per_unit: float = Field(default=0.0, ge=0.0)
     supplier_id: int | None = None
+    supplier_sku: str = Field(default="", max_length=80)
+    product_url: str = Field(default="", max_length=500)
+    storage_location: str = Field(default="", max_length=120)
+    lot_number: str = Field(default="", max_length=80)
+    best_before_date: date | None = None
+    received_date: date | None = None
     notes: str = ""
+
+    @field_validator("product_url")
+    @classmethod
+    def _check_product_url(cls, value: str) -> str:
+        return validate_http_url(value) or ""
 
 
 class MiscIngredientCreate(MiscIngredientBase):
@@ -161,7 +245,18 @@ class MiscIngredientUpdate(BaseModel):
     stock_amount: float | None = Field(default=None, ge=0.0)
     price_per_unit: float | None = Field(default=None, ge=0.0)
     supplier_id: int | None = None
+    supplier_sku: str | None = Field(default=None, max_length=80)
+    product_url: str | None = Field(default=None, max_length=500)
+    storage_location: str | None = Field(default=None, max_length=120)
+    lot_number: str | None = Field(default=None, max_length=80)
+    best_before_date: date | None = None
+    received_date: date | None = None
     notes: str | None = None
+
+    @field_validator("product_url")
+    @classmethod
+    def _check_product_url(cls, value: str | None) -> str | None:
+        return validate_http_url(value)
 
 
 class MiscIngredientRead(MiscIngredientBase):
@@ -169,6 +264,7 @@ class MiscIngredientRead(MiscIngredientBase):
 
     id: int
     supplier_name: str = ""
+    supplier_search_url_template: str = ""
     created_at: datetime
     updated_at: datetime
 

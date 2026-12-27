@@ -35,3 +35,18 @@ def validate_image_url(value: str | None) -> str | None:
             )
         return cleaned
     raise ValueError("Image URL must start with http://, https://, or data:image/.")
+
+
+def validate_http_url(value: str | None) -> str | None:
+    """Validate optional external web URLs: allow empty string or http(s) URL."""
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return ""
+    lower = cleaned.lower()
+    if not lower.startswith(("http://", "https://")):
+        raise ValueError("URL must start with http:// or https://.")
+    if len(cleaned) > 500:
+        raise ValueError("URL must be 500 characters or fewer.")
+    return cleaned

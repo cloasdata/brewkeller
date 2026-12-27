@@ -17,8 +17,12 @@ import type {
   Customer,
   DashboardStats,
   Equipment,
+  GoodsReceipt,
+  GoodsReceiptCreatePayload,
   HealthResponse,
   Hop,
+  IngredientLabelDocument,
+  IngredientLabelRequest,
   LocalBackupFile,
   Malt,
   MiscIngredient,
@@ -29,6 +33,8 @@ import type {
   PublicTastingSession,
   RecipeDetail,
   RecipeSummary,
+  ShoppingListRequest,
+  ShoppingListResponse,
   Supplier,
   TastingSession,
   UserInfo,
@@ -987,3 +993,63 @@ export async function downloadBackupBlob(url: string, fallbackName: string): Pro
   a.remove();
   URL.revokeObjectURL(objUrl);
 }
+
+// --- Procurement, Goods Receipts & Abstract Labels ---
+export const useShoppingList = (payload: ShoppingListRequest, enabled = true) =>
+  useQuery({
+    queryKey: ["shopping-list", payload],
+    queryFn: () =>
+      apiRequest<ShoppingListResponse>("/api/procurement/shopping-list", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    enabled,
+  });
+
+export const useGoodsReceipts = () =>
+  useQuery({
+    queryKey: ["goods-receipts"],
+    queryFn: () => apiRequest<GoodsReceipt[]>("/api/procurement/receipts"),
+  });
+
+export const useCreateGoodsReceipt = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: GoodsReceiptCreatePayload) =>
+      apiRequest<GoodsReceipt>("/api/procurement/receipts", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["goods-receipts"] });
+      qc.invalidateQueries({ queryKey: ["shopping-list"] });
+      qc.invalidateQueries({ queryKey: ["malts"] });
+      qc.invalidateQueries({ queryKey: ["hops"] });
+      qc.invalidateQueries({ queryKey: ["yeasts"] });
+      qc.invalidateQueries({ queryKey: ["misc"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+};
+
+export const useDeleteGoodsReceipt = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<void>(`/api/procurement/receipts/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["goods-receipts"] });
+    },
+  });
+};
+
+export const useIngredientLabels = (payload: IngredientLabelRequest, enabled = true) =>
+  useQuery({
+    queryKey: ["ingredient-labels", payload],
+    queryFn: () =>
+      apiRequest<IngredientLabelDocument>("/api/procurement/labels", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    enabled,
+  });

@@ -1,19 +1,22 @@
 from __future__ import annotations
 
-from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text
+from datetime import date
+
+from sqlalchemy import Boolean, Date, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from brewkeller.db.base import Base, TimestampMixin
 
 
 class Malt(TimestampMixin, Base):
-    """Malt inventory item including EBC color range and supplier reference."""
+    """Malt inventory item including EBC color range, supplier link, and storage metadata."""
 
     __tablename__ = "malts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(140), nullable=False, unique=True)
     category: Mapped[str] = mapped_column(String(50), nullable=False, default="Basismalz")
+    malt_form: Mapped[str] = mapped_column(String(30), nullable=False, default="ungeschrotet")
     color_ebc: Mapped[float] = mapped_column(Float, nullable=False, default=3.5)
     color_ebc_min: Mapped[float | None] = mapped_column(Float, nullable=True)
     color_ebc_max: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -24,13 +27,19 @@ class Malt(TimestampMixin, Base):
     supplier_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    supplier_sku: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    product_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    storage_location: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    lot_number: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    best_before_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    received_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     supplier = relationship("Supplier", lazy="selectin")
 
 
 class Hop(TimestampMixin, Base):
-    """Hop inventory item including alpha-acid range and supplier reference."""
+    """Hop inventory item including alpha-acid range, supplier link, and storage metadata."""
 
     __tablename__ = "hops"
 
@@ -47,6 +56,12 @@ class Hop(TimestampMixin, Base):
     supplier_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    supplier_sku: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    product_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    storage_location: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    lot_number: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    best_before_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    received_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     aroma_notes: Mapped[str] = mapped_column(String(240), nullable=False, default="")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
@@ -54,7 +69,7 @@ class Hop(TimestampMixin, Base):
 
 
 class Yeast(TimestampMixin, Base):
-    """Yeast inventory item including attenuation range and supplier reference."""
+    """Yeast inventory item including attenuation range, supplier link, and storage metadata."""
 
     __tablename__ = "yeasts"
 
@@ -74,6 +89,12 @@ class Yeast(TimestampMixin, Base):
     supplier_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    supplier_sku: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    product_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    storage_location: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    lot_number: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    best_before_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    received_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     supplier = relationship("Supplier", lazy="selectin")
@@ -95,6 +116,12 @@ class MiscIngredient(TimestampMixin, Base):
     supplier_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    supplier_sku: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    product_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    storage_location: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    lot_number: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    best_before_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    received_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     supplier = relationship("Supplier", lazy="selectin")

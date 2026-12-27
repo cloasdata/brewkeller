@@ -122,6 +122,8 @@ export interface Supplier {
   name: string;
   website_url: string;
   catalog_url: string;
+  search_url_template: string;
+  is_default: boolean;
   country: string;
   email: string;
   notes: string;
@@ -476,6 +478,7 @@ export interface Malt {
   id: number;
   name: string;
   category: string;
+  malt_form: string;
   color_ebc: number;
   color_ebc_min: number | null;
   color_ebc_max: number | null;
@@ -485,6 +488,13 @@ export interface Malt {
   price_per_kg: number;
   supplier_id: number | null;
   supplier_name: string;
+  supplier_search_url_template: string;
+  supplier_sku: string;
+  product_url: string;
+  storage_location: string;
+  lot_number: string;
+  best_before_date: string | null;
+  received_date: string | null;
   notes: string;
 }
 
@@ -501,6 +511,13 @@ export interface Hop {
   price_per_100g: number;
   supplier_id: number | null;
   supplier_name: string;
+  supplier_search_url_template: string;
+  supplier_sku: string;
+  product_url: string;
+  storage_location: string;
+  lot_number: string;
+  best_before_date: string | null;
+  received_date: string | null;
   aroma_notes: string;
   notes: string;
 }
@@ -521,6 +538,13 @@ export interface Yeast {
   price_per_unit: number;
   supplier_id: number | null;
   supplier_name: string;
+  supplier_search_url_template: string;
+  supplier_sku: string;
+  product_url: string;
+  storage_location: string;
+  lot_number: string;
+  best_before_date: string | null;
+  received_date: string | null;
   notes: string;
 }
 
@@ -535,7 +559,171 @@ export interface MiscIngredient {
   price_per_unit: number;
   supplier_id: number | null;
   supplier_name: string;
+  supplier_search_url_template: string;
+  supplier_sku: string;
+  product_url: string;
+  storage_location: string;
+  lot_number: string;
+  best_before_date: string | null;
+  received_date: string | null;
   notes: string;
+}
+
+export type IngredientType = "malt" | "hop" | "yeast" | "misc";
+export type ReceiptConditionStatus = "ok" | "hinweis" | "reklamation";
+
+export interface ShoppingListRequest {
+  include_empty: boolean;
+  include_low: boolean;
+  include_expiring_days: number | null;
+  recipe_ids: number[];
+  brew_ids: number[];
+  only_missing: boolean;
+}
+
+export interface ShoppingListItem {
+  ingredient_type: IngredientType;
+  ingredient_id: number | null;
+  name: string;
+  category: string;
+  malt_form: string;
+  unit: string;
+  required_amount: number;
+  stock_amount: number;
+  missing_amount: number;
+  recommended_order_amount: number;
+  estimated_cost_eur: number;
+  unit_price_eur: number;
+  price_unit_label: string;
+  supplier_id: number | null;
+  supplier_name: string;
+  supplier_sku: string;
+  product_url: string;
+  shop_url: string;
+  storage_location: string;
+  best_before_date: string | null;
+  reasons: string[];
+  source_names: string[];
+}
+
+export interface ShoppingListSupplierGroup {
+  supplier_id: number | null;
+  supplier_name: string;
+  website_url: string;
+  search_url_template: string;
+  is_default_fallback: boolean;
+  estimated_total_eur: number;
+  items: ShoppingListItem[];
+}
+
+export interface ShoppingListResponse {
+  generated_at: string;
+  total_items: number;
+  estimated_total_eur: number;
+  default_supplier_id: number | null;
+  default_supplier_name: string;
+  groups: ShoppingListSupplierGroup[];
+}
+
+export interface GoodsReceiptItemInput {
+  ingredient_type: IngredientType;
+  ingredient_id: number | null;
+  ingredient_name_snapshot: string;
+  supplier_sku: string;
+  ordered_amount: number | null;
+  received_amount: number;
+  unit: string;
+  unit_price_eur: number | null;
+  lot_number: string;
+  best_before_date: string | null;
+  storage_location: string;
+  harvest_year: number | null;
+  measured_alpha_acid_pct: number | null;
+  malt_form: string;
+  inspection_ok: boolean;
+  inspection_notes: string;
+}
+
+export interface GoodsReceiptCreatePayload {
+  supplier_id: number | null;
+  supplier_name_snapshot: string;
+  reference_number: string;
+  received_date: string | null;
+  packaging_ok: boolean;
+  temperature_ok: boolean;
+  condition_status: ReceiptConditionStatus;
+  notes: string;
+  apply_to_inventory: boolean;
+  update_master_data: boolean;
+  items: GoodsReceiptItemInput[];
+}
+
+export interface GoodsReceiptItem extends GoodsReceiptItemInput {
+  id: number;
+  receipt_id: number;
+  applied_to_inventory: boolean;
+}
+
+export interface GoodsReceipt {
+  id: number;
+  supplier_id: number | null;
+  supplier_name_snapshot: string;
+  reference_number: string;
+  received_date: string;
+  packaging_ok: boolean;
+  temperature_ok: boolean;
+  condition_status: ReceiptConditionStatus;
+  notes: string;
+  items: GoodsReceiptItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LabelSelectionItem {
+  ingredient_type: IngredientType;
+  ingredient_id: number;
+  copies?: number;
+}
+
+export interface IngredientLabelRequest {
+  receipt_id?: number | null;
+  items?: LabelSelectionItem[];
+  base_url?: string;
+}
+
+export interface LabelAttribute {
+  key: string;
+  label_de: string;
+  label_en: string;
+  value: string;
+}
+
+export interface IngredientLabelItem {
+  label_id: string;
+  ingredient_type: IngredientType;
+  ingredient_id: number | null;
+  title: string;
+  subtitle: string;
+  category: string;
+  attributes: LabelAttribute[];
+  lot_number: string;
+  best_before_date: string | null;
+  received_date: string | null;
+  storage_location: string;
+  supplier_name: string;
+  supplier_sku: string;
+  quantity: number | null;
+  unit: string;
+  qr_path: string;
+  qr_payload: string;
+}
+
+export interface IngredientLabelDocument {
+  schema_version: string;
+  generated_at: string;
+  source_type: "goods_receipt" | "inventory";
+  source_reference: string;
+  items: IngredientLabelItem[];
 }
 
 export interface WaterProfile {

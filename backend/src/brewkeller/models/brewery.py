@@ -7,7 +7,7 @@ from brewkeller.db.base import Base, TimestampMixin
 
 
 class Supplier(TimestampMixin, Base):
-    """Supplier / maltster / shop for brewing ingredients (prepared for future catalog scraping)."""
+    """Supplier / maltster / shop for brewing ingredients."""
 
     __tablename__ = "suppliers"
 
@@ -15,6 +15,8 @@ class Supplier(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
     website_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
     catalog_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    search_url_template: Mapped[str] = mapped_column(String(400), nullable=False, default="")
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     country: Mapped[str] = mapped_column(String(60), nullable=False, default="Germany")
     email: Mapped[str] = mapped_column(String(160), nullable=False, default="")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")

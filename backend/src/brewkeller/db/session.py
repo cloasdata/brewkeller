@@ -233,8 +233,38 @@ def _ensure_incremental_columns(sync_conn: Connection) -> None:
         sync_conn,
         inspector,
         tables,
+        "suppliers",
+        [
+            ("search_url_template", "VARCHAR(400) NOT NULL DEFAULT ''"),
+            ("is_default", "BOOLEAN NOT NULL DEFAULT FALSE"),
+        ],
+    )
+
+    ingredient_procurement_columns = [
+        ("supplier_sku", "VARCHAR(80) NOT NULL DEFAULT ''"),
+        ("product_url", "VARCHAR(500) NOT NULL DEFAULT ''"),
+        ("storage_location", "VARCHAR(120) NOT NULL DEFAULT ''"),
+        ("lot_number", "VARCHAR(80) NOT NULL DEFAULT ''"),
+        ("best_before_date", "DATE"),
+        ("received_date", "DATE"),
+    ]
+    _add_missing_columns(
+        sync_conn,
+        inspector,
+        tables,
+        "malts",
+        [("malt_form", "VARCHAR(30) NOT NULL DEFAULT 'ungeschrotet'"), *ingredient_procurement_columns],
+    )
+    _add_missing_columns(sync_conn, inspector, tables, "hops", ingredient_procurement_columns)
+    _add_missing_columns(
+        sync_conn,
+        inspector,
+        tables,
         "yeasts",
-        [("aroma_profile", "VARCHAR(240) NOT NULL DEFAULT ''")],
+        [("aroma_profile", "VARCHAR(240) NOT NULL DEFAULT ''"), *ingredient_procurement_columns],
+    )
+    _add_missing_columns(
+        sync_conn, inspector, tables, "misc_ingredients", ingredient_procurement_columns
     )
     _add_missing_columns(
         sync_conn,

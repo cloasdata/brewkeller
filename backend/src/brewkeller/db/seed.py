@@ -18,6 +18,8 @@ from brewkeller.models import (
     Customer,
     Equipment,
     FermentationEntry,
+    GoodsReceipt,
+    GoodsReceiptItem,
     Hop,
     Malt,
     MiscIngredient,
@@ -42,6 +44,8 @@ async def clear_demo_and_domain_data(session: AsyncSession) -> None:
     for model in (
         TastingEntry,
         TastingSession,
+        GoodsReceiptItem,
+        GoodsReceipt,
         Order,
         Customer,
         BrewCalendarEvent,
@@ -90,10 +94,22 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
             founded_year=2026,
         )
         session.add(brewery)
+    sup_braupartner = Supplier(
+        name="Braupartner",
+        website_url="https://www.braupartner.de",
+        catalog_url="https://www.braupartner.de/rohstoffe",
+        search_url_template="https://www.braupartner.de/search?search={query}",
+        is_default=True,
+        country="Deutschland",
+        email="info@braupartner.de",
+        notes="Braurohstoffe, Malz in freier Mengenwahl, Hopfenpellets, Hefen und Brauhardware.",
+    )
     sup_weyermann = Supplier(
         name="Weyermann Spezialmalze",
         website_url="https://www.weyermann.de",
         catalog_url="https://www.weyermann.de/de-de/produkte/",
+        search_url_template="",
+        is_default=False,
         country="Deutschland",
         notes="Bamberger Mälzerei für deutsche und internationale Malze.",
     )
@@ -101,6 +117,8 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
         name="Hopfen der Welt",
         website_url="https://www.hopfen-der-welt.de",
         catalog_url="https://www.hopfen-der-welt.de/pellets-typ-90/",
+        search_url_template="https://www.hopfen-der-welt.de/search?sSearch={query}",
+        is_default=False,
         country="Deutschland",
         notes="Frischer Aromahopfen (Pellets Typ 90 & Dolden).",
     )
@@ -108,10 +126,12 @@ async def seed_demo_data_if_empty(session: AsyncSession) -> bool:
         name="Hobbybrauerversand",
         website_url="https://www.hobbybrauerversand.de",
         catalog_url="https://www.hobbybrauerversand.de/Rohstoffe",
+        search_url_template="https://www.hobbybrauerversand.de/navi.php?qs={query}",
+        is_default=False,
         country="Deutschland",
         notes="Vollsortiment für Hefen, Malz, Hopfen und Brauzubehör.",
     )
-    session.add_all([sup_weyermann, sup_hopfen, sup_hbv])
+    session.add_all([sup_braupartner, sup_weyermann, sup_hopfen, sup_hbv])
     await session.flush()
 
     # 1. Brewing equipment (including underlet water & heating energy source)
