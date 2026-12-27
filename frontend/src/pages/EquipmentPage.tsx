@@ -385,7 +385,7 @@ export function EquipmentPage() {
             />
           </Field>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Sudhausausbeute (%)", "Brewhouse Eff. (%)")}>
               <Input
                 type="number"
@@ -479,7 +479,7 @@ export function EquipmentPage() {
             </Select>
           </Field>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field
               label={tr("Maischebottich Netto (L)", "Mash Tun Net (L)")}
               hint={tr("Nutzvolumen (mit Freibord)", "Working volume (excl. headspace)")}
@@ -552,7 +552,7 @@ export function EquipmentPage() {
                   ) : null}
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5">
                   <Field label={tr("Sudpfanne Ø (cm)", "Kettle Ø (cm)")}>
                     <Input
                       type="number"
@@ -714,7 +714,7 @@ export function EquipmentPage() {
                 "Heating Energy & Automatic Consumption Estimate"
               )}
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Field label={tr("Energieträger", "Energy Source")}>
                 <Select
                   value={form.energy_source}
@@ -755,7 +755,7 @@ export function EquipmentPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Heizrate (°C/min)", "Heating Rate (°C/min)")}>
               <Input
                 type="number"

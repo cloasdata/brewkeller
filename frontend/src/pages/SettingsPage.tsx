@@ -382,7 +382,7 @@ export function SettingsPage() {
       </div>
 
       {/* Grouped Settings Tab Bar */}
-      <div className="flex flex-wrap gap-1.5 border-b border-stone-200 dark:border-stone-800 pb-3">
+      <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 border-b border-stone-200 dark:border-stone-800 pb-3 -mx-1 px-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -391,7 +391,7 @@ export function SettingsPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 active
                   ? "bg-[var(--bk-primary)] text-[var(--bk-primary-fg)] shadow-xs"
                   : "border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800"
@@ -1173,7 +1173,7 @@ export function SettingsPage() {
                         onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
                       />
                     </Field>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Field label={tr("Neues Passwort", "New Password")}>
                         <Input
                           required
@@ -1453,8 +1453,153 @@ export function SettingsPage() {
                       </div>
                     </form>
 
-                    {/* Existing users table */}
-                    <div className="overflow-x-auto rounded-xl border border-stone-200 dark:border-stone-800">
+                    {/* Mobile Existing Users Cards */}
+                    <div className="md:hidden space-y-2.5">
+                      {users.map((u) => {
+                        const isSelf = status?.user?.id === u.id;
+                        const isUserMaster = u.role === "braumeister" || u.is_admin;
+                        return (
+                          <div
+                            key={u.id}
+                            className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-3.5 space-y-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-semibold text-sm text-stone-900 dark:text-stone-100">
+                                  {u.display_name}{" "}
+                                  {isSelf && (
+                                    <span className="ml-1 rounded bg-stone-100 dark:bg-stone-800 px-1.5 py-0.5 text-[10px] font-medium text-stone-500">
+                                      {tr("Du", "You")}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-xs font-mono text-stone-400">@{u.username}</div>
+                              </div>
+                              {!isSelf && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  type="button"
+                                  title={tr("Benutzer löschen", "Delete user")}
+                                  onClick={async () => {
+                                    if (
+                                      !window.confirm(
+                                        tr(
+                                          `Benutzer „${u.username}“ löschen?`,
+                                          `Delete user "${u.username}"?`
+                                        )
+                                      )
+                                    ) {
+                                      return;
+                                    }
+                                    setUserFeedback(null);
+                                    try {
+                                      await deleteUser.mutateAsync(u.id);
+                                      setUserFeedback({
+                                        ok: true,
+                                        msg: tr("Benutzer gelöscht.", "User deleted."),
+                                      });
+                                    } catch (err) {
+                                      setUserFeedback({
+                                        ok: false,
+                                        msg:
+                                          err instanceof ApiError
+                                            ? err.detail
+                                            : tr("Löschen fehlgeschlagen.", "Delete failed."),
+                                      });
+                                    }
+                                  }}
+                                >
+                                  <Trash2 className="h-4 w-4 text-rose-600" />
+                                </Button>
+                              )}
+                            </div>
+
+                            <Select
+                              className="w-full text-xs"
+                              value={isUserMaster ? "braumeister" : "braugeselle"}
+                              disabled={isSelf || updateUser.isPending}
+                              onChange={async (e) => {
+                                setUserFeedback(null);
+                                try {
+                                  await updateUser.mutateAsync({
+                                    id: u.id,
+                                    payload: { role: e.target.value as UserRole },
+                                  });
+                                  setUserFeedback({
+                                    ok: true,
+                                    msg: tr("Rolle aktualisiert.", "Role updated."),
+                                  });
+                                } catch (err) {
+                                  setUserFeedback({
+                                    ok: false,
+                                    msg:
+                                      err instanceof ApiError
+                                        ? err.detail
+                                        : tr("Rolle konnte nicht geändert werden.", "Could not update role."),
+                                  });
+                                }
+                              }}
+                            >
+                              <option value="braugeselle">
+                                {tr("Braugeselle (Nur Lesen)", "Apprentice (Read-Only)")}
+                              </option>
+                              <option value="braumeister">
+                                {tr("Braumeister (Vollzugriff)", "Master Brewer (Full Access)")}
+                              </option>
+                            </Select>
+
+                            {resetPwUserId === u.id ? (
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  type="password"
+                                  minLength={10}
+                                  placeholder={tr("Neues Passwort…", "New password…")}
+                                  value={resetPwValue}
+                                  onChange={(e) => setResetPwValue(e.target.value)}
+                                  className="flex-1 text-xs"
+                                />
+                                <Button
+                                  size="sm"
+                                  type="button"
+                                  onClick={() => handleResetUserPassword(u.id)}
+                                >
+                                  {tr("Setzen", "Set")}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  type="button"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setResetPwUserId(null);
+                                    setResetPwValue("");
+                                  }}
+                                >
+                                  ✕
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                type="button"
+                                className="w-full"
+                                onClick={() => {
+                                  setResetPwUserId(u.id);
+                                  setResetPwValue("");
+                                }}
+                              >
+                                <KeyRound className="h-3.5 w-3.5" />{" "}
+                                {tr("Passwort setzen", "Reset Password")}
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Existing users table */}
+                    <div className="hidden md:block overflow-x-auto rounded-xl border border-stone-200 dark:border-stone-800">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-800/60 text-left text-xs font-semibold text-stone-500 dark:text-stone-400">

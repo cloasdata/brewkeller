@@ -360,6 +360,10 @@ html.dark[data-palette="sage"] {
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  fieldset {
+    min-width: 0;
+  }
 }
 
 @media print {

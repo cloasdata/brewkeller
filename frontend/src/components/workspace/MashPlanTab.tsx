@@ -715,7 +715,7 @@ export function MashPlanTab<T extends BrewableEntity>({ draft, onChange, readOnl
                 </span>
               )}
               <Select
-                className="w-64 text-xs"
+                className="w-full sm:w-64 text-xs"
                 value=""
                 onChange={(e) => {
                   const preset = mashPresets[e.target.value];

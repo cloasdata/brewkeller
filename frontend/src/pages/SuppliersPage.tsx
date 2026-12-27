@@ -79,8 +79,8 @@ export function SuppliersPage() {
             )}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative w-60">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <div className="relative w-full sm:w-60">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-stone-400" />
             <Input
               placeholder={tr("Lieferant suchen…", "Search suppliers…")}
@@ -217,7 +217,7 @@ export function SuppliersPage() {
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("Land", "Country")}>
               <Input
                 value={form.country}
