@@ -14,6 +14,7 @@ from brewkeller.models.calendar import BrewCalendarEvent
 from brewkeller.models.crm import Customer, Order
 from brewkeller.models.equipment import Equipment
 from brewkeller.models.ingredients import Hop, Malt, MiscIngredient, WaterProfile, Yeast
+from brewkeller.models.procurement import GoodsReceipt, GoodsReceiptItem
 from brewkeller.models.recipe import (
     Recipe,
     RecipeHop,
@@ -43,6 +44,8 @@ __all__ = [
     "Customer",
     "Equipment",
     "FermentationEntry",
+    "GoodsReceipt",
+    "GoodsReceiptItem",
     "Hop",
     "Malt",
     "MiscIngredient",

@@ -161,7 +161,46 @@ const STORED_LABEL_EN: Record<string, string> = {
   gewürz: "Spice",
   frucht: "Fruit",
   wasser: "Water",
+  ungeschrotet: "Uncrushed",
+  geschrotet: "Crushed",
+  ok: "OK",
+  hinweis: "Note",
+  reklamation: "Issue / Claim",
 };
+
+/** Resolve an external shop link from a direct product URL or supplier search URL template. */
+export function resolveShopUrl(
+  productUrl: string | null | undefined,
+  searchUrlTemplate: string | null | undefined,
+  query: string
+): string {
+  const direct = (productUrl ?? "").trim();
+  if (direct) return direct;
+  const tpl = (searchUrlTemplate ?? "").trim();
+  if (!tpl) return "";
+  if (tpl.includes("{query}")) {
+    return tpl.replace("{query}", encodeURIComponent(query.trim()));
+  }
+  return tpl;
+}
+
+export type BestBeforeState = "none" | "ok" | "soon" | "expired";
+
+/** Classify a best-before ISO date relative to today (default warning window: 30 days). */
+export function getBestBeforeState(
+  isoDate: string | null | undefined,
+  soonDays = 30
+): BestBeforeState {
+  if (!isoDate) return "none";
+  const target = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(target.getTime())) return "none";
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.floor((target.getTime() - today.getTime()) / 86_400_000);
+  if (diffDays < 0) return "expired";
+  if (diffDays <= soonDays) return "soon";
+  return "ok";
+}
 
 /** Translate stored German ingredient categories, types, and forms when UI language is English. */
 export function translateStoredLabel(value: string | null | undefined, lang: "de" | "en"): string {

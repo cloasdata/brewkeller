@@ -19,6 +19,8 @@ import { TastingsPage } from "./pages/TastingsPage";
 import { TastingBallotsPage } from "./pages/TastingBallotsPage";
 import { CrmPage } from "./pages/CrmPage";
 import { IngredientsPage } from "./pages/IngredientsPage";
+import { IngredientLabelsPage } from "./pages/IngredientLabelsPage";
+import { ProcurementPage } from "./pages/ProcurementPage";
 import { SuppliersPage } from "./pages/SuppliersPage";
 import { EquipmentPage } from "./pages/EquipmentPage";
 import { CalculatorsPage } from "./pages/CalculatorsPage";
@@ -66,6 +68,8 @@ function ProtectedAppShell() {
         <Route path="/verkostungen/:id/zettel" element={<TastingBallotsPage />} />
         <Route path="/crm" element={<CrmPage />} />
         <Route path="/rohstoffe" element={<IngredientsPage />} />
+        <Route path="/rohstoffe/etiketten" element={<IngredientLabelsPage />} />
+        <Route path="/einkaufsliste" element={<ProcurementPage />} />
         <Route path="/lieferanten" element={<SuppliersPage />} />
         <Route path="/anlagen" element={<EquipmentPage />} />
         <Route path="/rechner" element={<CalculatorsPage />} />

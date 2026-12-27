@@ -15,6 +15,7 @@ export const de = {
     tastings: "Verkostungen",
     crm: "CRM & Bestellungen",
     ingredients: "Rohstofflager",
+    procurement: "Einkauf & Wareneingang",
     suppliers: "Lieferanten",
     equipment: "Brauanlagen",
     calculators: "Braurechner",
@@ -150,6 +151,7 @@ export interface I18nDictionary {
     tastings: string;
     crm: string;
     ingredients: string;
+    procurement: string;
     suppliers: string;
     equipment: string;
     calculators: string;

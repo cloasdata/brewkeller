@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -15,8 +16,14 @@ from brewkeller.models import (
     Brew,
     BrewCalendarEvent,
     Equipment,
+    GoodsReceipt,
+    GoodsReceiptItem,
+    Hop,
+    Malt,
+    MiscIngredient,
     Order,
     Recipe,
+    Supplier,
     User,
     Yeast,
 )
@@ -268,6 +275,72 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
         );
         INSERT INTO orders (customer_name_fallback, title, due_date, lead_time_weeks)
         VALUES ('Stammtisch Legacy', 'Keg Helles', '2027-08-01', 6);
+
+        CREATE TABLE suppliers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name VARCHAR(120) NOT NULL UNIQUE,
+            website_url VARCHAR(300) NOT NULL DEFAULT '',
+            catalog_url VARCHAR(300) NOT NULL DEFAULT '',
+            country VARCHAR(60) NOT NULL DEFAULT 'Germany',
+            email VARCHAR(160) NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO suppliers (name, website_url) VALUES ('Legacy Shop', 'https://legacy.example.de');
+
+        CREATE TABLE malts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name VARCHAR(140) NOT NULL UNIQUE,
+            category VARCHAR(50) NOT NULL DEFAULT 'Basismalz',
+            color_ebc FLOAT NOT NULL DEFAULT 3.5,
+            color_ebc_min FLOAT,
+            color_ebc_max FLOAT,
+            extract_potential_pct FLOAT NOT NULL DEFAULT 80.0,
+            max_share_pct FLOAT NOT NULL DEFAULT 100.0,
+            stock_kg FLOAT NOT NULL DEFAULT 0.0,
+            price_per_kg FLOAT NOT NULL DEFAULT 2.8,
+            supplier_id INTEGER,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO malts (name, stock_kg, supplier_id) VALUES ('Legacy Pilsner', 5.0, 1);
+
+        CREATE TABLE hops (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name VARCHAR(140) NOT NULL UNIQUE,
+            alpha_acid_pct FLOAT NOT NULL DEFAULT 6.0,
+            alpha_acid_min FLOAT,
+            alpha_acid_max FLOAT,
+            hop_form VARCHAR(30) NOT NULL DEFAULT 'Pellets',
+            hop_type VARCHAR(30) NOT NULL DEFAULT 'Universal',
+            harvest_year INTEGER,
+            stock_g FLOAT NOT NULL DEFAULT 0.0,
+            price_per_100g FLOAT NOT NULL DEFAULT 5.5,
+            supplier_id INTEGER,
+            aroma_notes VARCHAR(240) NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO hops (name, stock_g, supplier_id) VALUES ('Legacy Perle', 100.0, 1);
+
+        CREATE TABLE misc_ingredients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name VARCHAR(140) NOT NULL UNIQUE,
+            category VARCHAR(50) NOT NULL DEFAULT 'Sonstiges',
+            unit VARCHAR(20) NOT NULL DEFAULT 'g',
+            extract_potential_pct FLOAT NOT NULL DEFAULT 0.0,
+            color_ebc FLOAT NOT NULL DEFAULT 0.0,
+            stock_amount FLOAT NOT NULL DEFAULT 0.0,
+            price_per_unit FLOAT NOT NULL DEFAULT 0.0,
+            supplier_id INTEGER,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO misc_ingredients (name, stock_amount, supplier_id) VALUES ('Legacy Irish Moss', 50.0, 1);
         """
     )
     raw.commit()
@@ -338,6 +411,55 @@ async def test_incremental_migration_preserves_existing_production_data(tmp_path
             yeast = (await session.execute(select(Yeast))).scalar_one()
             assert yeast.name == "Saflager W-34/70"
             assert yeast.aroma_profile == ""
+            assert yeast.supplier_sku == ""
+            assert yeast.storage_location == ""
+            assert yeast.lot_number == ""
+            assert yeast.best_before_date is None
+
+            sup = (await session.execute(select(Supplier))).scalar_one()
+            assert sup.name == "Legacy Shop"
+            assert sup.search_url_template == ""
+            assert sup.is_default is False
+
+            malt = (await session.execute(select(Malt))).scalar_one()
+            assert malt.name == "Legacy Pilsner"
+            assert malt.malt_form == "ungeschrotet"
+            assert malt.supplier_sku == ""
+            assert malt.product_url == ""
+            assert malt.storage_location == ""
+
+            hop = (await session.execute(select(Hop))).scalar_one()
+            assert hop.name == "Legacy Perle"
+            assert hop.lot_number == ""
+            assert hop.received_date is None
+
+            misc = (await session.execute(select(MiscIngredient))).scalar_one()
+            assert misc.name == "Legacy Irish Moss"
+            assert misc.product_url == ""
+
+            # Verify new goods_receipts / goods_receipt_items tables work on upgraded legacy DB
+            receipt = GoodsReceipt(
+                supplier_id=sup.id,
+                supplier_name_snapshot=sup.name,
+                reference_number="WE-LEGACY-1",
+                received_date=date(2026, 12, 27),
+                packaging_ok=True,
+                temperature_ok=True,
+                condition_status="ok",
+            )
+            session.add(receipt)
+            await session.flush()
+            receipt_item = GoodsReceiptItem(
+                receipt_id=receipt.id,
+                ingredient_type="malt",
+                ingredient_id=malt.id,
+                ingredient_name_snapshot=malt.name,
+                received_amount=5.0,
+                unit="kg",
+            )
+            session.add(receipt_item)
+            await session.flush()
+            assert receipt_item.id is not None
 
             user = (await session.execute(select(User))).scalar_one()
             assert user.username == "master"

@@ -12,6 +12,7 @@ import {
   Moon,
   Package,
   Settings,
+  ShoppingCart,
   Sun,
   Truck,
   Users,
@@ -85,6 +86,7 @@ export function Layout({ children }: { children: ReactNode }) {
       label: dict.navGroups.inventory,
       items: [
         { to: "/rohstoffe", label: dict.nav.ingredients, icon: Package, end: false },
+        { to: "/einkaufsliste", label: dict.nav.procurement, icon: ShoppingCart, end: false },
         { to: "/lieferanten", label: dict.nav.suppliers, icon: Truck, end: false },
         { to: "/anlagen", label: dict.nav.equipment, icon: Factory, end: false },
       ],

@@ -9,6 +9,7 @@ from brewkeller.api.equipment import EquipmentController
 from brewkeller.api.health import HealthController
 from brewkeller.api.ingredients import IngredientsController
 from brewkeller.api.mcp import McpController
+from brewkeller.api.procurement import ProcurementController
 from brewkeller.api.public import PublicController
 from brewkeller.api.recipes import RecipesController
 from brewkeller.api.system import SystemController
@@ -26,6 +27,7 @@ __all__ = [
     "HealthController",
     "IngredientsController",
     "McpController",
+    "ProcurementController",
     "PublicController",
     "RecipesController",
     "SuppliersController",

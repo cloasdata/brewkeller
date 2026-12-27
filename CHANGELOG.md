@@ -6,6 +6,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Supplier search URL templates (`search_url_template`), default supplier fallback (`is_default`), shop presets (including Braupartner, Hobbybrauerversand, Braumarkt, Brouwland, brauen.de, MashCamp, Hopfen der Welt, Hopfenhandel Resch, and Brau- und Rauchshop), and Braupartner as a preconfigured demo supplier.
+- Ingredient procurement and storage metadata (`supplier_sku`, `product_url`, `storage_location`, `lot_number`, `best_before_date`, `received_date`, and malt milling form `malt_form`) with best-before status badges, filtering, and direct shop links.
+- Shopping List and Goods Receipt Inspection workflow (`/einkaufsliste` and `/api/procurement/*`) aggregating empty, low, expiring, and recipe/brew shortages grouped by supplier, with delivery inspection checkpoints and automatic stock and master-data updates.
+- Abstract, printer-agnostic ingredient label format (`IngredientLabelDocument`, schema v1.0) with QR codes, JSON export for future printer plugins, and a neutral print view (`/rohstoffe/etiketten`).
+
 ### Changed
 - Replaced the crowded mobile top navigation with a slide-over drawer below `1024px` (`lg:`), keeping full content width on portrait and landscape smartphones and adding mobile sign-out access.
 - Fixed horizontal viewport overflow caused by browser default `<fieldset>` minimum widths and fixed-width filter inputs.

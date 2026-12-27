@@ -17,6 +17,7 @@ export const en: I18nDictionary = {
     tastings: "Tastings",
     crm: "CRM & Orders",
     ingredients: "Ingredients",
+    procurement: "Procurement & Receipts",
     suppliers: "Suppliers",
     equipment: "Equipment",
     calculators: "Calculators",

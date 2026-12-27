@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from brewkeller.schemas.validators import validate_image_url
+from brewkeller.schemas.validators import validate_http_url, validate_image_url
 
 BreweryType = Literal["nano", "micro", "brewpub", "planning", "contract", "regional", "proprietor"]
 
@@ -14,9 +14,16 @@ class SupplierBase(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     website_url: str = Field(default="", max_length=300)
     catalog_url: str = Field(default="", max_length=300)
+    search_url_template: str = Field(default="", max_length=400)
+    is_default: bool = False
     country: str = Field(default="Deutschland", max_length=60)
     email: str = Field(default="", max_length=160)
     notes: str = ""
+
+    @field_validator("website_url", "catalog_url", "search_url_template")
+    @classmethod
+    def _check_urls(cls, value: str) -> str:
+        return validate_http_url(value) or ""
 
 
 class SupplierCreate(SupplierBase):
@@ -27,9 +34,16 @@ class SupplierUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     website_url: str | None = Field(default=None, max_length=300)
     catalog_url: str | None = Field(default=None, max_length=300)
+    search_url_template: str | None = Field(default=None, max_length=400)
+    is_default: bool | None = None
     country: str | None = Field(default=None, max_length=60)
     email: str | None = Field(default=None, max_length=160)
     notes: str | None = None
+
+    @field_validator("website_url", "catalog_url", "search_url_template")
+    @classmethod
+    def _check_urls(cls, value: str | None) -> str | None:
+        return validate_http_url(value)
 
 
 class SupplierRead(SupplierBase):

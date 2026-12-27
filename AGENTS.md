@@ -60,6 +60,13 @@ frontend/src/
    - Primary buttons and active sidebar items MUST use palette CSS variables (`var(--bk-primary)`, `var(--bk-primary-fg)`, `var(--bk-sidebar-*)`). Never hardcode brand colors.
    - Always pair light-mode text/backgrounds with readable `dark:` classes.
    - Printable routes (`/sude/:id/bericht`, `/sude/:id/steckbrief`, `/verkostungen/:id/zettel`) must stay high-contrast light-on-white under `@media print` and hide interactive controls with `print:hidden`.
+6. **Mobile-First & Responsive Parity (Portrait & Landscape):**
+   - Every new or updated view MUST work without unintended horizontal page overflow on smartphone portrait (`360–430 px`) and landscape (`667–932 × 360–430 px`) viewports.
+   - Keep the persistent desktop sidebar at `lg:` (`1024 px`) and above. Below `lg:`, use the mobile top bar and slide-over drawer.
+   - Pair multi-column data or editor tables with mobile card layouts (`md:hidden` or `lg:hidden`) so users do not scroll sideways to read or edit rows.
+   - Use responsive widths (`w-full sm:w-...`), `min-w-0` on flex/grid containers, and `max-h-[92dvh]` scrollable modal bodies so landscape phones never clip actions.
+   - Reserve drag-and-drop side palettes for wide desktop viewports (`xl:`) and keep them collapsible. Every action must remain reachable via direct buttons on touch screens.
+   - Keep form inputs at `text-base sm:text-sm` to prevent mobile browser zoom on focus and maintain comfortable touch targets.
 
 ## 4. Development & Verification Commands
 

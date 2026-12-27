@@ -41,6 +41,7 @@ def _serialize_water_profile(wp: WaterProfile) -> WaterProfileRead:
 def _with_supplier(dto: object, entity: object) -> Any:
     sup = getattr(entity, "supplier", None)
     dto.supplier_name = sup.name if sup else ""  # type: ignore[attr-defined]
+    dto.supplier_search_url_template = sup.search_url_template if sup else ""  # type: ignore[attr-defined]
     return dto
 
 

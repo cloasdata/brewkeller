@@ -32,6 +32,7 @@ from brewkeller.api import (
     HealthController,
     IngredientsController,
     McpController,
+    ProcurementController,
     PublicController,
     RecipesController,
     SuppliersController,
@@ -207,9 +208,11 @@ def _is_braugeselle_allowed(method: str, path: str) -> bool:
     if upper_method in ("GET", "HEAD", "OPTIONS"):
         return True
 
-    # Stateless calculators & self-service password change are permitted for Braugeselle
+    # Stateless calculators, read-only procurement views & self-service password change are permitted for Braugeselle
     if upper_method == "POST":
         if norm.startswith("/api/calculators/"):
+            return True
+        if norm in ("/api/procurement/shopping-list", "/api/procurement/labels"):
             return True
         if norm == "/api/auth/change-password":
             return True
@@ -449,6 +452,7 @@ def create_app(
         DashboardController,
         EquipmentController,
         IngredientsController,
+        ProcurementController,
         RecipesController,
         BrewsController,
         CalculatorsController,

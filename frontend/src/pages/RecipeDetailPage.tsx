@@ -11,6 +11,7 @@ import {
   Lock,
   MoreVertical,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
   Unlock,
 } from "lucide-react";
@@ -307,6 +308,12 @@ export function RecipeDetailPage() {
                 </>
               )}
               <Link
+                to={`/einkaufsliste?recipeId=${draft.id}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-200"
+              >
+                <ShoppingCart className="h-3.5 w-3.5 text-emerald-600" /> {tr("Einkaufsliste", "Shopping List")}
+              </Link>
+              <Link
                 to={`/rezepte/${draft.id}/steckbrief`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-200"
               >
@@ -404,6 +411,12 @@ export function RecipeDetailPage() {
               </Button>
             </>
           )}
+          <Link
+            to={`/einkaufsliste?recipeId=${draft.id}`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700"
+          >
+            <ShoppingCart className="h-3.5 w-3.5 text-emerald-600" /> {tr("Einkaufsliste", "Shopping List")}
+          </Link>
           <Link
             to={`/rezepte/${draft.id}/steckbrief`}
             className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700"

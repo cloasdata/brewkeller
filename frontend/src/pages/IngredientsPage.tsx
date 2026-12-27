@@ -1,6 +1,16 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Filter, Pencil, Plus, Search, Trash2, Truck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  ExternalLink,
+  Filter,
+  Pencil,
+  Plus,
+  Search,
+  ShoppingCart,
+  Tag,
+  Trash2,
+  Truck,
+} from "lucide-react";
 import {
   useHops,
   useIngredientMutations,
@@ -13,7 +23,13 @@ import {
 import type { Hop, Malt, MiscIngredient, WaterProfile, Yeast } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
-import { formatNum, translateStoredLabel } from "../utils/brewing";
+import {
+  formatDate,
+  formatNum,
+  getBestBeforeState,
+  resolveShopUrl,
+  translateStoredLabel,
+} from "../utils/brewing";
 import {
   BeerColorBadge,
   Button,
@@ -27,22 +43,42 @@ import {
 } from "../components/ui/primitives";
 
 type TabKey = "malts" | "hops" | "yeasts" | "misc" | "water";
-type StockFilter = "all" | "empty" | "low" | "in_stock";
+type StockFilter = "all" | "empty" | "low" | "in_stock" | "expiring";
 
-function matchesStockFilter(stock: number, lowThreshold: number, filter: StockFilter): boolean {
+function matchesStockFilter(
+  stock: number,
+  lowThreshold: number,
+  filter: StockFilter,
+  bestBeforeDate: string | null | undefined
+): boolean {
   if (filter === "empty") return stock <= 0;
   if (filter === "low") return stock > 0 && stock < lowThreshold;
   if (filter === "in_stock") return stock > 0;
+  if (filter === "expiring") {
+    const state = getBestBeforeState(bestBeforeDate);
+    return state === "expired" || state === "soon";
+  }
   return true;
 }
 
 export function IngredientsPage() {
   const { lang, dict, tr } = useI18n();
   const { isReadOnly } = useAuth();
+  const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<TabKey>("malts");
+  const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
   const [supplierFilter, setSupplierFilter] = useState<string>("");
+
+  useEffect(() => {
+    const tabParam = searchParams.get("tab") as TabKey | null;
+    if (tabParam && ["malts", "hops", "yeasts", "misc", "water"].includes(tabParam)) {
+      setTab(tabParam);
+    }
+    const itemParam = Number(searchParams.get("item") || 0);
+    setHighlightedItemId(itemParam > 0 ? itemParam : null);
+  }, [searchParams]);
 
   const { data: malts = [] } = useMalts();
   const { data: hops = [] } = useHops();
@@ -50,6 +86,11 @@ export function IngredientsPage() {
   const { data: miscs = [] } = useMiscIngredients();
   const { data: waters = [] } = useWaterProfiles();
   const { data: suppliers = [] } = useSuppliers();
+
+  const defaultSupplier = useMemo(
+    () => suppliers.find((s) => s.is_default) ?? null,
+    [suppliers]
+  );
 
   const maltMut = useIngredientMutations<Malt>("malts", "malts");
   const hopMut = useIngredientMutations<Hop>("hops", "hops");
@@ -67,9 +108,17 @@ export function IngredientsPage() {
   const filteredMalts = useMemo(
     () =>
       malts.filter((m) => {
-        if (q && !m.name.toLowerCase().includes(q) && !m.category.toLowerCase().includes(q)) return false;
+        if (
+          q &&
+          !m.name.toLowerCase().includes(q) &&
+          !m.category.toLowerCase().includes(q) &&
+          !(m.storage_location || "").toLowerCase().includes(q) &&
+          !(m.lot_number || "").toLowerCase().includes(q)
+        ) {
+          return false;
+        }
         if (supIdFilter !== null && m.supplier_id !== supIdFilter) return false;
-        return matchesStockFilter(m.stock_kg, 2.0, stockFilter);
+        return matchesStockFilter(m.stock_kg, 2.0, stockFilter, m.best_before_date);
       }),
     [malts, q, supIdFilter, stockFilter]
   );
@@ -81,12 +130,14 @@ export function IngredientsPage() {
           q &&
           !h.name.toLowerCase().includes(q) &&
           !h.aroma_notes.toLowerCase().includes(q) &&
-          !h.hop_type.toLowerCase().includes(q)
+          !h.hop_type.toLowerCase().includes(q) &&
+          !(h.storage_location || "").toLowerCase().includes(q) &&
+          !(h.lot_number || "").toLowerCase().includes(q)
         ) {
           return false;
         }
         if (supIdFilter !== null && h.supplier_id !== supIdFilter) return false;
-        return matchesStockFilter(h.stock_g, 50.0, stockFilter);
+        return matchesStockFilter(h.stock_g, 50.0, stockFilter, h.best_before_date);
       }),
     [hops, q, supIdFilter, stockFilter]
   );
@@ -99,12 +150,14 @@ export function IngredientsPage() {
           !y.name.toLowerCase().includes(q) &&
           !y.yeast_type.toLowerCase().includes(q) &&
           !(y.aroma_profile || "").toLowerCase().includes(q) &&
+          !(y.storage_location || "").toLowerCase().includes(q) &&
+          !(y.lot_number || "").toLowerCase().includes(q) &&
           !(y.notes || "").toLowerCase().includes(q)
         ) {
           return false;
         }
         if (supIdFilter !== null && y.supplier_id !== supIdFilter) return false;
-        return matchesStockFilter(y.stock_units, 1.0, stockFilter);
+        return matchesStockFilter(y.stock_units, 1.0, stockFilter, y.best_before_date);
       }),
     [yeasts, q, supIdFilter, stockFilter]
   );
@@ -112,9 +165,17 @@ export function IngredientsPage() {
   const filteredMiscs = useMemo(
     () =>
       miscs.filter((m) => {
-        if (q && !m.name.toLowerCase().includes(q) && !m.category.toLowerCase().includes(q)) return false;
+        if (
+          q &&
+          !m.name.toLowerCase().includes(q) &&
+          !m.category.toLowerCase().includes(q) &&
+          !(m.storage_location || "").toLowerCase().includes(q) &&
+          !(m.lot_number || "").toLowerCase().includes(q)
+        ) {
+          return false;
+        }
         if (supIdFilter !== null && m.supplier_id !== supIdFilter) return false;
-        return matchesStockFilter(m.stock_amount, 10.0, stockFilter);
+        return matchesStockFilter(m.stock_amount, 10.0, stockFilter, m.best_before_date);
       }),
     [miscs, q, supIdFilter, stockFilter]
   );
@@ -130,6 +191,7 @@ export function IngredientsPage() {
       setForm({
         name: "",
         category: "Basismalz",
+        malt_form: "ungeschrotet",
         color_ebc: 3.5,
         color_ebc_min: 2.5,
         color_ebc_max: 4.5,
@@ -138,6 +200,12 @@ export function IngredientsPage() {
         stock_kg: 5,
         price_per_kg: 2.6,
         supplier_id: null,
+        supplier_sku: "",
+        product_url: "",
+        storage_location: "",
+        lot_number: "",
+        best_before_date: null,
+        received_date: null,
         notes: "",
       });
     } else if (tab === "hops") {
@@ -152,6 +220,12 @@ export function IngredientsPage() {
         stock_g: 100,
         price_per_100g: 6.0,
         supplier_id: null,
+        supplier_sku: "",
+        product_url: "",
+        storage_location: "",
+        lot_number: "",
+        best_before_date: null,
+        received_date: null,
         aroma_notes: "",
         notes: "",
       });
@@ -170,6 +244,12 @@ export function IngredientsPage() {
         stock_units: 2,
         price_per_unit: 4.5,
         supplier_id: null,
+        supplier_sku: "",
+        product_url: "",
+        storage_location: "",
+        lot_number: "",
+        best_before_date: null,
+        received_date: null,
         notes: "",
       });
     } else if (tab === "misc") {
@@ -182,6 +262,12 @@ export function IngredientsPage() {
         stock_amount: 100,
         price_per_unit: 0.05,
         supplier_id: null,
+        supplier_sku: "",
+        product_url: "",
+        storage_location: "",
+        lot_number: "",
+        best_before_date: null,
+        received_date: null,
         notes: "",
       });
     } else {
@@ -216,6 +302,9 @@ export function IngredientsPage() {
     delete payload.carbonate_hardness_dh;
     delete payload.residual_alkalinity_dh;
     delete payload.supplier_name;
+    delete payload.supplier_search_url_template;
+    if (payload.best_before_date === "") payload.best_before_date = null;
+    if (payload.received_date === "") payload.received_date = null;
 
     const mut =
       tab === "malts"
@@ -262,21 +351,166 @@ export function IngredientsPage() {
     </Field>
   );
 
+  const renderStorageMeta = (item: {
+    storage_location?: string;
+    lot_number?: string;
+    best_before_date?: string | null;
+    supplier_sku?: string;
+  }) => {
+    const mhdState = getBestBeforeState(item.best_before_date);
+    if (!item.storage_location && !item.lot_number && !item.best_before_date && !item.supplier_sku) {
+      return null;
+    }
+    return (
+      <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-stone-500 dark:text-stone-400">
+        {item.storage_location && (
+          <span className="rounded bg-stone-100 dark:bg-stone-800 px-1.5 py-0.5 text-stone-700 dark:text-stone-300">
+            {item.storage_location}
+          </span>
+        )}
+        {item.lot_number && <span>{tr("Charge:", "Lot:")} {item.lot_number}</span>}
+        {item.best_before_date && (
+          <span
+            className={`rounded px-1.5 py-0.5 font-medium ${
+              mhdState === "expired"
+                ? "bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300"
+                : mhdState === "soon"
+                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                  : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+            }`}
+          >
+            {tr("MHD", "MHD")} {formatDate(item.best_before_date)}
+          </span>
+        )}
+        {item.supplier_sku && <span>SKU: {item.supplier_sku}</span>}
+      </div>
+    );
+  };
+
+  const renderProcurementAndLabelActions = (
+    itype: "malt" | "hop" | "yeast" | "misc",
+    item: {
+      id: number;
+      name: string;
+      supplier_sku?: string;
+      product_url?: string;
+      supplier_search_url_template?: string;
+    }
+  ) => {
+    const shopUrl = resolveShopUrl(
+      item.product_url,
+      item.supplier_search_url_template || defaultSupplier?.search_url_template,
+      item.supplier_sku || item.name
+    );
+    return (
+      <>
+        {shopUrl && (
+          <a
+            href={shopUrl}
+            target="_blank"
+            rel="noreferrer"
+            title={tr("Im Shop öffnen", "Open in Shop")}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-amber-700 dark:text-amber-400 hover:bg-stone-100 dark:hover:bg-stone-800"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        )}
+        <Link
+          to={`/rohstoffe/etiketten?items=${itype}:${item.id}`}
+          title={tr("Etikett auszeichnen", "Open ingredient label")}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800"
+        >
+          <Tag className="h-3.5 w-3.5" />
+        </Link>
+      </>
+    );
+  };
+
+  const procurementAndStorageFields = (
+    <div className="border-t border-stone-100 dark:border-stone-800 pt-3 space-y-3">
+      <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+        {tr("Beschaffung, Lagerort & Auszeichnung", "Procurement, Storage & Labeling")}
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field label={tr("Lieferanten-SKU", "Supplier SKU")}>
+          <Input
+            placeholder={tr("z. B. 10-301A-GS", "e.g. 10-301A-GS")}
+            value={String(form.supplier_sku ?? "")}
+            onChange={(e) => setForm({ ...form, supplier_sku: e.target.value })}
+          />
+        </Field>
+        <Field label={tr("Lagerort", "Storage Location")}>
+          <Input
+            placeholder={tr("z. B. Malztonne 2 / Gefrierfach", "e.g. Grain bin 2 / Freezer")}
+            value={String(form.storage_location ?? "")}
+            onChange={(e) => setForm({ ...form, storage_location: e.target.value })}
+          />
+        </Field>
+      </div>
+      <Field label={tr("Direkte Produkt-URL (optional)", "Direct Product URL (optional)")}>
+        <Input
+          type="url"
+          placeholder="https://www.braupartner.de/…"
+          value={String(form.product_url ?? "")}
+          onChange={(e) => setForm({ ...form, product_url: e.target.value })}
+        />
+      </Field>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Field label={tr("Charge / Losnummer", "Lot Number")}>
+          <Input
+            value={String(form.lot_number ?? "")}
+            onChange={(e) => setForm({ ...form, lot_number: e.target.value })}
+          />
+        </Field>
+        <Field label={tr("MHD", "Best Before")}>
+          <Input
+            type="date"
+            value={form.best_before_date ? String(form.best_before_date) : ""}
+            onChange={(e) =>
+              setForm({ ...form, best_before_date: e.target.value || null })
+            }
+          />
+        </Field>
+        <Field label={tr("Letzter Wareneingang", "Last Received")}>
+          <Input
+            type="date"
+            value={form.received_date ? String(form.received_date) : ""}
+            onChange={(e) =>
+              setForm({ ...form, received_date: e.target.value || null })
+            }
+          />
+        </Field>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
             {dict.nav.ingredients}
           </h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
             {tr(
-              "Bestände, Preise, Min/Max-Spannen, Zugabelimits und Wasserprofile, filterbar nach Bestand und Lieferant.",
-              "Stock levels, prices, min/max ranges, usage limits, and water profiles, filterable by stock and supplier."
+              "Bestände, Preise, Lagerorte, MHD, Chargen und Wasserprofile, filterbar nach Bestand und Lieferant.",
+              "Stock levels, prices, storage locations, best-before dates, lots, and water profiles, filterable by stock and supplier."
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/einkaufsliste"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700"
+          >
+            <ShoppingCart className="h-3.5 w-3.5" /> {tr("Einkaufsliste", "Shopping List")}
+          </Link>
+          <Link
+            to="/rohstoffe/etiketten"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700"
+          >
+            <Tag className="h-3.5 w-3.5" /> {tr("Etiketten", "Labels")}
+          </Link>
           <Link
             to="/lieferanten"
             className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700"
@@ -334,6 +568,7 @@ export function IngredientsPage() {
                     ["all", dict.common.all],
                     ["empty", tr("Leer (= 0)", "Empty (= 0)")],
                     ["low", tr("Niedrig", "Low")],
+                    ["expiring", tr("MHD", "Best Before")],
                     ["in_stock", tr("Vorrätig", "In Stock")],
                   ] as Array<[StockFilter, string]>
                 ).map(([k, lbl]) => (
@@ -343,7 +578,7 @@ export function IngredientsPage() {
                     onClick={() => setStockFilter(k)}
                     className={`rounded-md px-2.5 py-1 font-medium cursor-pointer transition-colors ${
                       stockFilter === k
-                        ? k === "empty"
+                        ? k === "empty" || k === "expiring"
                           ? "bg-rose-600 text-white"
                           : "bg-stone-900 text-white dark:bg-amber-600"
                         : "text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800"
@@ -681,12 +916,25 @@ export function IngredientsPage() {
                   </tr>
                 ) : (
                   filteredMalts.map((m) => (
-                    <tr key={m.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40">
+                    <tr
+                      key={m.id}
+                      className={`hover:bg-stone-50/60 dark:hover:bg-stone-800/40 ${
+                        highlightedItemId === m.id ? "bg-amber-50/70 dark:bg-amber-950/30" : ""
+                      }`}
+                    >
                       <td className="px-5 py-3 font-medium text-stone-900 dark:text-stone-100">
-                        {m.name}
+                        <div>
+                          {m.name}
+                          {m.malt_form && (
+                            <span className="ml-1.5 text-xs font-normal text-stone-400">
+                              ({translateStoredLabel(m.malt_form, lang)})
+                            </span>
+                          )}
+                        </div>
                         {m.supplier_name && (
-                          <div className="text-xs text-stone-400">{m.supplier_name}</div>
+                          <div className="text-xs font-normal text-stone-400">{m.supplier_name}</div>
                         )}
+                        {renderStorageMeta(m)}
                       </td>
                       <td className="px-4 py-3 text-stone-600 dark:text-stone-300">
                         {translateStoredLabel(m.category, lang)}
@@ -717,20 +965,23 @@ export function IngredientsPage() {
                         {formatNum(m.price_per_kg, 2)} €
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {!isReadOnly && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => openEdit(m as unknown as Record<string, unknown> & { id: number })}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => maltMut.remove.mutate(m.id)}>
-                              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                            </Button>
-                          </>
-                        )}
+                        <div className="inline-flex items-center justify-end gap-0.5">
+                          {renderProcurementAndLabelActions("malt", m)}
+                          {!isReadOnly && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => openEdit(m as unknown as Record<string, unknown> & { id: number })}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => maltMut.remove.mutate(m.id)}>
+                                <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -764,12 +1015,25 @@ export function IngredientsPage() {
                   </tr>
                 ) : (
                   filteredHops.map((h) => (
-                    <tr key={h.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40">
+                    <tr
+                      key={h.id}
+                      className={`hover:bg-stone-50/60 dark:hover:bg-stone-800/40 ${
+                        highlightedItemId === h.id ? "bg-amber-50/70 dark:bg-amber-950/30" : ""
+                      }`}
+                    >
                       <td className="px-5 py-3">
-                        <div className="font-medium text-stone-900 dark:text-stone-100">{h.name}</div>
+                        <div className="font-medium text-stone-900 dark:text-stone-100">
+                          {h.name}
+                          {h.harvest_year && (
+                            <span className="ml-1.5 text-xs font-normal text-stone-400">
+                              ({h.harvest_year})
+                            </span>
+                          )}
+                        </div>
                         {h.aroma_notes && (
                           <div className="text-xs text-stone-400">{h.aroma_notes}</div>
                         )}
+                        {renderStorageMeta(h)}
                       </td>
                       <td className="px-4 py-3 text-stone-600 dark:text-stone-300 text-xs">
                         {h.supplier_name || "–"}
@@ -800,20 +1064,23 @@ export function IngredientsPage() {
                         {formatNum(h.price_per_100g, 2)} €
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {!isReadOnly && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => openEdit(h as unknown as Record<string, unknown> & { id: number })}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => hopMut.remove.mutate(h.id)}>
-                              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                            </Button>
-                          </>
-                        )}
+                        <div className="inline-flex items-center justify-end gap-0.5">
+                          {renderProcurementAndLabelActions("hop", h)}
+                          {!isReadOnly && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => openEdit(h as unknown as Record<string, unknown> & { id: number })}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => hopMut.remove.mutate(h.id)}>
+                                <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -847,7 +1114,12 @@ export function IngredientsPage() {
                   </tr>
                 ) : (
                   filteredYeasts.map((y) => (
-                    <tr key={y.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40">
+                    <tr
+                      key={y.id}
+                      className={`hover:bg-stone-50/60 dark:hover:bg-stone-800/40 ${
+                        highlightedItemId === y.id ? "bg-amber-50/70 dark:bg-amber-950/30" : ""
+                      }`}
+                    >
                       <td className="px-5 py-3 font-medium text-stone-900 dark:text-stone-100">
                         <div>{y.name}</div>
                         {y.aroma_profile && (
@@ -860,6 +1132,7 @@ export function IngredientsPage() {
                             {y.supplier_name}
                           </div>
                         )}
+                        {renderStorageMeta(y)}
                       </td>
                       <td className="px-4 py-3 text-stone-600 dark:text-stone-300">
                         {translateStoredLabel(y.yeast_type, lang)} · {translateStoredLabel(y.yeast_form, lang)}
@@ -890,20 +1163,23 @@ export function IngredientsPage() {
                         {formatNum(y.price_per_unit, 2)} €
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {!isReadOnly && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => openEdit(y as unknown as Record<string, unknown> & { id: number })}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => yeastMut.remove.mutate(y.id)}>
-                              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                            </Button>
-                          </>
-                        )}
+                        <div className="inline-flex items-center justify-end gap-0.5">
+                          {renderProcurementAndLabelActions("yeast", y)}
+                          {!isReadOnly && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => openEdit(y as unknown as Record<string, unknown> & { id: number })}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => yeastMut.remove.mutate(y.id)}>
+                                <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -936,12 +1212,18 @@ export function IngredientsPage() {
                   </tr>
                 ) : (
                   filteredMiscs.map((m) => (
-                    <tr key={m.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40">
+                    <tr
+                      key={m.id}
+                      className={`hover:bg-stone-50/60 dark:hover:bg-stone-800/40 ${
+                        highlightedItemId === m.id ? "bg-amber-50/70 dark:bg-amber-950/30" : ""
+                      }`}
+                    >
                       <td className="px-5 py-3 font-medium text-stone-900 dark:text-stone-100">
                         {m.name}
                         {m.supplier_name && (
-                          <div className="text-xs text-stone-400">{m.supplier_name}</div>
+                          <div className="text-xs font-normal text-stone-400">{m.supplier_name}</div>
                         )}
+                        {renderStorageMeta(m)}
                       </td>
                       <td className="px-4 py-3 text-stone-600 dark:text-stone-300">
                         {translateStoredLabel(m.category, lang)}
@@ -962,20 +1244,23 @@ export function IngredientsPage() {
                         {formatNum(m.price_per_unit, 3)} €/{m.unit}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {!isReadOnly && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => openEdit(m as unknown as Record<string, unknown> & { id: number })}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => miscMut.remove.mutate(m.id)}>
-                              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                            </Button>
-                          </>
-                        )}
+                        <div className="inline-flex items-center justify-end gap-0.5">
+                          {renderProcurementAndLabelActions("misc", m)}
+                          {!isReadOnly && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => openEdit(m as unknown as Record<string, unknown> & { id: number })}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => miscMut.remove.mutate(m.id)}>
+                                <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -1062,7 +1347,7 @@ export function IngredientsPage() {
 
           {tab === "malts" && (
             <>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Field label={tr("Kategorie", "Category")}>
                   <Select
                     value={String(form.category ?? "Basismalz")}
@@ -1073,6 +1358,15 @@ export function IngredientsPage() {
                     <option value="Röstmalz">{tr("Röstmalz", "Roasted Malt")}</option>
                     <option value="Spezialmalz">{tr("Spezialmalz", "Specialty Malt")}</option>
                     <option value="Rohfrucht">{tr("Rohfrucht", "Adjunct / Unmalted Grain")}</option>
+                  </Select>
+                </Field>
+                <Field label={tr("Schrotung", "Milling")}>
+                  <Select
+                    value={String(form.malt_form ?? "ungeschrotet")}
+                    onChange={(e) => setForm({ ...form, malt_form: e.target.value })}
+                  >
+                    <option value="ungeschrotet">{tr("Ungeschrotet", "Uncrushed")}</option>
+                    <option value="geschrotet">{tr("Geschrotet", "Crushed")}</option>
                   </Select>
                 </Field>
                 {supplierSelect}
@@ -1487,6 +1781,8 @@ export function IngredientsPage() {
               </label>
             </>
           )}
+
+          {tab !== "water" && procurementAndStorageFields}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>

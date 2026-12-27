@@ -11,7 +11,7 @@ from typing import Any, ClassVar
 from litestar import Controller, delete, get, patch, post
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.status_codes import HTTP_201_CREATED, HTTP_409_CONFLICT
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -193,6 +193,8 @@ class SuppliersController(Controller):
 
     @post("/", status_code=HTTP_201_CREATED)
     async def create_supplier(self, session: AsyncSession, data: SupplierCreate) -> SupplierRead:
+        if data.is_default:
+            await session.execute(update(Supplier).values(is_default=False))
         item = Supplier(**data.model_dump())
         session.add(item)
         try:
@@ -212,7 +214,12 @@ class SuppliersController(Controller):
         item = await session.get(Supplier, supplier_id)
         if item is None:
             raise NotFoundException(detail="Supplier not found.")
-        for k, v in data.model_dump(exclude_unset=True).items():
+        updates = data.model_dump(exclude_unset=True)
+        if updates.get("is_default") is True:
+            await session.execute(
+                update(Supplier).where(Supplier.id != supplier_id).values(is_default=False)
+            )
+        for k, v in updates.items():
             setattr(item, k, v)
         try:
             await session.flush()
