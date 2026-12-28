@@ -418,7 +418,7 @@ async def restore_snapshot_bytes(
                     if isinstance(col.type, Integer):
                         await conn.execute(
                             text(
-                                f"SELECT setval(pg_get_serial_sequence('{table.name}', '{col.name}'), "
+                                f"SELECT setval(pg_get_serial_sequence('{table.name}', '{col.name}'), "  # noqa: S608 - trusted ORM metadata identifiers
                                 f"COALESCE((SELECT MAX({col.name}) FROM {table.name}), 1), "
                                 f"(SELECT COUNT(*) > 0 FROM {table.name}))"
                             )

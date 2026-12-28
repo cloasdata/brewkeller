@@ -7,6 +7,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Automated GitHub Actions security job (`ruff --select S` SAST, `pip-audit`, and `npm audit --omit=dev --audit-level=high`) with weekly scheduled runs, plus non-root UID and security header assertions in the Docker smoke test.
 - Bavarian Beer Calendar template (`GET /api/calendar/templates`, `POST /api/calendar/templates/{template_id}/apply`, and `CalendarTemplateModal` in Brew Calendar) with 12 seasonal Bavarian beer styles across the year, automatic movable-feast calculation (Carnival, Easter, Pentecost, Oktoberfest, Kirchweih), brew-window previews, duplicate detection, and automatic recipe matching.
 - Supplier search URL templates (`search_url_template`), default supplier fallback (`is_default`), shop presets (including Braupartner, Hobbybrauerversand, Braumarkt, Brouwland, brauen.de, MashCamp, Hopfen der Welt, Hopfenhandel Resch, and Brau- und Rauchshop), and Braupartner as a preconfigured demo supplier.
 - Ingredient procurement and storage metadata (`supplier_sku`, `product_url`, `storage_location`, `lot_number`, `best_before_date`, `received_date`, and malt milling form `malt_form`) with best-before status badges, filtering, and direct shop links.

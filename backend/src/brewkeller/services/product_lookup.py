@@ -159,7 +159,7 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
 def _fetch_product_html_sync(url: str) -> tuple[str, str]:
     validated = validate_public_product_url(url, resolve_dns=True)
     opener = urllib.request.build_opener(_SafeRedirectHandler())
-    req = urllib.request.Request(
+    req = urllib.request.Request(  # noqa: S310 - scheme & SSRF validated above
         validated,
         headers={
             "User-Agent": f"BrewKeller/{settings.app_version} (+https://github.com/brewkeller)",

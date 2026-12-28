@@ -44,7 +44,7 @@ OBDB_COLUMNS = [
 def _lookup_openbrewerydb_sync(query: str) -> list[dict[str, Any]]:
     url = f"https://api.openbrewerydb.org/v1/breweries/search?query={urllib.parse.quote(query)}&per_page=5"
     req = urllib.request.Request(url, headers={"User-Agent": f"BrewKeller/{settings.app_version}"})
-    with urllib.request.urlopen(req, timeout=4) as resp:
+    with urllib.request.urlopen(req, timeout=4) as resp:  # noqa: S310 - fixed https:// OpenBreweryDB endpoint
         data = json.loads(resp.read().decode("utf-8"))
         return data if isinstance(data, list) else []
 

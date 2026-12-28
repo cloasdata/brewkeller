@@ -388,7 +388,7 @@ def configure_logging(log_file: Path, *, mirror_console: bool = False) -> Any:
 
 def _is_port_available(host: str, port: int) -> bool:
     """Return True if a TCP socket can bind exclusively to `(host, port)`."""
-    probe_host = "0.0.0.0" if host in ("", "0.0.0.0", "*") else host
+    probe_host = "0.0.0.0" if host in ("", "0.0.0.0", "*") else host  # noqa: S104 - bind-mode check only
     family = socket.AF_INET6 if ":" in probe_host else socket.AF_INET
     sock = socket.socket(family, socket.SOCK_STREAM)
     try:
@@ -433,9 +433,11 @@ def detect_lan_ip() -> str | None:
 def probe_health(url: str, timeout: float = 1.5) -> bool:
     """Check whether BrewKeller's `/api/health` endpoint responds with HTTP 200."""
     health_url = f"{url.rstrip('/')}/api/health"
-    req = urllib.request.Request(health_url, method="GET")
+    if not health_url.startswith(("http://", "https://")):
+        return False
+    req = urllib.request.Request(health_url, method="GET")  # noqa: S310 - scheme validated above
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - local health probe
             return int(getattr(resp, "status", 0)) == 200
     except (urllib.error.URLError, OSError, ValueError):
         return False
@@ -565,14 +567,14 @@ def _copy_to_clipboard(text: str) -> bool:
 def _open_path_in_explorer(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
-        os.startfile(str(path))  # type: ignore[attr-defined]
+        os.startfile(str(path))  # type: ignore[attr-defined]  # noqa: S606 - opens local BrewKeller data folder
 
 
 def _open_file_in_notepad(file_path: Path) -> None:
     if not file_path.exists():
         file_path.touch()
     if sys.platform == "win32":
-        subprocess.Popen(["notepad.exe", str(file_path)])
+        subprocess.Popen(["notepad.exe", str(file_path)])  # noqa: S603, S607 - opens local config file
 
 
 def _load_tray_image(paths: PortablePaths) -> Any:
@@ -692,7 +694,7 @@ def _run_with_tray(
     _patch_pystray_win32_uipi()
     strings = get_tray_strings(config.language)
     local_url = f"http://127.0.0.1:{actual_port}"
-    lan_ip = detect_lan_ip() if config.host in ("0.0.0.0", "*") else None
+    lan_ip = detect_lan_ip() if config.host in ("0.0.0.0", "*") else None  # noqa: S104 - bind-mode check
     lan_url = f"http://{lan_ip}:{actual_port}" if lan_ip else None
 
     server = _create_server(config.host, actual_port, threaded=True)
@@ -830,7 +832,7 @@ def _run_headless(
     version: str,
 ) -> int:
     local_url = f"http://127.0.0.1:{actual_port}"
-    lan_ip = detect_lan_ip() if config.host in ("0.0.0.0", "*") else None
+    lan_ip = detect_lan_ip() if config.host in ("0.0.0.0", "*") else None  # noqa: S104 - bind-mode check
     lan_url = f"http://{lan_ip}:{actual_port}" if lan_ip else None
 
     server = _create_server(config.host, actual_port, threaded=False)
