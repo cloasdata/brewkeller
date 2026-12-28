@@ -1,7 +1,8 @@
+import json
 import logging
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
-from litestar import Controller, delete, get, patch, post
+from litestar import Controller, Response, delete, get, patch, post
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.status_codes import HTTP_201_CREATED, HTTP_423_LOCKED
 from sqlalchemy import select
@@ -13,10 +14,19 @@ from brewkeller.schemas import (
     CreateBrewFromRecipeRequest,
     RecipeCreate,
     RecipeDetailRead,
+    RecipeImportFileRequest,
     RecipeSummaryRead,
     RecipeUpdate,
 )
 from brewkeller.services import brew_service, recipe_service
+from brewkeller.services.recipe_exchange import (
+    build_export_filename,
+    detect_and_parse_recipe_content,
+    export_recipe_beerxml,
+    export_recipe_mmum,
+    is_mmum_payload,
+    parse_mmum_to_recipe_dict,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -106,19 +116,56 @@ class RecipesController(Controller):
         return brew_service.to_brew_detail(brew)
 
     @get("/{recipe_id:int}/export")
-    async def export_recipe(self, session: AsyncSession, recipe_id: int) -> dict[str, Any]:
+    async def export_recipe(
+        self,
+        session: AsyncSession,
+        recipe_id: int,
+        format: Literal["brewkeller", "mmum", "beerxml"] = "brewkeller",
+    ) -> dict[str, Any] | Response[bytes]:
         recipe = await session.get(Recipe, recipe_id)
         if recipe is None:
             raise NotFoundException(detail="Recipe not found.")
+        if format == "beerxml":
+            xml_str = export_recipe_beerxml(recipe)
+            filename = build_export_filename(recipe.name, "beerxml")
+            return Response(
+                content=xml_str.encode("utf-8"),
+                media_type="application/xml; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            )
+        if format == "mmum":
+            mmum_dict = export_recipe_mmum(recipe)
+            filename = build_export_filename(recipe.name, "mmum")
+            return Response(
+                content=json.dumps(mmum_dict, indent=2, ensure_ascii=False).encode("utf-8"),
+                media_type="application/json; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            )
         return recipe_service.export_recipe_dict(recipe)
 
     @post("/import", status_code=HTTP_201_CREATED)
     async def import_recipe(self, session: AsyncSession, data: dict[str, Any]) -> RecipeDetailRead:
         try:
-            recipe = await recipe_service.import_recipe_dict(session, data)
+            normalized = parse_mmum_to_recipe_dict(data) if is_mmum_payload(data) else data
+            recipe = await recipe_service.import_recipe_dict(session, normalized)
         except (ValueError, TypeError, KeyError) as exc:
             logger.warning("Recipe import failed: %s", exc)
             raise ClientException(
-                detail="Recipe import failed. Provide a valid .brewkeller.json object with a non-empty 'name' field."
+                detail="Recipe import failed. Provide a valid BrewKeller JSON or MMuM JSON object."
+            ) from exc
+        return recipe_service.to_recipe_detail(recipe)
+
+    @post("/import-file", status_code=HTTP_201_CREATED)
+    async def import_recipe_file(
+        self, session: AsyncSession, data: RecipeImportFileRequest
+    ) -> RecipeDetailRead:
+        try:
+            _detected, normalized = detect_and_parse_recipe_content(data.content, fmt=data.format)
+            recipe = await recipe_service.import_recipe_dict(session, normalized)
+        except (ValueError, TypeError, KeyError) as exc:
+            logger.warning("Recipe file import failed: %s", exc)
+            raise ClientException(
+                detail=str(exc)
+                or "Recipe import failed. Supported formats: BrewKeller JSON, MMuM JSON, and BeerXML 1.0."
             ) from exc
         return recipe_service.to_recipe_detail(recipe)

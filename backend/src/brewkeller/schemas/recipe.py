@@ -361,3 +361,11 @@ class RecipeDetailRead(BaseModel):
     brews: list[LinkedBrewMini]
 
     calculations: BrewCalculationsSchema
+
+
+class RecipeImportFileRequest(BaseModel):
+    """Unified recipe file import payload supporting BrewKeller JSON, MMuM JSON, and BeerXML 1.0."""
+
+    content: str = Field(min_length=1, max_length=2_000_000)
+    format: Literal["auto", "brewkeller", "mmum", "beerxml"] = "auto"
+    filename: str = Field(default="", max_length=200)

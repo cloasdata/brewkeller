@@ -23,11 +23,14 @@ import type {
   Hop,
   IngredientLabelDocument,
   IngredientLabelRequest,
+  LabelExportRequest,
+  LabelPluginMetadata,
   LocalBackupFile,
   Malt,
   MiscIngredient,
   OpenBreweryDbSubmission,
   Order,
+  ProductLookupResponse,
   PublicBeerProfile,
   PublicLanding,
   PublicTastingSession,
@@ -451,6 +454,64 @@ export const useImportRecipe = () => {
     },
   });
 };
+
+export type RecipeExchangeFormat = "auto" | "brewkeller" | "mmum" | "beerxml";
+export type RecipeExportFormat = "brewkeller" | "mmum" | "beerxml";
+
+export const useImportRecipeFile = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { content: string; format?: RecipeExchangeFormat; filename?: string }) =>
+      apiRequest<RecipeDetail>("/api/recipes/import-file", {
+        method: "POST",
+        body: JSON.stringify({ format: "auto", ...payload }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["recipes"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+};
+
+export async function exportRecipeFile(
+  recipeId: number,
+  format: RecipeExportFormat,
+  recipeName: string
+): Promise<void> {
+  const token = getAuthToken();
+  const slug =
+    recipeName
+      .toLowerCase()
+      .replace(/[^a-z0-9äöüß]+/gi, "-")
+      .replace(/^-|-$/g, "") || "rezept";
+  const resp = await fetch(`/api/recipes/${recipeId}/export?format=${format}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!resp.ok) {
+    let detail = `Fehler ${resp.status}`;
+    try {
+      const errBody = await resp.json();
+      detail = errBody.detail || errBody.message || detail;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(resp.status, detail);
+  }
+  const cd = resp.headers.get("content-disposition") || "";
+  const match = cd.match(/filename="([^"]+)"/i);
+  const ext =
+    format === "beerxml" ? "xml" : format === "mmum" ? "mmum.json" : "brewkeller.json";
+  const filename = match?.[1] || `${slug}.${ext}`;
+  const blob = await resp.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objUrl);
+}
 
 export const useLoadDemoData = () => {
   const qc = useQueryClient();
@@ -1053,3 +1114,61 @@ export const useIngredientLabels = (payload: IngredientLabelRequest, enabled = t
       }),
     enabled,
   });
+
+export const useProductLookup = () =>
+  useMutation({
+    mutationFn: (url: string) =>
+      apiRequest<ProductLookupResponse>("/api/procurement/product-lookup", {
+        method: "POST",
+        body: JSON.stringify({ url }),
+      }),
+  });
+
+export const useLabelPlugins = () =>
+  useQuery({
+    queryKey: ["label-plugins"],
+    queryFn: () => apiRequest<LabelPluginMetadata[]>("/api/procurement/label-plugins"),
+    staleTime: 60_000,
+  });
+
+export async function exportLabelsViaPlugin(
+  payload: LabelExportRequest,
+  options?: { openInNewTab?: boolean }
+): Promise<void> {
+  const token = getAuthToken();
+  const resp = await fetch("/api/procurement/labels/export", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) {
+    let detail = `Fehler ${resp.status}`;
+    try {
+      const errBody = await resp.json();
+      detail = errBody.detail || errBody.message || detail;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(resp.status, detail);
+  }
+  const cd = resp.headers.get("content-disposition") || "";
+  const match = cd.match(/filename="([^"]+)"/i);
+  const filename = match?.[1] || `brewkeller-labels.${payload.plugin_id}`;
+  const blob = await resp.blob();
+  const objUrl = URL.createObjectURL(blob);
+  if (options?.openInNewTab) {
+    window.open(objUrl, "_blank", "noopener,noreferrer");
+    window.setTimeout(() => URL.revokeObjectURL(objUrl), 60_000);
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objUrl);
+}

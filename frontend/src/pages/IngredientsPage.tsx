@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   ExternalLink,
   Filter,
+  Globe,
+  Loader2,
   Pencil,
   Plus,
   Search,
@@ -16,6 +18,7 @@ import {
   useIngredientMutations,
   useMalts,
   useMiscIngredients,
+  useProductLookup,
   useSuppliers,
   useWaterProfiles,
   useYeasts,
@@ -101,6 +104,10 @@ export function IngredientsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState<Record<string, string | number | boolean | null>>({});
+  const [lookupUrl, setLookupUrl] = useState("");
+  const [lookupNotice, setLookupNotice] = useState<string | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const productLookup = useProductLookup();
 
   const q = search.trim().toLowerCase();
   const supIdFilter = supplierFilter ? Number(supplierFilter) : null;
@@ -187,6 +194,9 @@ export function IngredientsPage() {
 
   const openCreate = () => {
     setEditId(null);
+    setLookupUrl("");
+    setLookupNotice(null);
+    setLookupError(null);
     if (tab === "malts") {
       setForm({
         name: "",
@@ -289,8 +299,72 @@ export function IngredientsPage() {
 
   const openEdit = (item: Record<string, unknown> & { id: number }) => {
     setEditId(item.id);
+    setLookupUrl(String(item.product_url ?? ""));
+    setLookupNotice(null);
+    setLookupError(null);
     setForm({ ...(item as Record<string, string | number | boolean | null>) });
     setModalOpen(true);
+  };
+
+  const handleProductLookup = async () => {
+    const cleaned = lookupUrl.trim();
+    if (!cleaned) return;
+    setLookupNotice(null);
+    setLookupError(null);
+    try {
+      const res = await productLookup.mutateAsync(cleaned);
+      setForm((prev) => {
+        const next: Record<string, string | number | boolean | null> = {
+          ...prev,
+          product_url: res.product_url,
+          ...(res.name ? { name: res.name } : {}),
+          ...(res.supplier_sku ? { supplier_sku: res.supplier_sku } : {}),
+          ...(res.matched_supplier_id ? { supplier_id: res.matched_supplier_id } : {}),
+        };
+        if (tab === "malts") {
+          if (res.price_eur !== null) next.price_per_kg = res.price_eur;
+          if (res.color_ebc !== null) next.color_ebc = res.color_ebc;
+          if (res.color_ebc_min !== null) next.color_ebc_min = res.color_ebc_min;
+          if (res.color_ebc_max !== null) next.color_ebc_max = res.color_ebc_max;
+          if (res.max_share_pct !== null) next.max_share_pct = res.max_share_pct;
+          if (res.malt_form) next.malt_form = res.malt_form;
+        } else if (tab === "hops") {
+          if (res.price_eur !== null) next.price_per_100g = res.price_eur;
+          if (res.alpha_acid_pct !== null) next.alpha_acid_pct = res.alpha_acid_pct;
+          if (res.harvest_year !== null) next.harvest_year = res.harvest_year;
+          if (res.hop_form) next.hop_form = res.hop_form;
+          if (res.hop_type) next.hop_type = res.hop_type;
+        } else if (tab === "yeasts") {
+          if (res.price_eur !== null) next.price_per_unit = res.price_eur;
+          if (res.yeast_type) next.yeast_type = res.yeast_type;
+          if (res.yeast_form) next.yeast_form = res.yeast_form;
+          if (res.temp_min_c !== null) next.temp_min_c = res.temp_min_c;
+          if (res.temp_max_c !== null) next.temp_max_c = res.temp_max_c;
+          if (res.attenuation_pct !== null) next.attenuation_pct = res.attenuation_pct;
+          if (res.attenuation_min_pct !== null) next.attenuation_min_pct = res.attenuation_min_pct;
+          if (res.attenuation_max_pct !== null) next.attenuation_max_pct = res.attenuation_max_pct;
+          if (res.flocculation) next.flocculation = res.flocculation;
+        } else if (tab === "misc") {
+          if (res.price_eur !== null) next.price_per_unit = res.price_eur;
+        }
+        return next;
+      });
+      const sourceLabel = res.matched_supplier_name || res.adapter_id;
+      setLookupNotice(
+        res.warnings.length > 0
+          ? `${tr("Teilweise übernommen", "Partially imported")} (${sourceLabel}): ${res.warnings[0]}`
+          : tr(
+              `Produktdaten aus ${sourceLabel} übernommen. Bitte Werte und Einheiten kurz prüfen.`,
+              `Imported product data from ${sourceLabel}. Review values and units before saving.`
+            )
+      );
+    } catch (err) {
+      setLookupError(
+        err instanceof Error
+          ? err.message
+          : tr("Produkt-URL konnte nicht eingelesen werden.", "Could not read product URL.")
+      );
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1337,6 +1411,40 @@ export function IngredientsPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
+          {tab !== "water" && (
+            <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 p-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                <Globe className="h-3.5 w-3.5 text-amber-600" />
+                {tr("Produkt-URL einlesen (z. B. Braupartner)", "Import from Product URL (e.g. Braupartner)")}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Input
+                  type="url"
+                  placeholder="https://www.braupartner.de/pilsner-malz-geschrotet"
+                  value={lookupUrl}
+                  onChange={(e) => setLookupUrl(e.target.value)}
+                  className="flex-1"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={!lookupUrl.trim() || productLookup.isPending}
+                  onClick={handleProductLookup}
+                >
+                  {productLookup.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {tr("Einlesen", "Import")}
+                </Button>
+              </div>
+              {lookupNotice && (
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400">{lookupNotice}</p>
+              )}
+              {lookupError && (
+                <p className="text-[11px] text-rose-600 dark:text-rose-400">{lookupError}</p>
+              )}
+            </div>
+          )}
+
           <Field label={tr("Name *", "Name *")}>
             <Input
               required

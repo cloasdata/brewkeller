@@ -212,7 +212,11 @@ def _is_braugeselle_allowed(method: str, path: str) -> bool:
     if upper_method == "POST":
         if norm.startswith("/api/calculators/"):
             return True
-        if norm in ("/api/procurement/shopping-list", "/api/procurement/labels"):
+        if norm in (
+            "/api/procurement/shopping-list",
+            "/api/procurement/labels",
+            "/api/procurement/labels/export",
+        ):
             return True
         if norm == "/api/auth/change-password":
             return True

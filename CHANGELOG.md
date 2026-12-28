@@ -11,6 +11,9 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Ingredient procurement and storage metadata (`supplier_sku`, `product_url`, `storage_location`, `lot_number`, `best_before_date`, `received_date`, and malt milling form `malt_form`) with best-before status badges, filtering, and direct shop links.
 - Shopping List and Goods Receipt Inspection workflow (`/einkaufsliste` and `/api/procurement/*`) aggregating empty, low, expiring, and recipe/brew shortages grouped by supplier, with delivery inspection checkpoints and automatic stock and master-data updates.
 - Abstract, printer-agnostic ingredient label format (`IngredientLabelDocument`, schema v1.0) with QR codes, JSON export for future printer plugins, and a neutral print view (`/rohstoffe/etiketten`).
+- SSRF-safe, user-initiated product URL lookup (`POST /api/procurement/product-lookup` and ingredient modal import) with Braupartner `JSON-LD` and brewing-spec parsing plus generic `schema.org/Product` fallback.
+- Extensible label printer plugin architecture (`GET /api/procurement/label-plugins`, `POST /api/procurement/labels/export`, Python entry-point discovery `brewkeller.label_plugins`) with built-in plugins for A4 label sheets (2×4, 2×5, 3×7), 62 mm thermal roll (Brother QL / Dymo), Zebra ZPL II (203/300 DPI with native QR), Brother P-touch / mail-merge CSV, and Label JSON v1.0.
+- MaischeMalzundMehr (MMuM JSON) and BeerXML 1.0 recipe import and export (`GET /api/recipes/{id}/export?format=brewkeller|mmum|beerxml`, `POST /api/recipes/import-file`, automatic format detection, XXE protection, and multi-format UI controls in Recipes and Recipe Detail).
 
 ### Changed
 - Replaced the crowded mobile top navigation with a slide-over drawer below `1024px` (`lg:`), keeping full content width on portrait and landscape smartphones and adding mobile sign-out access.

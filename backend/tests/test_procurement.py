@@ -326,3 +326,282 @@ async def test_procurement_permissions_for_braugeselle(auth_client: AsyncTestCli
         },
     )
     assert blocked.status_code == 403
+
+    # Outbound product lookup is restricted to Master Brewer
+    blocked_lookup = await auth_client.post(
+        "/api/procurement/product-lookup",
+        headers=viewer_headers,
+        json={"url": "https://www.braupartner.de/pilsner-malz-geschrotet"},
+    )
+    assert blocked_lookup.status_code == 403
+
+    # Label plugin listing and read-only export are allowed for Braugeselle
+    plugins = await auth_client.get("/api/procurement/label-plugins", headers=viewer_headers)
+    assert plugins.status_code == 200
+    assert len(plugins.json()) >= 5
+
+    exported = await auth_client.post(
+        "/api/procurement/labels/export",
+        headers=viewer_headers,
+        json={"plugin_id": "json-v1", "items": [], "lang": "de"},
+    )
+    assert exported.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "blocked_url",
+    [
+        "http://127.0.0.1/admin",
+        "http://localhost/secret",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.0.0.5/internal",
+        "http://192.168.1.10/router",
+        "http://printer.local/status",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "https://user:pass@www.braupartner.de/pilsner-malz",
+        "https://www.braupartner.de:8443/pilsner-malz",
+    ],
+)
+def test_product_lookup_ssrf_guard_blocks_unsafe_urls(blocked_url: str) -> None:
+    from brewkeller.services.product_lookup import ProductLookupError, validate_public_product_url
+
+    with pytest.raises(ProductLookupError):
+        validate_public_product_url(blocked_url, resolve_dns=False)
+
+
+def test_braupartner_html_parser_extracts_malt_hop_and_yeast_specs() -> None:
+    from brewkeller.services.product_lookup import parse_product_html
+
+    malt_html = """
+    <html><head>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org/",
+      "@type": "Product",
+      "name": "Weyermann Abbey Malt 100g-Pack geschrotet",
+      "sku": "10-201A-KLG",
+      "brand": {"@type": "Brand", "name": "Weyermann"},
+      "description": "Farbstärke Würzefarbe: 40-50 EBC. Zugabe zur Schüttung: Bis zu 50 %.",
+      "offers": {"@type": "Offer", "price": "2.70", "priceCurrency": "EUR"}
+    }
+    </script></head><body></body></html>
+    """
+    malt = parse_product_html(
+        "https://www.braupartner.de/abbey-malt-r-malz-100g-pack-geschrotet", malt_html
+    )
+    assert malt.adapter_id == "braupartner_jsonld"
+    assert malt.supplier_sku == "10-201A-KLG"
+    assert malt.price_eur == pytest.approx(2.70)
+    assert malt.suggested_ingredient_type == "malt"
+    assert malt.attributes["color_ebc_min"] == pytest.approx(40.0)
+    assert malt.attributes["color_ebc_max"] == pytest.approx(50.0)
+    assert malt.attributes["color_ebc"] == pytest.approx(45.0)
+    assert malt.attributes["max_share_pct"] == pytest.approx(50.0)
+    assert malt.attributes["malt_form"] == "geschrotet"
+
+    hop_html = """
+    <html><head>
+    <script type="application/ld+json">
+    {
+      "@type": "Product",
+      "name": "Amarillo Hopfenpellets Typ 90",
+      "sku": "30-503A",
+      "description": "Alphasäure: ca. 8,5 %, Erntejahr: 2025, Aromahopfen Pellets",
+      "offers": {"@type": "AggregateOffer", "lowPrice": "6.30", "highPrice": "6.90", "priceCurrency": "EUR"}
+    }
+    </script></head><body></body></html>
+    """
+    hop = parse_product_html("https://www.braupartner.de/amarillo-hopfenpellets", hop_html)
+    assert hop.suggested_ingredient_type == "hop"
+    assert hop.price_eur == pytest.approx(6.30)
+    assert hop.attributes["alpha_acid_pct"] == pytest.approx(8.5)
+    assert hop.attributes["harvest_year"] == 2025
+    assert hop.attributes["hop_type"] == "Aroma"
+    assert hop.attributes["hop_form"] == "Pellets"
+
+    yeast_html = """
+    <html><head>
+    <script type="application/ld+json">
+    {
+      "@type": "Product",
+      "name": "Fermentis SafAle US-05 Trockenhefe",
+      "sku": "237-US-05-115",
+      "description": "Hefe-Art: obergärig, Temperaturbereich: 18-26°C, Vergärungsgrad: 78-82%, Bruchbildung: mittel",
+      "offers": {"@type": "Offer", "price": "3.95", "priceCurrency": "EUR"}
+    }
+    </script></head><body></body></html>
+    """
+    yeast = parse_product_html(
+        "https://www.braupartner.de/fermentis-safale-us-05-trockenhefe-og", yeast_html
+    )
+    assert yeast.suggested_ingredient_type == "yeast"
+    assert yeast.attributes["yeast_type"] == "Obergärig"
+    assert yeast.attributes["yeast_form"] == "Trocken"
+    assert yeast.attributes["temp_min_c"] == pytest.approx(18.0)
+    assert yeast.attributes["temp_max_c"] == pytest.approx(26.0)
+    assert yeast.attributes["attenuation_min_pct"] == pytest.approx(78.0)
+    assert yeast.attributes["attenuation_max_pct"] == pytest.approx(82.0)
+    assert yeast.attributes["flocculation"] == "Mittel"
+
+
+@pytest.mark.asyncio
+async def test_product_lookup_api_matches_supplier_and_blocks_ssrf(
+    client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from brewkeller.services import product_lookup as lookup_mod
+
+    # SSRF target must be rejected with HTTP 400
+    ssrf = await client.post(
+        "/api/procurement/product-lookup",
+        json={"url": "http://169.254.169.254/latest/meta-data/"},
+    )
+    assert ssrf.status_code == 400
+
+    sample_html = """
+    <html><head>
+    <script type="application/ld+json">
+    {
+      "@type": "Product",
+      "name": "Pilsner Malz geschrotet",
+      "sku": "10-301A-GS",
+      "description": "Farbstärke: 2,5-4,5 EBC, geschrotet",
+      "offers": {"@type": "Offer", "price": "2.70", "priceCurrency": "EUR"}
+    }
+    </script></head><body></body></html>
+    """
+    monkeypatch.setattr(
+        lookup_mod,
+        "_fetch_product_html_sync",
+        lambda url: (url, sample_html),
+    )
+
+    res = await client.post(
+        "/api/procurement/product-lookup",
+        json={"url": "https://www.braupartner.de/pilsner-malz-geschrotet"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["adapter_id"] == "braupartner_jsonld"
+    assert body["matched_supplier_name"] == "Braupartner"
+    assert body["matched_supplier_id"] is not None
+    assert body["supplier_sku"] == "10-301A-GS"
+    assert body["price_eur"] == pytest.approx(2.70)
+    assert body["color_ebc_min"] == pytest.approx(2.5)
+    assert body["color_ebc_max"] == pytest.approx(4.5)
+
+
+@pytest.mark.asyncio
+async def test_label_printer_plugins_and_custom_plugin_registration(
+    client: AsyncTestClient,
+) -> None:
+    from brewkeller.schemas.procurement import LabelPluginMetadataRead
+    from brewkeller.services.label_plugins import LabelExportResult, register_label_plugin
+
+    hop_res = await client.post(
+        "/api/ingredients/hops",
+        json={
+            "name": "Citra Plugin Test",
+            "alpha_acid_pct": 12.2,
+            "harvest_year": 2025,
+            "stock_g": 150.0,
+            "lot_number": "LOT-CITRA-25",
+            "storage_location": "Gefrierfach 2",
+            "supplier_sku": "30-CIT-100",
+        },
+    )
+    assert hop_res.status_code == 201
+    hop_id = hop_res.json()["id"]
+
+    plugins_res = await client.get("/api/procurement/label-plugins")
+    assert plugins_res.status_code == 200
+    plugin_ids = {p["plugin_id"] for p in plugins_res.json()}
+    assert {"html-a4-sheet", "html-thermal-62", "zpl-thermal", "csv-mailmerge", "json-v1"} <= plugin_ids
+
+    selection = [{"ingredient_type": "hop", "ingredient_id": hop_id, "copies": 1}]
+
+    # 1. Zebra ZPL II export
+    zpl_res = await client.post(
+        "/api/procurement/labels/export",
+        json={
+            "plugin_id": "zpl-thermal",
+            "items": selection,
+            "base_url": "https://keller.example.de",
+            "lang": "de",
+            "options": {"dpi": "300", "size": "62x40"},
+        },
+    )
+    assert zpl_res.status_code == 200
+    assert ".zpl" in zpl_res.headers.get("content-disposition", "")
+    zpl_text = zpl_res.text
+    assert "^XA" in zpl_text and "^CI28" in zpl_text and "^BQN" in zpl_text and "^XZ" in zpl_text
+    assert "Citra Plugin Test" in zpl_text
+    assert "LOT-CITRA-25" in zpl_text
+
+    # 2. A4 HTML Sheet (3x7)
+    a4_res = await client.post(
+        "/api/procurement/labels/export",
+        json={
+            "plugin_id": "html-a4-sheet",
+            "items": selection,
+            "lang": "en",
+            "options": {"grid": "3x7", "show_cut_lines": "no"},
+        },
+    )
+    assert a4_res.status_code == 200
+    assert "repeat(3, 1fr)" in a4_res.text
+    assert "Citra Plugin Test" in a4_res.text
+
+    # 3. 62mm Thermal Roll HTML
+    thermal_res = await client.post(
+        "/api/procurement/labels/export",
+        json={"plugin_id": "html-thermal-62", "items": selection, "lang": "de"},
+    )
+    assert thermal_res.status_code == 200
+    assert "size: 62mm" in thermal_res.text
+
+    # 4. CSV Mail-Merge (with UTF-8 BOM)
+    csv_res = await client.post(
+        "/api/procurement/labels/export",
+        json={"plugin_id": "csv-mailmerge", "items": selection, "options": {"delimiter": ";"}},
+    )
+    assert csv_res.status_code == 200
+    assert csv_res.content.startswith(b"\xef\xbb\xbf")
+    assert "LOT-CITRA-25" in csv_res.text and "30-CIT-100" in csv_res.text
+
+    # 5. Unknown plugin -> 404
+    unknown = await client.post(
+        "/api/procurement/labels/export",
+        json={"plugin_id": "does-not-exist", "items": selection},
+    )
+    assert unknown.status_code == 404
+
+    # 6. Custom runtime plugin extensibility
+    class DummyCustomPlugin:
+        metadata = LabelPluginMetadataRead(
+            plugin_id="custom-test-txt",
+            name_de="Custom Test",
+            name_en="Custom Test",
+            description_de="Test",
+            description_en="Test",
+            category="data",
+            mime_type="text/plain; charset=utf-8",
+            file_extension="txt",
+        )
+
+        def render(self, document, *, lang="de", options=None):  # type: ignore[no-untyped-def]
+            lines = [f"{i.title}|{i.lot_number}" for i in document.items]
+            return LabelExportResult(
+                filename="custom.txt",
+                mime_type=self.metadata.mime_type,
+                content="\n".join(lines).encode("utf-8"),
+            )
+
+    register_label_plugin(DummyCustomPlugin())
+    custom_res = await client.post(
+        "/api/procurement/labels/export",
+        json={"plugin_id": "custom-test-txt", "items": selection},
+    )
+    assert custom_res.status_code == 200
+    assert custom_res.text == "Citra Plugin Test|LOT-CITRA-25"
+

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -185,3 +185,72 @@ class IngredientLabelDocumentRead(BaseModel):
     source_type: Literal["goods_receipt", "inventory"]
     source_reference: str = ""
     items: list[IngredientLabelItemRead] = Field(default_factory=list)
+
+
+class LabelPluginOptionChoiceRead(BaseModel):
+    value: str
+    label_de: str
+    label_en: str
+
+
+class LabelPluginOptionRead(BaseModel):
+    key: str
+    label_de: str
+    label_en: str
+    default: str
+    choices: list[LabelPluginOptionChoiceRead] = Field(default_factory=list)
+
+
+class LabelPluginMetadataRead(BaseModel):
+    plugin_id: str
+    name_de: str
+    name_en: str
+    description_de: str
+    description_en: str
+    category: Literal["data", "thermal", "sheet"]
+    mime_type: str
+    file_extension: str
+    previewable_html: bool = False
+    options: list[LabelPluginOptionRead] = Field(default_factory=list)
+
+
+class LabelExportRequest(IngredientLabelRequest):
+    plugin_id: str = Field(min_length=1, max_length=60)
+    lang: Literal["de", "en"] = "de"
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
+class ProductLookupRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=500)
+
+
+class ProductLookupRead(BaseModel):
+    adapter_id: str
+    product_url: str
+    name: str = ""
+    brand: str = ""
+    supplier_sku: str = ""
+    price_eur: float | None = None
+    currency: str = "EUR"
+    suggested_ingredient_type: IngredientType | None = None
+    matched_supplier_id: int | None = None
+    matched_supplier_name: str = ""
+    color_ebc: float | None = None
+    color_ebc_min: float | None = None
+    color_ebc_max: float | None = None
+    max_share_pct: float | None = None
+    malt_form: str = ""
+    alpha_acid_pct: float | None = None
+    harvest_year: int | None = None
+    hop_form: str = ""
+    hop_type: str = ""
+    yeast_type: str = ""
+    yeast_form: str = ""
+    temp_min_c: float | None = None
+    temp_max_c: float | None = None
+    attenuation_pct: float | None = None
+    attenuation_min_pct: float | None = None
+    attenuation_max_pct: float | None = None
+    flocculation: str = ""
+    notes_excerpt: str = ""
+    warnings: list[str] = Field(default_factory=list)
