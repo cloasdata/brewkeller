@@ -15,8 +15,15 @@ import {
   Sparkles,
   Unlock,
 } from "lucide-react";
-import { ApiError, apiRequest } from "../api/client";
-import { useCreateBrewFromRecipe, useEquipment, useRecipe, useUpdateRecipe } from "../api/hooks";
+import { ApiError } from "../api/client";
+import {
+  exportRecipeFile,
+  type RecipeExportFormat,
+  useCreateBrewFromRecipe,
+  useEquipment,
+  useRecipe,
+  useUpdateRecipe,
+} from "../api/hooks";
 import type { RecipeDetail } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
@@ -106,6 +113,7 @@ export function RecipeDetailPage() {
   const [draft, setDraft] = useState<RecipeDetail | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("saved");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [mobileKpiExpanded, setMobileKpiExpanded] = useState(false);
   const [brewModalOpen, setBrewModalOpen] = useState(false);
   const [brewLaunchError, setBrewLaunchError] = useState<string | null>(null);
@@ -152,19 +160,9 @@ export function RecipeDetailPage() {
     await updateRecipe.mutateAsync({ is_locked: nextLocked });
   };
 
-  const handleExport = async () => {
-    const data = await apiRequest<Record<string, unknown>>(`/api/recipes/${draft.id}/export`);
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    const slug = draft.name
-      .toLowerCase()
-      .replace(/[^a-z0-9äöüß]+/gi, "-")
-      .replace(/^-|-$/g, "");
-    a.href = url;
-    a.download = `${slug || "rezept"}.brewkeller.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExport = async (fmt: RecipeExportFormat = "brewkeller") => {
+    setExportMenuOpen(false);
+    await exportRecipeFile(draft.id, fmt, draft.name);
   };
 
   const effectiveReadOnly = draft.is_locked || isReadOnly;
@@ -302,8 +300,14 @@ export function RecipeDetailPage() {
                       </>
                     )}
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={handleExport}>
-                    <Download className="h-3.5 w-3.5" /> {tr("Export", "Export")}
+                  <Button size="sm" variant="secondary" onClick={() => handleExport("brewkeller")}>
+                    <Download className="h-3.5 w-3.5" /> JSON
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => handleExport("mmum")}>
+                    <Download className="h-3.5 w-3.5" /> MMuM
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => handleExport("beerxml")}>
+                    <Download className="h-3.5 w-3.5" /> BeerXML
                   </Button>
                 </>
               )}
@@ -401,14 +405,45 @@ export function RecipeDetailPage() {
                   </>
                 )}
               </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={handleExport}
-                title={tr("Rezept als JSON-Datei exportieren", "Export recipe as JSON file")}
-              >
-                <Download className="h-3.5 w-3.5" /> {tr("Export", "Export")}
-              </Button>
+              <div className="relative">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setExportMenuOpen((v) => !v)}
+                  title={tr("Rezept exportieren (JSON, MMuM, BeerXML)", "Export recipe (JSON, MMuM, BeerXML)")}
+                >
+                  <Download className="h-3.5 w-3.5" /> {tr("Export", "Export")}
+                  <ChevronDown className="h-3 w-3 opacity-70" />
+                </Button>
+                {exportMenuOpen && (
+                  <div className="absolute right-0 z-30 mt-1.5 w-52 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-1 shadow-lg">
+                    <button
+                      type="button"
+                      onClick={() => handleExport("brewkeller")}
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                    >
+                      <span>BrewKeller JSON</span>
+                      <span className="text-[10px] text-stone-400">.json</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("mmum")}
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                    >
+                      <span>MaischeMalzundMehr</span>
+                      <span className="text-[10px] text-stone-400">.mmum.json</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("beerxml")}
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                    >
+                      <span>BeerXML 1.0</span>
+                      <span className="text-[10px] text-stone-400">.xml</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
           )}
           <Link

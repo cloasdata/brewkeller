@@ -726,6 +726,71 @@ export interface IngredientLabelDocument {
   items: IngredientLabelItem[];
 }
 
+export interface LabelPluginOptionChoice {
+  value: string;
+  label_de: string;
+  label_en: string;
+}
+
+export interface LabelPluginOption {
+  key: string;
+  label_de: string;
+  label_en: string;
+  default: string;
+  choices: LabelPluginOptionChoice[];
+}
+
+export interface LabelPluginMetadata {
+  plugin_id: string;
+  name_de: string;
+  name_en: string;
+  description_de: string;
+  description_en: string;
+  category: "data" | "thermal" | "sheet";
+  mime_type: string;
+  file_extension: string;
+  previewable_html: boolean;
+  options: LabelPluginOption[];
+}
+
+export interface LabelExportRequest extends IngredientLabelRequest {
+  plugin_id: string;
+  lang: "de" | "en";
+  options?: Record<string, string>;
+}
+
+export interface ProductLookupResponse {
+  adapter_id: string;
+  product_url: string;
+  name: string;
+  brand: string;
+  supplier_sku: string;
+  price_eur: number | null;
+  currency: string;
+  suggested_ingredient_type: IngredientType | null;
+  matched_supplier_id: number | null;
+  matched_supplier_name: string;
+  color_ebc: number | null;
+  color_ebc_min: number | null;
+  color_ebc_max: number | null;
+  max_share_pct: number | null;
+  malt_form: string;
+  alpha_acid_pct: number | null;
+  harvest_year: number | null;
+  hop_form: string;
+  hop_type: string;
+  yeast_type: string;
+  yeast_form: string;
+  temp_min_c: number | null;
+  temp_max_c: number | null;
+  attenuation_pct: number | null;
+  attenuation_min_pct: number | null;
+  attenuation_max_pct: number | null;
+  flocculation: string;
+  notes_excerpt: string;
+  warnings: string[];
+}
+
 export interface WaterProfile {
   id: number;
   name: string;

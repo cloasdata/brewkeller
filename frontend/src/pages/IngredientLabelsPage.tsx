@@ -1,11 +1,23 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, Check, Copy, Download, Printer, Tag } from "lucide-react";
 import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Loader2,
+  Printer,
+  Puzzle,
+  Tag,
+} from "lucide-react";
+import {
+  exportLabelsViaPlugin,
   useGoodsReceipts,
   useHops,
   useIngredientLabels,
+  useLabelPlugins,
   useMalts,
   useMiscIngredients,
   useYeasts,
@@ -34,6 +46,10 @@ export function IngredientLabelsPage() {
   const { lang, tr } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [copiedJson, setCopiedJson] = useState(false);
+  const [selectedPluginId, setSelectedPluginId] = useState("html-a4-sheet");
+  const [pluginOptions, setPluginOptions] = useState<Record<string, string>>({});
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const receiptIdParam = searchParams.get("receiptId");
   const parsedReceiptId = receiptIdParam ? Number(receiptIdParam) : null;
@@ -44,8 +60,27 @@ export function IngredientLabelsPage() {
   const { data: hops = [] } = useHops();
   const { data: yeasts = [] } = useYeasts();
   const { data: miscs = [] } = useMiscIngredients();
+  const { data: plugins = [] } = useLabelPlugins();
 
   const [manualItems, setManualItems] = useState<LabelSelectionItem[]>([]);
+
+  const selectedPlugin = useMemo(
+    () => plugins.find((p) => p.plugin_id === selectedPluginId) ?? plugins[0] ?? null,
+    [plugins, selectedPluginId]
+  );
+
+  useEffect(() => {
+    if (!selectedPlugin) return;
+    if (selectedPlugin.plugin_id !== selectedPluginId) {
+      setSelectedPluginId(selectedPlugin.plugin_id);
+    }
+    const defaults: Record<string, string> = {};
+    for (const opt of selectedPlugin.options) {
+      defaults[opt.key] = opt.default;
+    }
+    setPluginOptions(defaults);
+    setExportError(null);
+  }, [selectedPlugin?.plugin_id]);
 
   const effectiveItems = parsedItems.length > 0 ? parsedItems : manualItems;
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
@@ -77,20 +112,6 @@ export function IngredientLabelsPage() {
     });
   };
 
-  const handleDownloadJson = () => {
-    if (!labelDoc) return;
-    const blob = new Blob([JSON.stringify(labelDoc, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    const refSlug = (labelDoc.source_reference || "labels")
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, "-");
-    a.download = `brewkeller-labels-v${labelDoc.schema_version}-${refSlug}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const handleCopyJson = async () => {
     if (!labelDoc) return;
     await navigator.clipboard.writeText(JSON.stringify(labelDoc, null, 2));
@@ -98,11 +119,42 @@ export function IngredientLabelsPage() {
     window.setTimeout(() => setCopiedJson(false), 2000);
   };
 
+  const handlePluginExport = async (openInNewTab = false) => {
+    if (!selectedPlugin || !hasSelection) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      await exportLabelsViaPlugin(
+        {
+          ...labelRequest,
+          plugin_id: selectedPlugin.plugin_id,
+          lang,
+          options: pluginOptions,
+        },
+        { openInNewTab }
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : tr("Plugin-Export fehlgeschlagen.", "Plugin export failed.")
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const ingredientTypeBadge = (itype: IngredientType) => {
     if (itype === "malt") return tr("Malz", "Malt");
     if (itype === "hop") return tr("Hopfen", "Hop");
     if (itype === "yeast") return tr("Hefe", "Yeast");
     return tr("Zutat", "Misc");
+  };
+
+  const pluginCategoryLabel = (cat: "data" | "thermal" | "sheet") => {
+    if (cat === "thermal") return tr("Thermo", "Thermal");
+    if (cat === "sheet") return tr("Bogen", "Sheet");
+    return tr("Daten", "Data");
   };
 
   return (
@@ -123,8 +175,8 @@ export function IngredientLabelsPage() {
               </h1>
               <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-0.5">
                 {tr(
-                  "Abstraktes Etiketten-Format (Schema v1.0) für Browser-Druck und spätere Drucker-Plugins.",
-                  "Abstract label format (Schema v1.0) for browser printing and future printer plugins."
+                  "Abstraktes Etiketten-Format (Schema v1.0) mit erweiterbaren Drucker- und Export-Plugins.",
+                  "Abstract label format (Schema v1.0) with extensible printer and export plugins."
                 )}
               </p>
             </div>
@@ -142,18 +194,10 @@ export function IngredientLabelsPage() {
             </Button>
             <Button
               size="sm"
-              variant="secondary"
-              disabled={!labelDoc || labelDoc.items.length === 0}
-              onClick={handleDownloadJson}
-            >
-              <Download className="h-3.5 w-3.5" /> {tr("Label-JSON", "Label JSON")}
-            </Button>
-            <Button
-              size="sm"
               disabled={!labelDoc || labelDoc.items.length === 0}
               onClick={() => window.print()}
             >
-              <Printer className="h-3.5 w-3.5" /> {tr("Drucken", "Print")}
+              <Printer className="h-3.5 w-3.5" /> {tr("Browser-Druck", "Browser Print")}
             </Button>
           </div>
         </div>
@@ -273,6 +317,98 @@ export function IngredientLabelsPage() {
             </div>
           )}
         </Card>
+
+        {/* Printer & Exporter Plugins */}
+        {plugins.length > 0 && (
+          <Card className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
+                <Puzzle className="h-3.5 w-3.5 text-amber-600" />
+                {tr("Drucker- & Export-Plugins", "Printer & Export Plugins")}
+              </div>
+              {selectedPlugin && (
+                <span className="rounded bg-stone-100 dark:bg-stone-800 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:text-stone-300">
+                  {pluginCategoryLabel(selectedPlugin.category)} · .{selectedPlugin.file_extension}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+              <div className="space-y-1 md:col-span-1">
+                <label className="text-xs font-medium text-stone-600 dark:text-stone-300">
+                  {tr("Ausgabe-Plugin", "Output Plugin")}
+                </label>
+                <Select
+                  value={selectedPlugin?.plugin_id ?? ""}
+                  onChange={(e) => setSelectedPluginId(e.target.value)}
+                >
+                  {plugins.map((p) => (
+                    <option key={p.plugin_id} value={p.plugin_id}>
+                      {lang === "en" ? p.name_en : p.name_de}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              {selectedPlugin?.options.map((opt) => (
+                <div key={opt.key} className="space-y-1">
+                  <label className="text-xs font-medium text-stone-600 dark:text-stone-300">
+                    {lang === "en" ? opt.label_en : opt.label_de}
+                  </label>
+                  <Select
+                    value={pluginOptions[opt.key] ?? opt.default}
+                    onChange={(e) =>
+                      setPluginOptions((prev) => ({ ...prev, [opt.key]: e.target.value }))
+                    }
+                  >
+                    {opt.choices.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {lang === "en" ? c.label_en : c.label_de}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              ))}
+            </div>
+
+            {selectedPlugin && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  {lang === "en" ? selectedPlugin.description_en : selectedPlugin.description_de}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {selectedPlugin.previewable_html && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={!labelDoc || labelDoc.items.length === 0 || exporting}
+                      onClick={() => handlePluginExport(true)}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      {tr("Druckansicht öffnen", "Open Print View")}
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    disabled={!labelDoc || labelDoc.items.length === 0 || exporting}
+                    onClick={() => handlePluginExport(false)}
+                  >
+                    {exporting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    {tr("Mit Plugin exportieren", "Export via Plugin")}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {exportError && (
+              <p className="text-xs text-rose-600 dark:text-rose-400">{exportError}</p>
+            )}
+          </Card>
+        )}
       </div>
 
       {/* Label Preview / Printable Grid */}
@@ -284,8 +420,8 @@ export function IngredientLabelsPage() {
           </div>
           <p className="text-xs text-stone-400">
             {tr(
-              "Wähle oben einen Wareneingang oder einzelne Rohstoffe aus. Du kannst das Ergebnis drucken oder als Label-JSON für Drucker-Plugins exportieren.",
-              "Select a goods receipt or individual ingredients above. You can print the preview or export label JSON for printer plugins."
+              "Wähle oben einen Wareneingang oder einzelne Rohstoffe aus. Nutze den Browser-Druck oder ein Drucker-Plugin (A4-Bogen, 62 mm Thermo, Zebra ZPL, CSV oder JSON).",
+              "Select a goods receipt or individual ingredients above. Use browser print or a printer plugin (A4 sheet, 62 mm thermal, Zebra ZPL, CSV, or JSON)."
             )}
           </p>
         </Card>

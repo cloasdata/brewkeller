@@ -7,7 +7,7 @@ import {
   useCreateRecipe,
   useDeleteRecipe,
   useEquipment,
-  useImportRecipe,
+  useImportRecipeFile,
   useRecipes,
   useWaterProfiles,
 } from "../api/hooks";
@@ -40,21 +40,31 @@ export function RecipesPage() {
   const cloneRecipe = useCloneRecipe();
   const deleteRecipe = useDeleteRecipe();
   const createBrewFromRecipe = useCreateBrewFromRecipe();
-  const importRecipe = useImportRecipe();
-  const [importError, setImportError] = useState(false);
+  const importRecipeFile = useImportRecipeFile();
+  const [importError, setImportError] = useState<string | null>(null);
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    setImportError(false);
+    setImportError(null);
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as Record<string, unknown>;
-      const imported = await importRecipe.mutateAsync(parsed);
+      const imported = await importRecipeFile.mutateAsync({
+        content: text,
+        filename: file.name,
+        format: "auto",
+      });
       navigate(`/rezepte/${imported.id}`);
-    } catch {
-      setImportError(true);
+    } catch (err) {
+      setImportError(
+        err instanceof Error
+          ? err.message
+          : tr(
+              "Die Datei konnte nicht importiert werden (unterstützt: BrewKeller JSON, MMuM JSON, BeerXML 1.0).",
+              "Could not import file (supported: BrewKeller JSON, MMuM JSON, BeerXML 1.0)."
+            )
+      );
     }
   };
 
@@ -151,10 +161,10 @@ export function RecipesPage() {
           {!isReadOnly && (
             <>
               <label className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-2 text-sm font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 cursor-pointer">
-                <Upload className="h-4 w-4" /> {tr("Import (.json)", "Import (.json)")}
+                <Upload className="h-4 w-4" /> {tr("Import (JSON / MMuM / BeerXML)", "Import (JSON / MMuM / BeerXML)")}
                 <input
                   type="file"
-                  accept=".json,application/json"
+                  accept=".json,.xml,application/json,application/xml,text/xml"
                   onChange={handleImportFile}
                   className="hidden"
                 />
@@ -169,10 +179,7 @@ export function RecipesPage() {
 
       {importError && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
-          {tr(
-            "Die ausgewählte Datei konnte nicht als BrewKeller-Rezept (.json) importiert werden.",
-            "The selected file could not be imported as a BrewKeller recipe (.json)."
-          )}
+          {importError}
         </div>
       )}
 
