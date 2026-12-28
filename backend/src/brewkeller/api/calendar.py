@@ -2,17 +2,21 @@ from datetime import date, timedelta
 from typing import Any, ClassVar
 
 from litestar import Controller, Request, delete, get, patch, post
-from litestar.exceptions import NotFoundException
+from litestar.exceptions import ClientException, NotFoundException
 from litestar.status_codes import HTTP_201_CREATED
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from brewkeller.models import Brew, BrewCalendarEvent, Order
+from brewkeller.models import Brew, BrewCalendarEvent, Order, Recipe
 from brewkeller.schemas import (
     CalendarEventCreate,
     CalendarEventRead,
     CalendarEventUpdate,
     CalendarOverviewRead,
+    CalendarTemplateApplyRequest,
+    CalendarTemplateApplyResponse,
+    CalendarTemplateEntryRead,
+    CalendarTemplateRead,
     CalendarTimelineItem,
     CalendarTrackItem,
     CalendarTrackMilestone,
@@ -20,6 +24,13 @@ from brewkeller.schemas import (
 )
 from brewkeller.services.brewing_math import calculate_brew_window
 from brewkeller.services.calculation_service import compute_calculations
+from brewkeller.services.calendar_templates import (
+    CALENDAR_TEMPLATES,
+    format_template_event_notes,
+    get_calendar_template,
+    match_recipe_for_entry,
+    resolve_template_date,
+)
 
 _EVENT_TYPE_LABELS: dict[str, tuple[str, str]] = {
     "fest": ("Fest", "Celebration"),
@@ -784,3 +795,203 @@ class CalendarController(Controller):
             raise NotFoundException(detail="Calendar event not found.")
         await session.delete(ev)
         await session.flush()
+
+    @get("/templates")
+    async def list_templates(
+        self,
+        session: AsyncSession,
+        year: int | None = None,
+    ) -> list[CalendarTemplateRead]:
+        today = date.today()
+        target_year = today.year if year is None else year
+        if target_year < 2000 or target_year > 2100:
+            raise ClientException(detail="Year must be between 2000 and 2100.")
+
+        existing_rows = (
+            await session.execute(
+                select(BrewCalendarEvent.event_date, BrewCalendarEvent.title).where(
+                    BrewCalendarEvent.event_date >= date(target_year, 1, 1),
+                    BrewCalendarEvent.event_date <= date(target_year, 12, 31),
+                )
+            )
+        ).all()
+        existing_pairs = {
+            (row[0], (row[1] or "").strip().lower()) for row in existing_rows
+        }
+
+        recipe_rows = [
+            (row[0], row[1] or "", row[2] or "")
+            for row in (
+                await session.execute(
+                    select(Recipe.id, Recipe.name, Recipe.style).order_by(Recipe.name.asc())
+                )
+            ).all()
+        ]
+
+        result: list[CalendarTemplateRead] = []
+        for tpl in CALENDAR_TEMPLATES:
+            resolved_entries: list[CalendarTemplateEntryRead] = []
+            for entry in tpl.entries:
+                ev_date = resolve_template_date(entry.date_rule, target_year)
+                win = calculate_brew_window(
+                    target_date=ev_date,
+                    lead_time_weeks=entry.lead_time_weeks,
+                    shelf_life_weeks=entry.shelf_life_weeks,
+                    today=today,
+                )
+                already_exists = (
+                    (ev_date, entry.title_de.strip().lower()) in existing_pairs
+                    or (ev_date, entry.title_en.strip().lower()) in existing_pairs
+                )
+                matched = match_recipe_for_entry(entry, recipe_rows)
+                resolved_entries.append(
+                    CalendarTemplateEntryRead(
+                        key=entry.key,
+                        season=entry.season,
+                        event_type=entry.event_type,
+                        title_de=entry.title_de,
+                        title_en=entry.title_en,
+                        occasion_de=entry.occasion_de,
+                        occasion_en=entry.occasion_en,
+                        style_de=entry.style_de,
+                        style_en=entry.style_en,
+                        notes_de=entry.notes_de,
+                        notes_en=entry.notes_en,
+                        event_date=ev_date,
+                        lead_time_weeks=entry.lead_time_weeks,
+                        shelf_life_weeks=entry.shelf_life_weeks,
+                        earliest_brew_date=win.earliest_brew_date,
+                        latest_brew_date=win.latest_brew_date,
+                        window_status=win.window_status,  # type: ignore[arg-type]
+                        is_recurring_yearly=entry.is_recurring_yearly,
+                        already_exists=already_exists,
+                        suggested_recipe_id=matched[0] if matched else None,
+                        suggested_recipe_name=matched[1] if matched else None,
+                    )
+                )
+            result.append(
+                CalendarTemplateRead(
+                    id=tpl.id,
+                    name_de=tpl.name_de,
+                    name_en=tpl.name_en,
+                    description_de=tpl.description_de,
+                    description_en=tpl.description_en,
+                    region_de=tpl.region_de,
+                    region_en=tpl.region_en,
+                    year=target_year,
+                    entries=resolved_entries,
+                )
+            )
+        return result
+
+    @post("/templates/{template_id:str}/apply", status_code=HTTP_201_CREATED)
+    async def apply_template(
+        self,
+        session: AsyncSession,
+        template_id: str,
+        data: CalendarTemplateApplyRequest,
+    ) -> CalendarTemplateApplyResponse:
+        tpl = get_calendar_template(template_id)
+        if tpl is None:
+            raise NotFoundException(detail="Calendar template not found.")
+
+        valid_keys = {entry.key for entry in tpl.entries}
+        if data.entry_keys is not None:
+            unknown = [k for k in data.entry_keys if k not in valid_keys]
+            if unknown:
+                raise ClientException(
+                    detail=f"Unknown template entry keys: {', '.join(unknown)}"
+                )
+            selected_set = set(data.entry_keys)
+            selected_entries = [e for e in tpl.entries if e.key in selected_set]
+        else:
+            selected_entries = list(tpl.entries)
+
+        valid_recipe_ids: set[int] = set()
+        if data.recipe_map:
+            requested_ids = {rid for rid in data.recipe_map.values() if rid is not None}
+            if requested_ids:
+                valid_recipe_ids = set(
+                    (
+                        await session.execute(
+                            select(Recipe.id).where(Recipe.id.in_(requested_ids))
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                missing_ids = sorted(requested_ids - valid_recipe_ids)
+                if missing_ids:
+                    raise ClientException(
+                        detail=f"Referenced recipe IDs not found: {', '.join(str(i) for i in missing_ids)}"
+                    )
+
+        existing_rows = (
+            await session.execute(
+                select(BrewCalendarEvent.event_date, BrewCalendarEvent.title).where(
+                    BrewCalendarEvent.event_date >= date(data.year, 1, 1),
+                    BrewCalendarEvent.event_date <= date(data.year, 12, 31),
+                )
+            )
+        ).all()
+        existing_pairs = {
+            (row[0], (row[1] or "").strip().lower()) for row in existing_rows
+        }
+
+        created_models: list[BrewCalendarEvent] = []
+        skipped_count = 0
+        for entry in selected_entries:
+            ev_date = resolve_template_date(entry.date_rule, data.year)
+            is_duplicate = (
+                (ev_date, entry.title_de.strip().lower()) in existing_pairs
+                or (ev_date, entry.title_en.strip().lower()) in existing_pairs
+            )
+            if data.skip_existing and is_duplicate:
+                skipped_count += 1
+                continue
+
+            title = entry.title_en if data.lang == "en" else entry.title_de
+            notes = format_template_event_notes(entry, data.lang)
+            recipe_id = data.recipe_map.get(entry.key)
+            ev = BrewCalendarEvent(
+                title=title,
+                event_type=entry.event_type,
+                event_date=ev_date,
+                lead_time_weeks=entry.lead_time_weeks,
+                shelf_life_weeks=entry.shelf_life_weeks,
+                planned_volume_l=data.planned_volume_l,
+                is_recurring_yearly=data.is_recurring_yearly,
+                recipe_id=recipe_id if recipe_id in valid_recipe_ids else None,
+                notes=notes,
+            )
+            session.add(ev)
+            created_models.append(ev)
+            existing_pairs.add((ev_date, title.strip().lower()))
+
+        await session.flush()
+
+        today = date.today()
+        created_reads: list[CalendarEventRead] = []
+        if created_models:
+            created_ids = [ev.id for ev in created_models]
+            reloaded = list(
+                (
+                    await session.execute(
+                        select(BrewCalendarEvent)
+                        .where(BrewCalendarEvent.id.in_(created_ids))
+                        .order_by(BrewCalendarEvent.event_date.asc(), BrewCalendarEvent.id.asc())
+                        .execution_options(populate_existing=True)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            created_reads = [_to_event_read(ev, today) for ev in reloaded]
+
+        return CalendarTemplateApplyResponse(
+            template_id=tpl.id,
+            year=data.year,
+            created_count=len(created_reads),
+            skipped_count=skipped_count,
+            created_events=created_reads,
+        )

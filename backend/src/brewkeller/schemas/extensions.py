@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 EventType = Literal["fest", "verkostung", "wettbewerb", "lieferung", "sonstiges"]
+CalendarTemplateSeason = Literal["winter", "spring", "summer", "autumn"]
 CustomerType = Literal["privat", "verein", "gastronomie", "handel"]
 OrderStatus = Literal["offen", "in_planung", "gebraut", "geliefert", "abgeschlossen", "storniert"]
 BrewWindowStatus = Literal["upcoming", "in_window", "overdue", "done", "scheduled", "past"]
@@ -225,6 +226,68 @@ class CalendarOverviewRead(BaseModel):
     timeline: list[CalendarTimelineItem]
     active_reminders: list[CalendarTimelineItem]
     tracks: list[CalendarTrackItem] = Field(default_factory=list)
+
+
+class CalendarTemplateEntryRead(BaseModel):
+    """Resolved preview of one entry in a seasonal brew calendar template."""
+
+    key: str
+    season: CalendarTemplateSeason
+    event_type: EventType
+    title_de: str
+    title_en: str
+    occasion_de: str
+    occasion_en: str
+    style_de: str
+    style_en: str
+    notes_de: str
+    notes_en: str
+    event_date: date
+    lead_time_weeks: int
+    shelf_life_weeks: int
+    earliest_brew_date: date
+    latest_brew_date: date
+    window_status: BrewWindowStatus
+    is_recurring_yearly: bool = True
+    already_exists: bool = False
+    suggested_recipe_id: int | None = None
+    suggested_recipe_name: str | None = None
+
+
+class CalendarTemplateRead(BaseModel):
+    """Resolved yearly brew calendar template with all dated entries."""
+
+    id: str
+    name_de: str
+    name_en: str
+    description_de: str
+    description_en: str
+    region_de: str
+    region_en: str
+    year: int
+    entries: list[CalendarTemplateEntryRead] = Field(default_factory=list)
+
+
+class CalendarTemplateApplyRequest(BaseModel):
+    """Request payload to populate the brew calendar from a template."""
+
+    year: int = Field(ge=2000, le=2100)
+    lang: Literal["de", "en"] = "de"
+    planned_volume_l: float = Field(default=20.0, ge=0.0, le=50000.0)
+    is_recurring_yearly: bool = True
+    skip_existing: bool = True
+    entry_keys: list[str] | None = None
+    recipe_map: dict[str, int] = Field(default_factory=dict)
+
+
+class CalendarTemplateApplyResponse(BaseModel):
+    """Summary returned after applying a brew calendar template."""
+
+    template_id: str
+    year: int
+    created_count: int
+    skipped_count: int
+    created_events: list[CalendarEventRead] = Field(default_factory=list)
 
 
 # --- Optional CRM & Orders ---

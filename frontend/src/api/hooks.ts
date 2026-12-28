@@ -14,6 +14,9 @@ import type {
   BrewSummary,
   CalendarEvent,
   CalendarOverview,
+  CalendarTemplate,
+  CalendarTemplateApplyPayload,
+  CalendarTemplateApplyResponse,
   Customer,
   DashboardStats,
   Equipment,
@@ -764,9 +767,43 @@ export const useCalendar = () =>
     queryFn: () => apiRequest<CalendarOverview>("/api/calendar"),
   });
 
+export const useCalendarTemplates = (year: number, enabled = true) =>
+  useQuery({
+    queryKey: ["calendar-templates", year],
+    queryFn: () => apiRequest<CalendarTemplate[]>(`/api/calendar/templates?year=${year}`),
+    enabled: enabled && Number.isFinite(year) && year >= 2000 && year <= 2100,
+  });
+
+export const useApplyCalendarTemplate = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      templateId,
+      payload,
+    }: {
+      templateId: string;
+      payload: CalendarTemplateApplyPayload;
+    }) =>
+      apiRequest<CalendarTemplateApplyResponse>(
+        `/api/calendar/templates/${encodeURIComponent(templateId)}/apply`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["calendar"] });
+      qc.invalidateQueries({ queryKey: ["calendar-templates"] });
+    },
+  });
+};
+
 export const useCalendarMutations = () => {
   const qc = useQueryClient();
-  const invalidate = () => qc.invalidateQueries({ queryKey: ["calendar"] });
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["calendar"] });
+    qc.invalidateQueries({ queryKey: ["calendar-templates"] });
+  };
   return {
     create: useMutation({
       mutationFn: (payload: Record<string, unknown>) =>

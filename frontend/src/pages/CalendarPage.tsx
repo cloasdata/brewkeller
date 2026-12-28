@@ -4,6 +4,7 @@ import {
   Bell,
   Calendar as CalendarIcon,
   CalendarDays,
+  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   GanttChart,
@@ -13,18 +14,21 @@ import {
   Star,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 import { useBrews, useCalendar, useCalendarMutations, useRecipes } from "../api/hooks";
 import type {
   BrewWindowStatus,
   CalendarEvent,
   CalendarEventType,
+  CalendarTemplateApplyResponse,
   CalendarTimelineItem,
 } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
 import { formatDate, formatNum } from "../utils/brewing";
 import { CalendarGanttView } from "../components/CalendarGanttView";
+import { CalendarTemplateModal } from "../components/CalendarTemplateModal";
 import { Button, Card, CardHeader, Field, Input, Modal, Select } from "../components/ui/primitives";
 
 const KIND_BADGE: Record<CalendarTimelineItem["kind"], string> = {
@@ -104,6 +108,8 @@ export function CalendarPage() {
   const [selectedDateIso, setSelectedDateIso] = useState<string>(() => toIsoDate(new Date()));
 
   const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [manualTimingTouched, setManualTimingTouched] = useState(false);
   const [feedbackEvent, setFeedbackEvent] = useState<CalendarEvent | null>(null);
@@ -372,12 +378,32 @@ export function CalendarPage() {
             </button>
           </div>
           {!isReadOnly && (
-            <Button onClick={openNewEvent}>
-              <Plus className="h-4 w-4" /> {tr("Termin eintragen", "Add Event")}
-            </Button>
+            <>
+              <Button variant="secondary" onClick={() => setTemplateModalOpen(true)}>
+                <CalendarPlus className="h-4 w-4" />{" "}
+                {tr("Bierkalender-Vorlage", "Beer Calendar Template")}
+              </Button>
+              <Button onClick={openNewEvent}>
+                <Plus className="h-4 w-4" /> {tr("Termin eintragen", "Add Event")}
+              </Button>
+            </>
           )}
         </div>
       </div>
+
+      {templateNotice && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35 px-4 py-2.5 text-sm text-emerald-900 dark:text-emerald-200">
+          <span>{templateNotice}</span>
+          <button
+            type="button"
+            onClick={() => setTemplateNotice(null)}
+            aria-label={dict.common.close}
+            className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/60 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Active Brew Reminders */}
       {data && data.active_reminders.length > 0 && (
@@ -701,10 +727,20 @@ export function CalendarPage() {
             {tr("Lade Kalender...", "Loading calendar...")}
           </div>
         ) : (data?.events.length ?? 0) === 0 ? (
-          <div className="p-8 text-center text-sm text-stone-400">
-            {tr(
-              "Noch keine Feste oder Verkostungen eingetragen.",
-              "No events or tastings scheduled yet."
+          <div className="p-8 text-center space-y-3">
+            <div className="text-sm text-stone-400">
+              {tr(
+                "Noch keine Feste oder Verkostungen eingetragen.",
+                "No events or tastings scheduled yet."
+              )}
+            </div>
+            {!isReadOnly && (
+              <div>
+                <Button size="sm" variant="secondary" onClick={() => setTemplateModalOpen(true)}>
+                  <CalendarPlus className="h-4 w-4" />{" "}
+                  {tr("Bayerischen Bierkalender laden", "Load Bavarian Beer Calendar")}
+                </Button>
+              </div>
             )}
           </div>
         ) : (
@@ -808,6 +844,11 @@ export function CalendarPage() {
                         </span>
                       )}
                     </div>
+                    {ev.notes && (
+                      <p className="text-xs text-stone-600 dark:text-stone-400 mt-1">
+                        {ev.notes}
+                      </p>
+                    )}
                     {ev.feedback_notes && (
                       <p className="text-xs italic text-stone-600 dark:text-stone-300 mt-1">
                         „{ev.feedback_notes}“
@@ -850,6 +891,32 @@ export function CalendarPage() {
           </div>
         )}
       </Card>
+
+      {/* Modal: Beer Calendar Template */}
+      <CalendarTemplateModal
+        open={templateModalOpen}
+        recipes={recipes}
+        onClose={() => setTemplateModalOpen(false)}
+        onApplied={(res: CalendarTemplateApplyResponse, templateName: string) => {
+          const createdLabel = tr(
+            res.created_count === 1 ? "Termin" : "Termine",
+            res.created_count === 1 ? "event" : "events"
+          );
+          const skippedPart =
+            res.skipped_count > 0
+              ? tr(
+                  ` (${res.skipped_count} bereits vorhanden)`,
+                  ` (${res.skipped_count} already existed)`
+                )
+              : "";
+          setTemplateNotice(
+            tr(
+              `${res.created_count} ${createdLabel} aus „${templateName}“ für ${res.year} eingetragen${skippedPart}.`,
+              `Added ${res.created_count} ${createdLabel} from "${templateName}" for ${res.year}${skippedPart}.`
+            )
+          );
+        }}
+      />
 
       {/* Modal: Create / Edit Event */}
       <Modal
