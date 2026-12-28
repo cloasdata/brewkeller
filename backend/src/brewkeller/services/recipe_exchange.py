@@ -270,7 +270,7 @@ def parse_beerxml_to_recipe_dict(xml_text: str) -> dict[str, Any]:
         raise ValueError("BeerXML file contains forbidden DOCTYPE or ENTITY declarations.")
 
     try:
-        root = ET.fromstring(xml_text.lstrip("\ufeff").strip())
+        root = ET.fromstring(xml_text.lstrip("\ufeff").strip())  # noqa: S314 - size & DOCTYPE/ENTITY checked above
     except ET.ParseError as exc:
         raise ValueError("Invalid BeerXML syntax.") from exc
 

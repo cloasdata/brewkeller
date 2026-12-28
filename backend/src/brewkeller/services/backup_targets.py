@@ -40,6 +40,7 @@ _BLOCKED_METADATA_HOSTS = frozenset(
     }
 )
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
+_UNSAFE_XML_BYTES_RE = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 
 
 class BackupTargetError(RuntimeError):
@@ -267,7 +268,7 @@ def _http_request(
 ) -> tuple[int, bytes]:
     _validate_remote_url(url)
     opener = urllib.request.build_opener(_SameOriginRedirectHandler())
-    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)  # noqa: S310 - scheme & SSRF validated above
     try:
         with opener.open(req, timeout=timeout) as resp:
             return int(resp.status), resp.read()
@@ -333,8 +334,10 @@ def webdav_test(cfg: WebDavTargetConfig) -> str:
 
 def _parse_webdav_filenames(xml_bytes: bytes) -> list[str]:
     names: set[str] = set()
+    if _UNSAFE_XML_BYTES_RE.search(xml_bytes):
+        return []
     try:
-        root = ET.fromstring(xml_bytes)
+        root = ET.fromstring(xml_bytes)  # noqa: S314 - DOCTYPE/ENTITY declarations rejected above
     except ET.ParseError:
         return []
     for elem in root.iter():
@@ -525,8 +528,10 @@ def _s3_signed_request(
 
 def _parse_s3_keys(xml_bytes: bytes) -> list[str]:
     keys: list[str] = []
+    if _UNSAFE_XML_BYTES_RE.search(xml_bytes):
+        return []
     try:
-        root = ET.fromstring(xml_bytes)
+        root = ET.fromstring(xml_bytes)  # noqa: S314 - DOCTYPE/ENTITY declarations rejected above
     except ET.ParseError:
         return []
     for elem in root.iter():
