@@ -7,6 +7,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Bavarian Beer Calendar template (`GET /api/calendar/templates`, `POST /api/calendar/templates/{template_id}/apply`, and `CalendarTemplateModal` in Brew Calendar) with 12 seasonal Bavarian beer styles across the year, automatic movable-feast calculation (Carnival, Easter, Pentecost, Oktoberfest, Kirchweih), brew-window previews, duplicate detection, and automatic recipe matching.
 - Supplier search URL templates (`search_url_template`), default supplier fallback (`is_default`), shop presets (including Braupartner, Hobbybrauerversand, Braumarkt, Brouwland, brauen.de, MashCamp, Hopfen der Welt, Hopfenhandel Resch, and Brau- und Rauchshop), and Braupartner as a preconfigured demo supplier.
 - Ingredient procurement and storage metadata (`supplier_sku`, `product_url`, `storage_location`, `lot_number`, `best_before_date`, `received_date`, and malt milling form `malt_form`) with best-before status badges, filtering, and direct shop links.
 - Shopping List and Goods Receipt Inspection workflow (`/einkaufsliste` and `/api/procurement/*`) aggregating empty, low, expiring, and recipe/brew shortages grouped by supplier, with delivery inspection checkpoints and automatic stock and master-data updates.

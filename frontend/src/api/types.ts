@@ -337,6 +337,62 @@ export interface CalendarOverview {
   tracks: CalendarTrackItem[];
 }
 
+export type CalendarTemplateSeason = "winter" | "spring" | "summer" | "autumn";
+
+export interface CalendarTemplateEntry {
+  key: string;
+  season: CalendarTemplateSeason;
+  event_type: CalendarEventType;
+  title_de: string;
+  title_en: string;
+  occasion_de: string;
+  occasion_en: string;
+  style_de: string;
+  style_en: string;
+  notes_de: string;
+  notes_en: string;
+  event_date: string;
+  lead_time_weeks: number;
+  shelf_life_weeks: number;
+  earliest_brew_date: string;
+  latest_brew_date: string;
+  window_status: BrewWindowStatus;
+  is_recurring_yearly: boolean;
+  already_exists: boolean;
+  suggested_recipe_id: number | null;
+  suggested_recipe_name: string | null;
+}
+
+export interface CalendarTemplate {
+  id: string;
+  name_de: string;
+  name_en: string;
+  description_de: string;
+  description_en: string;
+  region_de: string;
+  region_en: string;
+  year: number;
+  entries: CalendarTemplateEntry[];
+}
+
+export interface CalendarTemplateApplyPayload {
+  year: number;
+  lang: "de" | "en";
+  planned_volume_l: number;
+  is_recurring_yearly: boolean;
+  skip_existing: boolean;
+  entry_keys: string[];
+  recipe_map: Record<string, number>;
+}
+
+export interface CalendarTemplateApplyResponse {
+  template_id: string;
+  year: number;
+  created_count: number;
+  skipped_count: number;
+  created_events: CalendarEvent[];
+}
+
 export type CustomerType = "privat" | "verein" | "gastronomie" | "handel";
 export type OrderStatus =
   | "offen"
