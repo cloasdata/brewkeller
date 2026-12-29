@@ -12,6 +12,7 @@ import html as html_lib
 import ipaddress
 import json
 import logging
+import math
 import re
 import socket
 import urllib.error
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 FETCH_TIMEOUT_SEC = 6
 MAX_HTML_BYTES = 1_500_000
+MAX_SPEC_TEXT_CHARS = 20_000
 MAX_REDIRECTS = 3
 
 _BLOCKED_HOSTNAMES = frozenset(
@@ -47,10 +49,10 @@ _BLOCKED_HOSTNAMES = frozenset(
 )
 _BLOCKED_SUFFIXES = (".local", ".localhost", ".internal", ".home.arpa")
 _JSONLD_SCRIPT_RE = re.compile(
-    r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+    r'<script[^>]{1,300}type=["\']application/ld\+json["\'][^>]{0,300}>(.*?)</script>',
     re.IGNORECASE | re.DOTALL,
 )
-_TAG_RE = re.compile(r"<[^>]+>")
+_TAG_RE = re.compile(r"<[^>]{1,500}>")
 _WS_RE = re.compile(r"\s+")
 
 
@@ -195,16 +197,20 @@ def _parse_de_float(raw: str | float | None) -> float | None:
     if raw is None:
         return None
     if isinstance(raw, (int, float)):
-        return float(raw)
+        val = float(raw)
+        return val if math.isfinite(val) else None
     cleaned = str(raw).strip().replace("€", "").replace("%", "").strip()
+    if len(cleaned) > 32:
+        return None
     if "," in cleaned and "." in cleaned:
         cleaned = cleaned.replace(".", "").replace(",", ".")
     else:
         cleaned = cleaned.replace(",", ".")
     try:
-        return float(cleaned)
-    except ValueError:
+        val = float(cleaned)
+    except (ValueError, OverflowError):
         return None
+    return val if math.isfinite(val) else None
 
 
 def _clean_text(raw: str | None) -> str:
@@ -295,13 +301,14 @@ def _extract_brewing_attributes(
     url: str, name: str, text: str, itype: IngredientType | None
 ) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    combined = f"{name}\n{text}"
-    lower_name = f"{url} {name}".lower()
+    bounded_text = (text or "")[:MAX_SPEC_TEXT_CHARS]
+    combined = f"{(name or '')[:300]}\n{bounded_text}"
+    lower_name = f"{url[:300]} {(name or '')[:300]}".lower()
     lower_all = combined.lower()
 
-    # Malt attributes
+    # Malt attributes (bounded quantifiers + (?<!\d) prevent quadratic backtracking on long digit runs)
     ebc_range = re.search(
-        r"(?:farbstärke|würzefarbe|farbe|ebc)[^0-9]{0,25}(\d+(?:[.,]\d+)?)\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?)\s*ebc",
+        r"(?:farbstärke|würzefarbe|farbe|ebc)[^0-9]{0,25}(?<!\d)(\d{1,5}(?:[.,]\d{1,3})?)\s{0,6}(?:-|–|bis)\s{0,6}(\d{1,5}(?:[.,]\d{1,3})?)\s{0,6}ebc",
         lower_all,
     )
     if ebc_range:
@@ -312,13 +319,13 @@ def _extract_brewing_attributes(
             out["color_ebc_max"] = round(max(cmin, cmax), 1)
             out["color_ebc"] = round((cmin + cmax) / 2.0, 1)
     else:
-        ebc_single = re.search(r"(\d+(?:[.,]\d+)?)\s*ebc", lower_all)
+        ebc_single = re.search(r"(?<!\d)(\d{1,5}(?:[.,]\d{1,3})?)\s{0,6}ebc", lower_all)
         if ebc_single:
             cval = _parse_de_float(ebc_single.group(1))
             if cval is not None:
                 out["color_ebc"] = round(cval, 1)
 
-    share_m = re.search(r"(?:bis\s+zu|max\.?)\s*(\d+(?:[.,]\d+)?)\s*%", lower_all)
+    share_m = re.search(r"(?:bis\s{1,4}zu|max\.?)\s{0,6}(?<!\d)(\d{1,3}(?:[.,]\d{1,2})?)\s{0,4}%", lower_all)
     if share_m and itype == "malt":
         sval = _parse_de_float(share_m.group(1))
         if sval is not None and 0 < sval <= 100:
@@ -332,7 +339,7 @@ def _extract_brewing_attributes(
 
     # Hop attributes
     alpha_range = re.search(
-        r"alphasäure[^0-9]{0,20}(?:ca\.?\s*)?(\d+(?:[.,]\d+)?)\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?)\s*%",
+        r"alphasäure[^0-9]{0,20}(?:ca\.?\s{0,4})?(?<!\d)(\d{1,3}(?:[.,]\d{1,2})?)\s{0,6}(?:-|–|bis)\s{0,6}(\d{1,3}(?:[.,]\d{1,2})?)\s{0,4}%",
         lower_all,
     )
     if alpha_range:
@@ -342,7 +349,7 @@ def _extract_brewing_attributes(
             out["alpha_acid_pct"] = round((amin + amax) / 2.0, 2)
     else:
         alpha_single = re.search(
-            r"alphasäure[^0-9]{0,20}(?:ca\.?\s*)?(\d+(?:[.,]\d+)?)\s*%",
+            r"alphasäure[^0-9]{0,20}(?:ca\.?\s{0,4})?(?<!\d)(\d{1,3}(?:[.,]\d{1,2})?)\s{0,4}%",
             lower_all,
         )
         if alpha_single:
@@ -383,7 +390,7 @@ def _extract_brewing_attributes(
             out["yeast_form"] = "Trocken"
 
         temp_m = re.search(
-            r"temperatur(?:bereich)?[^0-9]{0,20}(\d+(?:[.,]\d+)?)\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?)\s*°?\s*c",
+            r"temperatur(?:bereich)?[^0-9]{0,20}(?<!\d)(\d{1,3}(?:[.,]\d{1,2})?)\s{0,6}(?:-|–|bis)\s{0,6}(\d{1,3}(?:[.,]\d{1,2})?)\s{0,4}°?\s{0,4}c",
             lower_all,
         )
         if temp_m:
@@ -394,7 +401,7 @@ def _extract_brewing_attributes(
                 out["temp_max_c"] = round(max(tmin, tmax), 1)
 
         att_m = re.search(
-            r"(?:end)?vergärungsgrad[^0-9]{0,20}(\d+(?:[.,]\d+)?)\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?)\s*%",
+            r"(?:end)?vergärungsgrad[^0-9]{0,20}(?<!\d)(\d{1,3}(?:[.,]\d{1,2})?)\s{0,6}(?:-|–|bis)\s{0,6}(\d{1,3}(?:[.,]\d{1,2})?)\s{0,4}%",
             lower_all,
         )
         if att_m:
@@ -439,23 +446,23 @@ def parse_product_html(url: str, html_text: str) -> ParsedProductData:
     warnings: list[str] = []
 
     if product is not None:
-        name = _clean_text(str(product.get("name") or ""))
-        sku = _clean_text(str(product.get("sku") or product.get("mpn") or ""))
+        name = _clean_text(str(product.get("name") or "")[:500])
+        sku = _clean_text(str(product.get("sku") or product.get("mpn") or "")[:200])
         brand = _extract_brand(product)
-        description = _clean_text(str(product.get("description") or ""))
+        description = _clean_text(str(product.get("description") or "")[:MAX_SPEC_TEXT_CHARS])
         price_eur, currency = _extract_offer_price(product)
     else:
-        title_m = re.search(r"<title[^>]*>(.*?)</title>", html_text, re.IGNORECASE | re.DOTALL)
-        name = _clean_text(title_m.group(1)) if title_m else ""
+        title_m = re.search(r"<title[^>]{0,200}>(.*?)</title>", html_text[:50_000], re.IGNORECASE | re.DOTALL)
+        name = _clean_text(title_m.group(1)[:500]) if title_m else ""
         sku = ""
         brand = ""
         description = ""
         price_eur, currency = None, "EUR"
         warnings.append("No schema.org/Product JSON-LD block found on this page.")
 
-    # Use description + a bounded strip of page text for brewing specs
-    page_text = _clean_text(html_text[:80_000])
-    spec_source = f"{description}\n{page_text}" if description else page_text
+    # Use bounded description + bounded strip of page text for brewing specs
+    page_text = _clean_text(html_text[:80_000])[:MAX_SPEC_TEXT_CHARS]
+    spec_source = (f"{description}\n{page_text}" if description else page_text)[:MAX_SPEC_TEXT_CHARS]
 
     itype = _infer_ingredient_type(url, name, spec_source)
     attrs = _extract_brewing_attributes(url, name, spec_source, itype)

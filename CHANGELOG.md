@@ -6,6 +6,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
 ### Added
 - Automated GitHub Actions security job (`ruff --select S` SAST, `pip-audit`, and `npm audit --omit=dev --audit-level=high`) with weekly scheduled runs, plus non-root UID and security header assertions in the Docker smoke test.
 - Bavarian Beer Calendar template (`GET /api/calendar/templates`, `POST /api/calendar/templates/{template_id}/apply`, and `CalendarTemplateModal` in Brew Calendar) with 12 seasonal Bavarian beer styles across the year, automatic movable-feast calculation (Carnival, Easter, Pentecost, Oktoberfest, Kirchweih), brew-window previews, duplicate detection, and automatic recipe matching.
@@ -16,6 +18,13 @@ This project follows [Semantic Versioning](https://semver.org/).
 - SSRF-safe, user-initiated product URL lookup (`POST /api/procurement/product-lookup` and ingredient modal import) with Braupartner `JSON-LD` and brewing-spec parsing plus generic `schema.org/Product` fallback.
 - Extensible label printer plugin architecture (`GET /api/procurement/label-plugins`, `POST /api/procurement/labels/export`, Python entry-point discovery `brewkeller.label_plugins`) with built-in plugins for A4 label sheets (2×4, 2×5, 3×7), 62 mm thermal roll (Brother QL / Dymo), Zebra ZPL II (203/300 DPI with native QR), Brother P-touch / mail-merge CSV, and Label JSON v1.0.
 - MaischeMalzundMehr (MMuM JSON) and BeerXML 1.0 recipe import and export (`GET /api/recipes/{id}/export?format=brewkeller|mmum|beerxml`, `POST /api/recipes/import-file`, automatic format detection, XXE protection, and multi-format UI controls in Recipes and Recipe Detail).
+
+### Security
+- Prevented ReDoS in product URL lookup parsing by capping extracted specification text and bounding regular-expression quantifiers (`product_lookup.py`).
+- Blocked empty and account-wiping backup restores when user accounts exist, requiring at least one Master Brewer account in the snapshot (`backup_service.py`).
+- Hardened recipe JSON, MMuM, and BeerXML imports against non-finite numbers (`NaN`/`Infinity`), integer overflow, oversized lists, invalid image data URLs (such as `image/svg+xml`), and raw exception leakage (`recipe_exchange.py`, `recipe_service.py`, `api/recipes.py`).
+- Neutralized CSV formula injection in the label mail-merge exporter by prefixing formula-triggering cells (`label_plugins.py`).
+- Upgraded all GitHub Actions workflow actions to Node 24 major versions (`v7` / `v3`).
 
 ### Changed
 - Replaced the crowded mobile top navigation with a slide-over drawer below `1024px` (`lg:`), keeping full content width on portrait and landscape smartphones and adding mobile sign-out access.

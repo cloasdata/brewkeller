@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "BrewKeller"
-    app_version: str = "0.4.0"
+    app_version: str = "0.5.0"
     debug: bool = False
 
     # SQLAlchemy async URL – defaults to SQLite, swappable for PostgreSQL / MySQL / MariaDB

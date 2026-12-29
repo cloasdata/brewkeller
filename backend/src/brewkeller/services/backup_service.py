@@ -11,7 +11,7 @@ import urllib.parse
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Date, DateTime, Integer, delete, select, text
+from sqlalchemy import Date, DateTime, Integer, delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from brewkeller.config import settings
@@ -372,6 +372,32 @@ async def restore_snapshot_bytes(
         raise ValueError("Invalid backup format. Expected BrewKeller Backup v1.")
 
     tables_data: dict[str, Any] = payload["tables"]
+    if not any(isinstance(rows, list) and len(rows) > 0 for rows in tables_data.values()):
+        raise ValueError("Backup contains no table data to restore.")
+
+    # Prevent wiping existing accounts and re-opening anonymous first-run setup
+    users_table = Base.metadata.tables.get("users")
+    if users_table is not None:
+        async with manager.engine.connect() as check_conn:
+            existing_users = int(
+                (await check_conn.execute(select(func.count()).select_from(users_table))).scalar_one()
+                or 0
+            )
+        if existing_users > 0:
+            raw_users = tables_data.get("users")
+            has_master = isinstance(raw_users, list) and any(
+                isinstance(u, dict)
+                and str(u.get("username") or "").strip()
+                and str(u.get("password_hash") or "").strip()
+                and (str(u.get("role") or "").strip().lower() == "braumeister" or bool(u.get("is_admin")))
+                for u in raw_users
+            )
+            if not has_master:
+                raise ValueError(
+                    "Backup cannot be restored because it does not contain a Master Brewer user "
+                    "account. Existing accounts were preserved."
+                )
+
     tables_restored = 0
     rows_restored = 0
 

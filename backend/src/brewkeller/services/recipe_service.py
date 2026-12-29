@@ -39,6 +39,7 @@ from brewkeller.schemas.recipe import (
     RecipeSummaryRead,
     RecipeUpdate,
 )
+from brewkeller.schemas.validators import validate_image_url
 from brewkeller.services.calculation_service import compute_calculations
 
 
@@ -903,171 +904,274 @@ async def import_recipe_dict(session: AsyncSession, payload: dict[str, Any]) -> 
         m.name.lower(): m.id for m in (await session.execute(select(MiscIngredient))).scalars().all()
     }
 
+    max_list_items = 100
+
+    def _imp_float(
+        value: Any,
+        default: float,
+        *,
+        min_v: float | None = None,
+        max_v: float | None = None,
+    ) -> float:
+        if value is None:
+            return default
+        if isinstance(value, bool):
+            raise TypeError("Boolean is not a valid numeric value.")
+        fval = float(value)
+        if not math.isfinite(fval):
+            raise ValueError("Non-finite numeric value is not allowed.")
+        if min_v is not None and fval < min_v:
+            raise ValueError(f"Numeric value {fval} is below minimum {min_v}.")
+        if max_v is not None and fval > max_v:
+            raise ValueError(f"Numeric value {fval} exceeds maximum {max_v}.")
+        return fval
+
+    def _imp_opt_float(
+        value: Any,
+        *,
+        min_v: float | None = None,
+        max_v: float | None = None,
+    ) -> float | None:
+        if value is None:
+            return None
+        return _imp_float(value, 0.0, min_v=min_v, max_v=max_v)
+
+    def _imp_int(
+        value: Any,
+        default: int,
+        *,
+        min_v: int | None = None,
+        max_v: int | None = None,
+    ) -> int:
+        if value is None:
+            return default
+        if isinstance(value, bool):
+            raise TypeError("Boolean is not a valid integer value.")
+        fval = float(value)
+        if not math.isfinite(fval) or abs(fval) > 10_000_000:
+            raise ValueError("Non-finite or out-of-range integer value.")
+        ival = round(fval)
+        if min_v is not None and ival < min_v:
+            raise ValueError(f"Integer value {ival} is below minimum {min_v}.")
+        if max_v is not None and ival > max_v:
+            raise ValueError(f"Integer value {ival} exceeds maximum {max_v}.")
+        return ival
+
+    def _imp_opt_int(
+        value: Any,
+        *,
+        min_v: int | None = None,
+        max_v: int | None = None,
+    ) -> int | None:
+        if value is None:
+            return None
+        return _imp_int(value, 0, min_v=min_v, max_v=max_v)
+
+    def _imp_list(key: str) -> list[dict[str, Any]]:
+        val = raw.get(key)
+        if val is None:
+            return []
+        if not isinstance(val, list):
+            raise TypeError(f"Field '{key}' must be a list.")
+        if len(val) > max_list_items:
+            raise ValueError(f"Field '{key}' exceeds maximum length ({max_list_items}).")
+        for item in val:
+            if not isinstance(item, dict):
+                raise TypeError(f"Entries in '{key}' must be objects.")
+        return val
+
+    def _imp_enum(value: Any, allowed: set[str], default: str) -> str:
+        s = str(value if value is not None else default).strip()
+        return s if s in allowed else default
+
+    raw_label = raw.get("label_image_url", "")
+    if raw_label is not None and not isinstance(raw_label, str):
+        raise ValueError("label_image_url must be a string.")
+    validated_label = validate_image_url(raw_label or "") or ""
+
     recipe = Recipe(
         name=str(raw["name"]).strip()[:160],
         style=str(raw.get("style", ""))[:120],
         version=str(raw.get("version", "1.0"))[:30],
         is_locked=False,
-        label_image_url=str(raw.get("label_image_url", "")),
-        description=str(raw.get("description", "")),
-        notes=str(raw.get("notes", "")),
+        label_image_url=validated_label,
+        description=str(raw.get("description", ""))[:10_000],
+        notes=str(raw.get("notes", ""))[:10_000],
         equipment_id=eq.id if eq else None,
         water_profile_id=wp.id if wp else None,
-        target_volume_l=float(raw.get("target_volume_l", 20.0)),
-        og_mode=str(raw.get("og_mode", "target_og")),
-        target_og_plato=float(raw.get("target_og_plato", 12.5)),
-        ibu_mode=str(raw.get("ibu_mode", "target_ibu")),
-        target_ibu=float(raw.get("target_ibu", 28.0)),
-        ibu_formula=str(raw.get("ibu_formula", "tinseth")),
-        boil_time_min=int(raw.get("boil_time_min", 60)),
-        mash_water_ratio_l_per_kg=float(raw.get("mash_water_ratio_l_per_kg", 3.5)),
-        mash_efficiency_pct=float(raw.get("mash_efficiency_pct", eq.mash_efficiency_pct if eq else 65.0)),
-        efficiency_mode=str(raw.get("efficiency_mode", "manual")),
-        lauter_method=str(raw.get("lauter_method", eq.lauter_method if eq else "fly_sparge")),
-        evaporation_rate_l_per_h=float(
-            raw.get("evaporation_rate_l_per_h", eq.evaporation_rate_l_per_h if eq else 3.0)
+        target_volume_l=_imp_float(raw.get("target_volume_l"), 20.0, min_v=0.5, max_v=5000.0),
+        og_mode=_imp_enum(raw.get("og_mode"), {"target_og", "free_grain"}, "target_og"),
+        target_og_plato=_imp_float(raw.get("target_og_plato"), 12.5, min_v=1.0, max_v=40.0),
+        ibu_mode=_imp_enum(raw.get("ibu_mode"), {"target_ibu", "grams"}, "target_ibu"),
+        target_ibu=_imp_float(raw.get("target_ibu"), 28.0, min_v=0.0, max_v=200.0),
+        ibu_formula=_imp_enum(raw.get("ibu_formula"), {"tinseth", "rager"}, "tinseth"),
+        boil_time_min=_imp_int(raw.get("boil_time_min"), 60, min_v=0, max_v=240),
+        mash_water_ratio_l_per_kg=_imp_float(raw.get("mash_water_ratio_l_per_kg"), 3.5, min_v=1.5, max_v=10.0),
+        mash_efficiency_pct=_imp_float(
+            raw.get("mash_efficiency_pct"),
+            eq.mash_efficiency_pct if eq else 65.0,
+            min_v=20.0,
+            max_v=100.0,
         ),
-        trub_loss_l=float(raw.get("trub_loss_l", eq.trub_loss_l if eq else 1.5)),
-        underlet_water_l=float(raw.get("underlet_water_l", eq.underlet_water_l if eq else 0.0)),
-        sparge_water_correction_l=float(
-            raw.get("sparge_water_correction_l", eq.sparge_water_correction_l if eq else 0.0)
+        efficiency_mode=_imp_enum(raw.get("efficiency_mode"), {"manual", "auto"}, "manual"),
+        lauter_method=_imp_enum(
+            raw.get("lauter_method"),
+            {"fly_sparge", "batch_sparge", "biab", "no_sparge"},
+            eq.lauter_method if eq else "fly_sparge",
         ),
-        grain_absorption_l_per_kg=float(
-            raw.get("grain_absorption_l_per_kg", eq.grain_absorption_l_per_kg if eq else 0.96)
+        evaporation_rate_l_per_h=_imp_float(
+            raw.get("evaporation_rate_l_per_h"),
+            eq.evaporation_rate_l_per_h if eq else 3.0,
+            min_v=0.0,
+            max_v=50.0,
         ),
-        cooling_shrinkage_pct=float(raw.get("cooling_shrinkage_pct", 4.0)),
-        whirlpool_isomerization_min=float(raw.get("whirlpool_isomerization_min", 10.0)),
-        heating_rate_c_per_min=float(raw.get("heating_rate_c_per_min", 1.0)),
-        energy_cost=float(raw.get("energy_cost", eq.energy_cost_per_brew if eq else 4.5)),
-        target_co2_g_l=float(raw.get("target_co2_g_l", 5.0)),
-        priming_agent=str(raw.get("priming_agent", "haushaltszucker")),
-        carbonation_temp_c=float(raw.get("carbonation_temp_c", 20.0)),
-        fermentation_days=(
-            int(raw["fermentation_days"]) if raw.get("fermentation_days") is not None else None
+        trub_loss_l=_imp_float(raw.get("trub_loss_l"), eq.trub_loss_l if eq else 1.5, min_v=0.0, max_v=50.0),
+        underlet_water_l=_imp_float(
+            raw.get("underlet_water_l"), eq.underlet_water_l if eq else 0.0, min_v=0.0, max_v=500.0
         ),
-        fermentation_temp_c=(
-            float(raw["fermentation_temp_c"]) if raw.get("fermentation_temp_c") is not None else None
+        sparge_water_correction_l=_imp_float(
+            raw.get("sparge_water_correction_l"),
+            eq.sparge_water_correction_l if eq else 0.0,
+            min_v=-50.0,
+            max_v=200.0,
         ),
-        maturation_days=(
-            int(raw["maturation_days"]) if raw.get("maturation_days") is not None else None
+        grain_absorption_l_per_kg=_imp_float(
+            raw.get("grain_absorption_l_per_kg"),
+            eq.grain_absorption_l_per_kg if eq else 0.96,
+            min_v=0.0,
+            max_v=3.0,
         ),
-        maturation_temp_c=(
-            float(raw["maturation_temp_c"]) if raw.get("maturation_temp_c") is not None else None
+        cooling_shrinkage_pct=_imp_float(raw.get("cooling_shrinkage_pct"), 4.0, min_v=0.0, max_v=15.0),
+        whirlpool_isomerization_min=_imp_float(
+            raw.get("whirlpool_isomerization_min"), 10.0, min_v=0.0, max_v=120.0
         ),
-        shelf_life_weeks=(
-            int(raw["shelf_life_weeks"]) if raw.get("shelf_life_weeks") is not None else None
+        heating_rate_c_per_min=_imp_float(raw.get("heating_rate_c_per_min"), 1.0, min_v=0.1, max_v=10.0),
+        energy_cost=_imp_float(
+            raw.get("energy_cost"), eq.energy_cost_per_brew if eq else 4.5, min_v=0.0, max_v=10_000.0
         ),
-        water_blend_ratio_pct=float(raw.get("water_blend_ratio_pct", 0.0)),
+        target_co2_g_l=_imp_float(raw.get("target_co2_g_l"), 5.0, min_v=1.0, max_v=10.0),
+        priming_agent=_imp_enum(
+            raw.get("priming_agent"),
+            {"haushaltszucker", "traubenzucker", "speise", "zwangskarbonisierung"},
+            "haushaltszucker",
+        ),
+        carbonation_temp_c=_imp_float(raw.get("carbonation_temp_c"), 20.0, min_v=0.0, max_v=35.0),
+        fermentation_days=_imp_opt_int(raw.get("fermentation_days"), min_v=1, max_v=365),
+        fermentation_temp_c=_imp_opt_float(raw.get("fermentation_temp_c"), min_v=-2.0, max_v=45.0),
+        maturation_days=_imp_opt_int(raw.get("maturation_days"), min_v=0, max_v=730),
+        maturation_temp_c=_imp_opt_float(raw.get("maturation_temp_c"), min_v=-2.0, max_v=35.0),
+        shelf_life_weeks=_imp_opt_int(raw.get("shelf_life_weeks"), min_v=1, max_v=520),
+        water_blend_ratio_pct=_imp_float(raw.get("water_blend_ratio_pct"), 0.0, min_v=0.0, max_v=100.0),
         water_description=str(raw.get("water_description", ""))[:240],
-        grain_temp_c=float(raw.get("grain_temp_c", 20.0)),
-        mash_in_target_temp_c=float(raw.get("mash_in_target_temp_c", 57.0)),
+        grain_temp_c=_imp_float(raw.get("grain_temp_c"), 20.0, min_v=-5.0, max_v=50.0),
+        mash_in_target_temp_c=_imp_float(raw.get("mash_in_target_temp_c"), 57.0, min_v=20.0, max_v=90.0),
         malts=[
             RecipeMalt(
                 malt_id=malt_map.get(str(m.get("name", "")).lower()),
-                name=str(m.get("name", "Malz")),
-                category=str(m.get("category", "Basismalz")),
-                share_pct=float(m.get("share_pct", 100.0)),
-                amount_kg=float(m.get("amount_kg", 4.0)),
-                color_ebc=float(m.get("color_ebc", 3.5)),
-                color_ebc_min=m.get("color_ebc_min"),
-                color_ebc_max=m.get("color_ebc_max"),
-                extract_potential_pct=float(m.get("extract_potential_pct", 80.0)),
-                max_share_pct=float(m.get("max_share_pct", 100.0)),
-                price_per_kg=float(m.get("price_per_kg", 2.8)),
-                mash_step_index=m.get("mash_step_index"),
+                name=str(m.get("name", "Malz"))[:140],
+                category=str(m.get("category", "Basismalz"))[:50],
+                share_pct=_imp_float(m.get("share_pct"), 100.0, min_v=0.0, max_v=100.0),
+                amount_kg=_imp_float(m.get("amount_kg"), 4.0, min_v=0.0, max_v=5000.0),
+                color_ebc=_imp_float(m.get("color_ebc"), 3.5, min_v=0.0, max_v=2000.0),
+                color_ebc_min=_imp_opt_float(m.get("color_ebc_min"), min_v=0.0, max_v=2000.0),
+                color_ebc_max=_imp_opt_float(m.get("color_ebc_max"), min_v=0.0, max_v=2000.0),
+                extract_potential_pct=_imp_float(m.get("extract_potential_pct"), 80.0, min_v=0.0, max_v=100.0),
+                max_share_pct=_imp_float(m.get("max_share_pct"), 100.0, min_v=0.0, max_v=100.0),
+                price_per_kg=_imp_float(m.get("price_per_kg"), 2.8, min_v=0.0, max_v=1000.0),
+                mash_step_index=_imp_opt_int(m.get("mash_step_index"), min_v=0, max_v=100),
                 sort_order=idx,
             )
-            for idx, m in enumerate(raw.get("malts", []))
+            for idx, m in enumerate(_imp_list("malts"))
         ],
         hops=[
             RecipeHop(
                 hop_id=hop_map.get(str(h.get("name", "")).lower()),
-                name=str(h.get("name", "Hopfen")),
-                alpha_acid_pct=float(h.get("alpha_acid_pct", 6.0)),
-                alpha_acid_min=h.get("alpha_acid_min"),
-                alpha_acid_max=h.get("alpha_acid_max"),
-                hop_form=str(h.get("hop_form", "Pellets")),
-                amount_g=float(h.get("amount_g", 20.0)),
-                ibu_share_pct=float(h.get("ibu_share_pct", 100.0)),
-                dosage_g_per_l=float(h.get("dosage_g_per_l", 1.0)),
+                name=str(h.get("name", "Hopfen"))[:140],
+                alpha_acid_pct=_imp_float(h.get("alpha_acid_pct"), 6.0, min_v=0.0, max_v=50.0),
+                alpha_acid_min=_imp_opt_float(h.get("alpha_acid_min"), min_v=0.0, max_v=50.0),
+                alpha_acid_max=_imp_opt_float(h.get("alpha_acid_max"), min_v=0.0, max_v=50.0),
+                hop_form=str(h.get("hop_form", "Pellets"))[:30],
+                amount_g=_imp_float(h.get("amount_g"), 20.0, min_v=0.0, max_v=100_000.0),
+                ibu_share_pct=_imp_float(h.get("ibu_share_pct"), 100.0, min_v=0.0, max_v=100.0),
+                dosage_g_per_l=_imp_float(h.get("dosage_g_per_l"), 1.0, min_v=0.0, max_v=200.0),
                 use_ratio_dosage=bool(h.get("use_ratio_dosage", False)),
-                boil_time_min=int(h.get("boil_time_min", 60)),
-                whirlpool_temp_c=h.get("whirlpool_temp_c", 80.0),
-                addition_stage=str(h.get("addition_stage", "kochen")),
-                dry_hop_days=h.get("dry_hop_days"),
-                aroma_notes=str(h.get("aroma_notes", "")),
-                price_per_100g=float(h.get("price_per_100g", 5.5)),
+                boil_time_min=_imp_int(h.get("boil_time_min"), 60, min_v=0, max_v=300),
+                whirlpool_temp_c=_imp_float(h.get("whirlpool_temp_c"), 80.0, min_v=0.0, max_v=100.0),
+                addition_stage=str(h.get("addition_stage", "kochen"))[:30],
+                dry_hop_days=_imp_opt_int(h.get("dry_hop_days"), min_v=0, max_v=180),
+                aroma_notes=str(h.get("aroma_notes", ""))[:300],
+                price_per_100g=_imp_float(h.get("price_per_100g"), 5.5, min_v=0.0, max_v=1000.0),
                 sort_order=idx,
             )
-            for idx, h in enumerate(raw.get("hops", []))
+            for idx, h in enumerate(_imp_list("hops"))
         ],
         yeasts=[
             RecipeYeast(
                 yeast_id=yeast_map.get(str(y.get("name", "")).lower()),
-                name=str(y.get("name", "Hefe")),
-                yeast_type=str(y.get("yeast_type", "Obergärig")),
-                yeast_form=str(y.get("yeast_form", "Trocken")),
-                attenuation_pct=float(y.get("attenuation_pct", 78.0)),
-                attenuation_min_pct=y.get("attenuation_min_pct"),
-                attenuation_max_pct=y.get("attenuation_max_pct"),
-                units=float(y.get("units", 1.0)),
-                units_per_20l=float(y.get("units_per_20l", 1.0)),
+                name=str(y.get("name", "Hefe"))[:140],
+                yeast_type=str(y.get("yeast_type", "Obergärig"))[:40],
+                yeast_form=str(y.get("yeast_form", "Trocken"))[:30],
+                attenuation_pct=_imp_float(y.get("attenuation_pct"), 78.0, min_v=30.0, max_v=100.0),
+                attenuation_min_pct=_imp_opt_float(y.get("attenuation_min_pct"), min_v=30.0, max_v=100.0),
+                attenuation_max_pct=_imp_opt_float(y.get("attenuation_max_pct"), min_v=30.0, max_v=100.0),
+                units=_imp_float(y.get("units"), 1.0, min_v=0.0, max_v=1000.0),
+                units_per_20l=_imp_float(y.get("units_per_20l"), 1.0, min_v=0.0, max_v=100.0),
                 use_ratio_dosage=bool(y.get("use_ratio_dosage", True)),
-                price_per_unit=float(y.get("price_per_unit", 4.5)),
+                price_per_unit=_imp_float(y.get("price_per_unit"), 4.5, min_v=0.0, max_v=1000.0),
                 aroma_profile=str(y.get("aroma_profile", ""))[:240],
-                notes=str(y.get("notes", "")),
+                notes=str(y.get("notes", ""))[:2000],
             )
-            for y in raw.get("yeasts", [])
+            for y in _imp_list("yeasts")
         ],
         miscs=[
             RecipeMisc(
                 misc_id=misc_map.get(str(m.get("name", "")).lower()),
-                name=str(m.get("name", "Zutat")),
-                category=str(m.get("category", "Sonstiges")),
-                unit=str(m.get("unit", "g")),
-                amount=float(m.get("amount", 0.0)),
-                amount_per_l=float(m.get("amount_per_l", 0.0)),
+                name=str(m.get("name", "Zutat"))[:140],
+                category=str(m.get("category", "Sonstiges"))[:50],
+                unit=str(m.get("unit", "g"))[:20],
+                amount=_imp_float(m.get("amount"), 0.0, min_v=0.0, max_v=100_000.0),
+                amount_per_l=_imp_float(m.get("amount_per_l"), 0.0, min_v=0.0, max_v=10_000.0),
                 use_ratio_dosage=bool(m.get("use_ratio_dosage", False)),
-                addition_stage=str(m.get("addition_stage", "kochen")),
-                addition_time_min=int(m.get("addition_time_min", 10)),
-                extract_potential_pct=float(m.get("extract_potential_pct", 0.0)),
-                color_ebc=float(m.get("color_ebc", 0.0)),
-                price_per_unit=float(m.get("price_per_unit", 0.0)),
-                notes=str(m.get("notes", "")),
+                addition_stage=str(m.get("addition_stage", "kochen"))[:30],
+                addition_time_min=_imp_int(m.get("addition_time_min"), 10, min_v=0, max_v=10_000),
+                extract_potential_pct=_imp_float(m.get("extract_potential_pct"), 0.0, min_v=0.0, max_v=100.0),
+                color_ebc=_imp_float(m.get("color_ebc"), 0.0, min_v=0.0, max_v=2000.0),
+                price_per_unit=_imp_float(m.get("price_per_unit"), 0.0, min_v=0.0, max_v=10_000.0),
+                notes=str(m.get("notes", ""))[:2000],
             )
-            for m in raw.get("miscs", [])
+            for m in _imp_list("miscs")
         ],
         mash_steps=[
             RecipeMashStep(
-                name=str(s.get("name", "Rast")),
-                step_type=str(s.get("step_type", "temperatur")),
-                temp_c=float(s.get("temp_c", 63.0)),
-                duration_min=int(s.get("duration_min", 30)),
-                ramp_rate_c_per_min=s.get("ramp_rate_c_per_min"),
-                infusion_water_temp_c=s.get("infusion_water_temp_c", 98.0),
-                infusion_water_l_override=s.get("infusion_water_l_override"),
-                decoction_boil_min=s.get("decoction_boil_min", 15),
-                decoction_rest_temp_c=s.get("decoction_rest_temp_c"),
-                decoction_rest_min=s.get("decoction_rest_min"),
-                decoction_form=str(s.get("decoction_form", "dickmaische")),
-                decoction_share_override_pct=s.get("decoction_share_override_pct"),
-                grain_share_pct=s.get("grain_share_pct"),
-                malt_target=str(s.get("malt_target", "hauptmaische")),
-                notes=str(s.get("notes", "")),
+                name=str(s.get("name", "Rast"))[:120],
+                step_type=str(s.get("step_type", "temperatur"))[:30],
+                temp_c=_imp_float(s.get("temp_c"), 63.0, min_v=0.0, max_v=105.0),
+                duration_min=_imp_int(s.get("duration_min"), 30, min_v=0, max_v=1440),
+                ramp_rate_c_per_min=_imp_opt_float(s.get("ramp_rate_c_per_min"), min_v=0.1, max_v=20.0),
+                infusion_water_temp_c=_imp_float(s.get("infusion_water_temp_c"), 98.0, min_v=0.0, max_v=105.0),
+                infusion_water_l_override=_imp_opt_float(s.get("infusion_water_l_override"), min_v=0.0, max_v=5000.0),
+                decoction_boil_min=_imp_int(s.get("decoction_boil_min"), 15, min_v=0, max_v=240),
+                decoction_rest_temp_c=_imp_opt_float(s.get("decoction_rest_temp_c"), min_v=0.0, max_v=105.0),
+                decoction_rest_min=_imp_opt_int(s.get("decoction_rest_min"), min_v=0, max_v=240),
+                decoction_form=str(s.get("decoction_form", "dickmaische"))[:24],
+                decoction_share_override_pct=_imp_opt_float(s.get("decoction_share_override_pct"), min_v=0.0, max_v=100.0),
+                grain_share_pct=_imp_opt_float(s.get("grain_share_pct"), min_v=0.0, max_v=100.0),
+                malt_target=str(s.get("malt_target", "hauptmaische"))[:24],
+                notes=str(s.get("notes", ""))[:2000],
                 sort_order=idx,
             )
-            for idx, s in enumerate(raw.get("mash_steps", []))
+            for idx, s in enumerate(_imp_list("mash_steps"))
         ],
         water_additions=[
             RecipeWaterAddition(
-                agent=str(w.get("agent", "milchsaeure_80")),
-                amount=float(w.get("amount", 0.0)),
-                amount_per_10l=float(w.get("amount_per_10l", 0.0)),
+                agent=str(w.get("agent", "milchsaeure_80"))[:40],
+                amount=_imp_float(w.get("amount"), 0.0, min_v=0.0, max_v=10_000.0),
+                amount_per_10l=_imp_float(w.get("amount_per_10l"), 0.0, min_v=0.0, max_v=1000.0),
                 use_ratio_dosage=bool(w.get("use_ratio_dosage", False)),
-                target_water=str(w.get("target_water", "gesamt")),
-                notes=str(w.get("notes", "")),
+                target_water=str(w.get("target_water", "gesamt"))[:30],
+                notes=str(w.get("notes", ""))[:2000],
             )
-            for w in raw.get("water_additions", [])
+            for w in _imp_list("water_additions")
         ],
     )
     session.add(recipe)
