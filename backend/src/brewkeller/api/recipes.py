@@ -148,7 +148,7 @@ class RecipesController(Controller):
         try:
             normalized = parse_mmum_to_recipe_dict(data) if is_mmum_payload(data) else data
             recipe = await recipe_service.import_recipe_dict(session, normalized)
-        except (ValueError, TypeError, KeyError) as exc:
+        except (ValueError, TypeError, KeyError, OverflowError, AttributeError) as exc:
             logger.warning("Recipe import failed: %s", exc)
             raise ClientException(
                 detail="Recipe import failed. Provide a valid BrewKeller JSON or MMuM JSON object."
@@ -162,10 +162,9 @@ class RecipesController(Controller):
         try:
             _detected, normalized = detect_and_parse_recipe_content(data.content, fmt=data.format)
             recipe = await recipe_service.import_recipe_dict(session, normalized)
-        except (ValueError, TypeError, KeyError) as exc:
+        except (ValueError, TypeError, KeyError, OverflowError, AttributeError) as exc:
             logger.warning("Recipe file import failed: %s", exc)
             raise ClientException(
-                detail=str(exc)
-                or "Recipe import failed. Supported formats: BrewKeller JSON, MMuM JSON, and BeerXML 1.0."
+                detail="Recipe import failed. Supported formats: BrewKeller JSON, MMuM JSON, and BeerXML 1.0."
             ) from exc
         return recipe_service.to_recipe_detail(recipe)

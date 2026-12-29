@@ -503,6 +503,17 @@ class CsvMailMergeLabelPlugin:
                 "qr_payload",
             ]
         )
+        def _csv_safe(value: Any) -> str:
+            text = "" if value is None else str(value)
+            if not text:
+                return ""
+            stripped = text.lstrip(" ")
+            if text[0] in ("=", "+", "-", "@", "\t", "\r") or (
+                stripped and stripped[0] in ("=", "+", "-", "@")
+            ):
+                return "'" + text
+            return text
+
         for item in document.items:
             attrs_joined = " | ".join(
                 f"{a.label_en if lang == 'en' else a.label_de}: {a.value}"
@@ -510,20 +521,20 @@ class CsvMailMergeLabelPlugin:
             )
             writer.writerow(
                 [
-                    item.label_id,
-                    _type_label(item.ingredient_type, lang),
-                    item.title,
-                    item.subtitle,
-                    attrs_joined,
-                    item.lot_number,
-                    _fmt_date(item.best_before_date, lang),
-                    _fmt_date(item.received_date, lang),
-                    item.storage_location,
-                    item.supplier_name,
-                    item.supplier_sku,
+                    _csv_safe(item.label_id),
+                    _csv_safe(_type_label(item.ingredient_type, lang)),
+                    _csv_safe(item.title),
+                    _csv_safe(item.subtitle),
+                    _csv_safe(attrs_joined),
+                    _csv_safe(item.lot_number),
+                    _csv_safe(_fmt_date(item.best_before_date, lang)),
+                    _csv_safe(_fmt_date(item.received_date, lang)),
+                    _csv_safe(item.storage_location),
+                    _csv_safe(item.supplier_name),
+                    _csv_safe(item.supplier_sku),
                     "" if item.quantity is None else item.quantity,
-                    item.unit,
-                    item.qr_payload,
+                    _csv_safe(item.unit),
+                    _csv_safe(item.qr_payload),
                 ]
             )
         # Prefix UTF-8 BOM for seamless Windows / Excel / P-touch Editor import

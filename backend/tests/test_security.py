@@ -542,3 +542,169 @@ def test_backup_local_base_dir_jail_and_ssrf_metadata_block(
 
     with pytest.raises(backup_targets.BackupTargetError):
         backup_targets._validate_remote_url("http://metadata.google.internal/computeMetadata/v1/")
+
+
+# ---------------------------------------------------------------------------
+# Release v0.5.0 blockers: R1 (ReDoS), R2 (Restore wipe), R3 (Import), R4 (CSV)
+# ---------------------------------------------------------------------------
+
+
+def test_r1_product_lookup_resists_redos_on_1mb_digits() -> None:
+    import json
+    import time
+
+    from brewkeller.services.product_lookup import parse_product_html
+
+    huge_digits = "9" * 1_000_000
+    payload = json.dumps(
+        {
+            "@context": "https://schema.org",
+            "@type": "Product",
+            "name": "Pilsner Malz",
+            "description": f"Farbe {huge_digits} ohne Einheit",
+        }
+    )
+    html = f'<html><head><script type="application/ld+json">{payload}</script></head><body></body></html>'
+
+    t0 = time.monotonic()
+    parsed = parse_product_html("https://shop.example.com/malz", html)
+    elapsed = time.monotonic() - t0
+
+    assert elapsed < 0.5, f"Product lookup parsing took too long ({elapsed:.2f}s)"
+    assert parsed.name == "Pilsner Malz"
+
+
+async def test_r2_backup_restore_rejects_empty_and_account_wiping_snapshots(
+    auth_client: AsyncTestClient,
+) -> None:
+    import json
+
+    r_setup = await auth_client.post(
+        "/api/auth/setup",
+        json={"username": "master", "password": "MasterPassword123!", "load_demo_data": False},
+    )
+    assert r_setup.status_code == 201
+    hdr = {"Authorization": f"Bearer {r_setup.json()['access_token']}"}
+
+    # 1. Empty tables snapshot must be rejected (400)
+    empty_snap = json.dumps(
+        {"format": "brewkeller-backup", "format_version": 1, "tables": {}}
+    ).encode("utf-8")
+    r_empty = await auth_client.post(
+        "/api/system/backup/restore",
+        content=empty_snap,
+        headers={**hdr, "Content-Type": "application/octet-stream"},
+    )
+    assert r_empty.status_code == 400
+
+    # 2. Snapshot without a Master Brewer user must be rejected without wiping accounts
+    no_users_snap = json.dumps(
+        {
+            "format": "brewkeller-backup",
+            "format_version": 1,
+            "tables": {
+                "users": [],
+                "app_settings": [{"id": 1, "crm_enabled": False, "mcp_enabled": False, "wizard_completed": True}],
+            },
+        }
+    ).encode("utf-8")
+    r_no_users = await auth_client.post(
+        "/api/system/backup/restore",
+        content=no_users_snap,
+        headers={**hdr, "Content-Type": "application/octet-stream"},
+    )
+    assert r_no_users.status_code == 400
+
+    # Existing account and initialized state must remain intact (anonymous setup stays closed)
+    status = (await auth_client.get("/api/auth/status")).json()
+    assert status["initialized"] is True
+    r_users = await auth_client.get("/api/auth/users", headers=hdr)
+    assert r_users.status_code == 200
+    assert len(r_users.json()) == 1
+
+
+async def test_r3_recipe_import_blocks_nan_inf_overflow_and_svg_label(
+    client: AsyncTestClient,
+) -> None:
+    # 1. NaN target volume rejected with 400 (not 500)
+    r_nan = await client.post(
+        "/api/recipes/import",
+        json={"name": "Bad NaN Recipe", "target_volume_l": "NaN"},
+    )
+    assert r_nan.status_code == 400
+
+    # 2. SVG data URL bypassed validation before; must be rejected with 400
+    r_svg = await client.post(
+        "/api/recipes/import",
+        json={
+            "name": "SVG Import Recipe",
+            "label_image_url": "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+        },
+    )
+    assert r_svg.status_code == 400
+
+    # 3. BeerXML with 400-digit BOIL_TIME must not crash with 500
+    huge_boil = "9" * 400
+    beerxml = (
+        "<RECIPES><RECIPE><NAME>Overflow BeerXML</NAME>"
+        f"<BATCH_SIZE>20</BATCH_SIZE><BOIL_TIME>{huge_boil}</BOIL_TIME>"
+        "</RECIPE></RECIPES>"
+    )
+    r_xml = await client.post(
+        "/api/recipes/import-file",
+        json={"content": beerxml, "format": "beerxml"},
+    )
+    assert r_xml.status_code == 201
+    assert r_xml.json()["boil_time_min"] == 60
+
+    # 4. Raw JSON Infinity constant rejected with 400 and generic error detail
+    r_inf = await client.post(
+        "/api/recipes/import-file",
+        json={"content": '{"name": "Inf", "target_volume_l": Infinity}', "format": "brewkeller"},
+    )
+    assert r_inf.status_code == 400
+    assert "Traceback" not in r_inf.text
+
+
+def test_r4_csv_label_export_neutralizes_formula_injection() -> None:
+    from datetime import UTC, datetime
+
+    from brewkeller.schemas.procurement import (
+        IngredientLabelDocumentRead,
+        IngredientLabelItemRead,
+    )
+    from brewkeller.services.label_plugins import CsvMailMergeLabelPlugin
+
+    doc = IngredientLabelDocumentRead(
+        generated_at=datetime.now(tz=UTC),
+        source_type="inventory",
+        source_reference="test",
+        items=[
+            IngredientLabelItemRead(
+                label_id="=1+1",
+                ingredient_type="malt",
+                ingredient_id=1,
+                title='=HYPERLINK("http://evil.example","Click")',
+                subtitle="+cmd|' /C calc'!A0",
+                lot_number="-2+3",
+                storage_location="@SUM(A1:A2)",
+                supplier_name=" =EVIL()",
+                supplier_sku="\t=TAB",
+                quantity=25.0,
+                unit="kg",
+                qr_payload="brewkeller://malt/1",
+            )
+        ],
+    )
+    result = CsvMailMergeLabelPlugin().render(doc, lang="en", options={"delimiter": ","})
+    text = result.content.decode("utf-8-sig")
+    lines = text.splitlines()
+    assert len(lines) == 2
+    row = lines[1]
+    assert "'=1+1" in row
+    assert "'=HYPERLINK" in row
+    assert "'+cmd|" in row
+    assert "'-2+3" in row
+    assert "'@SUM(A1:A2)" in row
+    assert "' =EVIL()" in row
+    assert "'\t=TAB" in row

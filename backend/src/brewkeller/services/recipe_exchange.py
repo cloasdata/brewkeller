@@ -7,6 +7,7 @@ protection so it works identically in Docker, Linux VPS, and Windows Portable bu
 from __future__ import annotations
 
 import json
+import math
 import re
 import xml.etree.ElementTree as ET
 from datetime import date
@@ -20,30 +21,41 @@ RecipeExchangeFormat = Literal["auto", "brewkeller", "mmum", "beerxml"]
 
 MAX_RECIPE_FILE_BYTES = 2_000_000
 _UNSAFE_XML_RE = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
-_NUM_EXTRACT_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
+_NUM_EXTRACT_RE = re.compile(r"-?\d{1,12}(?:[.,]\d{1,6})?")
+
+
+def _reject_non_finite_json(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant is not allowed: {token}")
 
 
 def _parse_float(value: Any, default: float | None = None) -> float | None:
-    if value is None:
+    if value is None or isinstance(value, bool):
         return default
     if isinstance(value, (int, float)):
-        return float(value)
-    text = str(value).strip()
+        try:
+            fval = float(value)
+        except OverflowError:
+            return default
+        return fval if math.isfinite(fval) else default
+    text = str(value).strip()[:64]
     if not text:
+        return default
+    if text.lower() in ("nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"):
         return default
     match = _NUM_EXTRACT_RE.search(text)
     if not match:
         return default
     raw = match.group(0).replace(",", ".")
     try:
-        return float(raw)
-    except ValueError:
+        fval = float(raw)
+    except (ValueError, OverflowError):
         return default
+    return fval if math.isfinite(fval) else default
 
 
 def _parse_int(value: Any, default: int | None = None) -> int | None:
     val = _parse_float(value, None)
-    if val is None:
+    if val is None or not math.isfinite(val) or abs(val) > 10_000_000:
         return default
     return round(val)
 
@@ -1054,7 +1066,7 @@ def detect_and_parse_recipe_content(
         return "beerxml", parse_beerxml_to_recipe_dict(cleaned)
 
     try:
-        parsed = json.loads(cleaned)
+        parsed = json.loads(cleaned, parse_constant=_reject_non_finite_json)
     except json.JSONDecodeError as exc:
         raise ValueError("File is neither valid JSON nor valid BeerXML.") from exc
 
